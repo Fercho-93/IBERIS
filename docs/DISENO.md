@@ -102,7 +102,7 @@ seguir el rastro del animal (atención), contar animales en una escena (estimaci
 Pendiente para la versión de las stores:
 - **Cuentas de usuario** y criaturas guardadas en el servidor. Ahora las estadísticas vienen del móvil (el servidor
   solo comprueba que sean razonables), así que un jugador con conocimientos podría inflarlas.
-- Reconexión: si se corta la red unos segundos, volver al mismo combate en vez de perderlo.
+- ✅ Reconexión: si se corta la red o se bloquea el iPhone, hay 20 s para volver al mismo combate.
 - Emparejamiento por nivel parecido, ranking/ligas y lista de amigos.
 
 ## 5. Plataforma y arquitectura
@@ -135,7 +135,7 @@ Pendiente para la versión de las stores:
 
 1. ✅ Prototipo: 3 especies, cuidado, 4 minijuegos y combate contra la máquina.
 2. ✅ Combates online en tiempo real (servidor autoritativo, emparejamiento y salas privadas).
-3. Empaquetar con Capacitor y probar en móviles Android/iOS reales; publicar el servidor con https.
+3. ✅ App de iOS con Capacitor (ver `docs/IOS.md`). Pendiente: probar en iPhone real, servidor con https, TestFlight.
 4. Cuentas de usuario y criaturas guardadas en el servidor (antitrampas), reconexión y ranking.
 5. Más especies y tipos; evoluciones ramificadas según el entrenamiento.
 6. Objetos y economía (bellotas como moneda, comida especial, accesorios).

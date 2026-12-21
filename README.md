@@ -5,7 +5,7 @@ Juego de mascotas virtuales basadas en la fauna ibérica: **cuida** a tu criatur
 
 ## Cómo jugar
 
-Necesitas [Node.js](https://nodejs.org) 18 o superior.
+Necesitas [Node.js](https://nodejs.org) 24 o superior.
 
 ```bash
 npm install
@@ -22,6 +22,17 @@ Sin servidor también puedes abrir `index.html` directamente: funciona todo meno
 - **Entrenar:** minijuegos de memoria, precisión, lógica y fuerza que suben las estadísticas.
 - **Combatir:** online contra otras personas (rival aleatorio o sala privada con código) o práctica contra la máquina.
 
+## App de iPhone
+
+El proyecto de Xcode está en `ios/` (Capacitor). En un Mac con Xcode:
+
+```bash
+npm run ios        # prepara el juego y abre Xcode
+```
+
+Guía completa (probar en tu iPhone, servidor, TestFlight, App Store): [docs/IOS.md](docs/IOS.md).
+Cada vez que se sube código, GitHub compila la app en un Mac y la abre en el simulador de iPhone (pestaña *Actions*).
+
 ## Pruebas
 
 ```bash
@@ -33,6 +44,8 @@ npm test           # pruebas del servidor de combates
 ```
 index.html            Pantallas y estructura
 css/style.css         Estilos (pensado para móvil)
+js/config.js          Configuración (dirección del servidor en producción)
+js/native.js          Funciones del iPhone: vibración, notificaciones, guardado
 js/data.js            Especies, tipos y utilidades (compartido con el servidor)
 js/engine.js          Motor de combate (compartido con el servidor)
 js/state.js           Estado, paso del tiempo, guardado y rivales de la máquina
@@ -41,7 +54,10 @@ js/training.js        Minijuegos de entrenamiento
 js/battle.js          Interfaz de combate y combate contra la máquina
 js/online.js          Combate online (cliente)
 js/vendor/            Librería cliente de Socket.io
+ios/                  Proyecto de Xcode de la app de iPhone
+scripts/build-web.js  Copia el juego a www/ para meterlo en la app
 server/index.js       Servidor de combates en tiempo real
 test/                 Pruebas automáticas
 docs/DISENO.md        Documento de diseño, arquitectura y hoja de ruta
+docs/IOS.md           Guía de la app de iOS y publicación en el App Store
 ```
