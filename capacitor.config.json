@@ -1,0 +1,23 @@
+{
+  "appId": "es.iberis.app",
+  "appName": "IBERIS",
+  "webDir": "www",
+  "backgroundColor": "#f4ead5",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "backgroundColor": "#f4ead5",
+    "preferredContentMode": "mobile"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "launchAutoHide": true,
+      "backgroundColor": "#f4ead5",
+      "showSpinner": false
+    },
+    "LocalNotifications": {
+      "iconColor": "#c8553d"
+    }
+  }
+}

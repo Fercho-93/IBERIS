@@ -1,0 +1,144 @@
+# IBERIS — Documento de diseño
+
+> Criaturas inspiradas en la fauna ibérica que cuidas, entrenas y llevas al combate.
+> Mezcla de mascota virtual (cuidado diario), entrenamiento con minijuegos y combates por turnos.
+
+## 1. Concepto
+
+Adoptas una criatura basada en un animal de la fauna española (lince ibérico, búho real, toro…), con estética
+*chibi* propia: cabeza grande, ojos expresivos y rasgos reconocibles del animal real (los pinceles negros del lince,
+los penachos y ojos naranjas del búho, los cuernos del toro).
+
+El juego tiene **tres grandes bloques**:
+
+| Bloque | Qué haces | Qué consigues |
+|---|---|---|
+| 🏡 **Cuidar** | Dar de comer, jugar, lavar, dormir, curar | Una criatura feliz y sana. El ánimo afecta al combate |
+| 🏋️ **Entrenar** | Minijuegos de memoria, precisión, lógica y fuerza | Sube estadísticas y experiencia |
+| ⚔️ **Combatir** | Combates por turnos contra rivales y criaturas de otras personas | Experiencia, récord de victorias y, en el futuro, rankings |
+
+Los tres bloques están conectados: **cuidar bien** da ventaja en combate (+10 %), **entrenar** sube las estadísticas
+que se usan al luchar, y tanto entrenar como combatir **gastan energía y hambre**, lo que te devuelve al cuidado.
+
+## 2. Criaturas
+
+### Estadísticas
+- **Fuerza** 💪 — daño de los ataques básicos (y del especial del toro).
+- **Agilidad** 🌀 — quién ataca primero y probabilidad de esquivar (especial del lince).
+- **Mente** 🧠 — potencia del especial del búho.
+- **Defensa** 🛡️ — reduce el daño recibido y aumenta los PS.
+
+### Necesidades (0–100)
+Hambre, Energía, Alegría, Higiene y Salud. Bajan con el tiempo real, también con el juego cerrado (máx. 24 h de
+cálculo). Si el hambre, la higiene o la energía se quedan muy bajas, baja la salud; con salud < 30 la criatura enferma
+y no puede entrenar ni combatir hasta curarla. **No muere**: la idea es que el castigo sea suave para no frustrar.
+
+### Evolución por etapas
+| Etapa | Nivel | Cambio |
+|---|---|---|
+| Cría | 1–4 | Tamaño pequeño |
+| Joven | 5–9 | Crece |
+| Adulto | 10+ | Tamaño completo y rasgos más marcados (cuernos, penachos) |
+
+Futuro: formas adultas distintas según cómo lo hayas entrenado (p. ej. un lince entrenado en Mente evoluciona a una
+variante diferente que uno entrenado en Fuerza).
+
+### Tipos (hábitats) y ventajas
+Triángulo: **Dehesa › Monte › Noche › Dehesa** (el ataque especial hace ×1,5 al tipo débil y ×0,75 al fuerte).
+
+### Especies del prototipo
+| Especie | Tipo | Punto fuerte | Básico | Especial |
+|---|---|---|---|---|
+| Lince ibérico | Monte | Agilidad | Mordisco | Zarpazo veloz |
+| Búho real | Noche | Mente | Picotazo | Ulular hipnótico |
+| Toro | Dehesa | Fuerza | Topetazo | Embestida |
+
+### Próximas especies (propuesta)
+- **Águila imperial ibérica** — tipo nuevo *Cielo*.
+- **Lobo ibérico** — Monte, equilibrado, ataque en manada.
+- **Oso pardo cantábrico** — Monte, mucha defensa.
+- **Cabra montés** — Roca/Monte, agilidad en terreno difícil.
+- **Quebrantahuesos** — Cielo, legendario.
+- **Flamenco** — tipo *Agua* (Doñana, marismas).
+- **Tortuga mora**, **camaleón común**, **gato montés**, **urogallo**, **meloncillo**, **desmán ibérico** (rareza).
+
+Al ampliar especies conviene pasar a 5–6 tipos (Monte, Noche, Dehesa, Cielo, Agua, Roca) con su propia tabla.
+
+## 3. Entrenamiento (minijuegos)
+
+Cada minijuego dura menos de un minuto, gasta 12 de energía y 6 de hambre, y da de 0 a 3 puntos en una
+estadística según la puntuación (★☆☆ … ★★★) más experiencia.
+
+| Minijuego | Habilidad | Estadística |
+|---|---|---|
+| 🧠 Memoria | Repetir secuencias de colores que van creciendo | Mente |
+| 🎯 Precisión | Parar una aguja dentro de una zona que se estrecha | Agilidad |
+| 🧩 Lógica | Series numéricas y cálculo contrarreloj (30 s) | Defensa |
+| 💪 Fuerza | Golpear el tronco lo más rápido posible (8 s) | Fuerza |
+
+Ideas para más minijuegos: encontrar parejas, puzle deslizante, "¿cuál es diferente?", ritmo/música, laberinto,
+seguir el rastro del animal (atención), contar animales en una escena (estimación rápida).
+
+## 4. Combate
+
+- Por turnos, 1 contra 1. Tres acciones: **ataque básico**, **ataque especial** (más potente, usa el tipo, se recarga
+  durante 2 turnos) y **defender** (siempre va primero, reduce el daño a la mitad y recupera un 5 % de PS).
+- Ataca primero quien tenga más agilidad.
+- Daño ≈ poder × (1 + estadística/8) × 10/(10 + defensa rival) × tipo × crítico × ánimo × aleatorio(0,85–1,15).
+- Ganar da más experiencia cuanto más nivel tenga el rival.
+
+### Combates online en tiempo real (ya funciona)
+- Cada persona entra con **su propia criatura** (sus estadísticas, nivel y ánimo).
+- Dos formas de encontrar rival: **Buscar rival** (emparejamiento aleatorio) o **sala privada** con un código de
+  5 caracteres para jugar con un amigo.
+- **Turnos simultáneos:** los dos eligen movimiento a la vez (30 s por turno). Cuando ambos han elegido, el servidor
+  resuelve el turno y los dos móviles ven la misma animación.
+- Si alguien no elige a tiempo se le asigna un ataque básico; tras 3 turnos seguidos sin elegir pierde por inactividad.
+  Si alguien se desconecta o abandona, el otro gana.
+- El servidor es la **autoridad**: los móviles solo envían el movimiento elegido, y el daño se calcula en el servidor
+  con el mismo motor (`js/engine.js`) que usa la app sin conexión.
+- Ganar online da algo más de experiencia que ganar a la máquina.
+
+Pendiente para la versión de las stores:
+- **Cuentas de usuario** y criaturas guardadas en el servidor. Ahora las estadísticas vienen del móvil (el servidor
+  solo comprueba que sean razonables), así que un jugador con conocimientos podría inflarlas.
+- ✅ Reconexión: si se corta la red o se bloquea el iPhone, hay 20 s para volver al mismo combate.
+- Emparejamiento por nivel parecido, ranking/ligas y lista de amigos.
+
+## 5. Plataforma y arquitectura
+
+**Objetivo: app móvil publicada en Google Play y App Store.**
+
+```
+ App (móvil)                                   Servidor de combates (Node.js)
+ ┌───────────────────────────────┐             ┌──────────────────────────────┐
+ │ Interfaz HTML/CSS/JS           │  WebSocket  │ Socket.io: cola, salas,      │
+ │ Cuidado, minijuegos, práctica  │◀──────────▶│ turnos, temporizador         │
+ │ js/engine.js (motor combate)   │ (Socket.io) │ js/engine.js (mismo motor)   │
+ │ Guardado local                 │             │ Futuro: cuentas + base datos │
+ └───────────────────────────────┘             └──────────────────────────────┘
+   empaquetada con Capacitor → Android (.aab) e iOS (.ipa)
+```
+
+- **App:** el juego está hecho con tecnología web. Se empaquetará con **Capacitor**, que lo convierte en una app
+  nativa de Android e iOS publicable en las stores y da acceso a notificaciones, vibración, etc. Ventaja: se
+  aprovecha todo lo hecho y un único código sirve para los dos sistemas.
+- **Servidor:** Node.js + Socket.io (`server/index.js`). Se puede alojar en Render, Railway, Fly.io o un VPS.
+  Para producción tiene que ir por `https://` (las stores no permiten conexiones sin cifrar).
+- **Cuentas y datos (siguiente fase):** base de datos (p. ej. PostgreSQL, o un servicio como Supabase) con usuarios,
+  criaturas, récords y ranking; inicio de sesión con Google y Apple (Apple lo exige si hay otros inicios de sesión).
+- **Requisitos de publicación:** cuenta de Google Play Developer (pago único de 25 $) y Apple Developer Program
+  (99 $/año); para compilar iOS hace falta un Mac con Xcode (o un servicio de compilación en la nube). Política de
+  privacidad, clasificación por edades y, si el público incluye menores, cumplir las normas para apps infantiles.
+
+## 6. Hoja de ruta
+
+1. ✅ Prototipo: 3 especies, cuidado, 4 minijuegos y combate contra la máquina.
+2. ✅ Combates online en tiempo real (servidor autoritativo, emparejamiento y salas privadas).
+3. ✅ App de iOS con Capacitor (ver `docs/IOS.md`). Pendiente: probar en iPhone real, servidor con https, TestFlight.
+4. Cuentas de usuario y criaturas guardadas en el servidor (antitrampas), reconexión y ranking.
+5. Más especies y tipos; evoluciones ramificadas según el entrenamiento.
+6. Objetos y economía (bellotas como moneda, comida especial, accesorios).
+7. Notificaciones ("¡Lucero tiene hambre!"), sonido y música.
+8. Publicación en Google Play y App Store.
+9. Contenido educativo: ficha de cada animal real (hábitat, estado de conservación).
