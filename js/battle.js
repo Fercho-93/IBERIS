@@ -85,6 +85,7 @@
           else {
             shown[d].hp = ev.hp;
             anim(el[side(d)], 'hit');
+            if (d === me) IB.haptic(ev.crit ? 'heavy' : 'medium');
             let extra = '';
             if (ev.crit) extra += ' ¡Golpe crítico!';
             if (ev.mult > 1) extra += ' ¡Es muy eficaz!';
@@ -104,6 +105,8 @@
       api.log(msg || (win ? `🏆 ¡${nm(me)} ha ganado!` : `💫 ${nm(me)} ha caído…`));
       await sleep(1300);
     };
+    // Ajustar la vida mostrada al estado real (tras una reconexión).
+    api.sync = (fs) => { fs.forEach((f, i) => { shown[i].hp = f.hp; draw(i); }); };
     api.destroy = () => { api.alive = false; };
 
     draw(0); draw(1);
@@ -121,6 +124,7 @@
       await ui.play(r.events);
       if (!ui.alive) return;
       if (r.over) {
+        IB.haptic(r.winner === 0 ? 'success' : 'error');
         await ui.finish(r.winner === 0);
         if (ui.alive) onEnd(r.winner === 0);
       } else ui.setButtons(true, F[0].cd);

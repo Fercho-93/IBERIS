@@ -4,6 +4,7 @@
 const path = require('path');
 const http = require('http');
 const express = require('express');
+const crypto = require('crypto');
 const { Server } = require('socket.io');
 const IB = require('../js/data.js');
 const Engine = require('../js/engine.js');
@@ -41,6 +42,7 @@ function createServer(opts = {}) {
   const graceMs = opts.graceMs ?? 4000; // margen extra para las animaciones
   const afkLimit = opts.afkLimit || 3; // turnos sin elegir seguidos antes de perder
   const maxTurns = opts.maxTurns || 60;
+  const reconnectMs = opts.reconnectMs ?? 20000; // tiempo para volver si se corta la conexión (p. ej. iPhone bloqueado)
 
   const app = express();
   const root = path.join(__dirname, '..');
@@ -55,6 +57,7 @@ function createServer(opts = {}) {
   let queue = []; // sockets esperando rival aleatorio
   const rooms = new Map(); // código de sala privada -> socket anfitrión
   const battles = new Set();
+  const tokens = new Map(); // token de reconexión -> { battle, idx }
   let nextId = 1;
 
   function newCode() {
@@ -75,19 +78,22 @@ function createServer(opts = {}) {
     const battle = {
       id: 'b' + nextId++, sockets: [a, b],
       F: [Engine.combatant(ca, ca.nec), Engine.combatant(cb, cb.nec)],
-      moves: [null, null], afk: [0, 0], turn: 1, over: false, timer: null,
+      moves: [null, null], afk: [0, 0], turn: 1, over: false, timer: null, deadline: 0,
+      tokens: [crypto.randomUUID(), crypto.randomUUID()], away: [null, null],
     };
     battles.add(battle);
+    battle.tokens.forEach((t, i) => tokens.set(t, { battle, idx: i }));
     [a, b].forEach((s, i) => {
       s.data.battle = battle;
       s.data.idx = i;
-      s.emit('start', { you: i, turn: 1, fighters: battle.F, timeLimit: turnTime });
+      s.emit('start', { you: i, token: battle.tokens[i], turn: 1, fighters: battle.F, timeLimit: turnTime });
     });
     arm(battle);
   }
 
   function arm(b) {
     clearTimeout(b.timer);
+    b.deadline = Date.now() + turnTime * 1000;
     b.timer = setTimeout(() => {
       for (const i of [0, 1]) if (!b.moves[i]) { b.moves[i] = 'basico'; b.afk[i]++; }
       const idle = b.afk.findIndex((x) => x >= afkLimit);
@@ -107,21 +113,29 @@ function createServer(opts = {}) {
       winner = b.F[0].hp / b.F[0].hpMax >= b.F[1].hp / b.F[1].hpMax ? 0 : 1;
     }
     const msg = { events: r.events, turn: b.turn, state: { hp: b.F.map((f) => f.hp), cd: b.F.map((f) => f.cd) }, over, winner, timeLimit: turnTime };
-    b.sockets.forEach((s) => s.emit('round', msg));
+    b.sockets.forEach((s, i) => send(b, i, 'round', msg));
     if (over) end(b); else arm(b);
+  }
+
+  // Envía solo si ese jugador está conectado ahora mismo.
+  function send(b, i, ev, data) {
+    const s = b.sockets[i];
+    if (s && s.connected && s.data.battle === b) s.emit(ev, data);
   }
 
   function end(b) {
     b.over = true;
     clearTimeout(b.timer);
+    b.away.forEach(clearTimeout);
+    b.tokens.forEach((t) => tokens.delete(t));
     battles.delete(b);
     b.sockets.forEach((s) => { if (s.data.battle === b) s.data.battle = null; });
   }
 
   function forfeit(b, loser, reason) {
     const w = 1 - loser;
-    b.sockets[w].emit('opponentLeft', { reason });
-    b.sockets[loser].emit('round', { events: [], turn: b.turn, over: true, winner: w, reason, state: { hp: b.F.map((f) => f.hp), cd: [0, 0] } });
+    send(b, w, 'opponentLeft', { reason });
+    send(b, loser, 'round', { events: [], turn: b.turn, over: true, winner: w, reason, state: { hp: b.F.map((f) => f.hp), cd: [0, 0] } });
     end(b);
   }
 
@@ -169,17 +183,42 @@ function createServer(opts = {}) {
       if (m === 'especial' && b.F[i].cd > 0) return;
       b.moves[i] = m;
       b.afk[i] = 0;
-      b.sockets[1 - i].emit('opponentReady');
+      send(b, 1 - i, 'opponentReady');
       if (b.moves[0] && b.moves[1]) resolve(b);
     });
 
+    // Volver a un combate tras perder la conexión.
+    s.on('rejoin', ({ token } = {}) => {
+      const t = tokens.get(token);
+      if (!t || t.battle.over) return s.emit('rejoinFailed');
+      const { battle: b, idx: i } = t;
+      clearTimeout(b.away[i]);
+      b.away[i] = null;
+      const old = b.sockets[i];
+      if (old && old !== s) old.data.battle = null;
+      leaveLobby(s);
+      b.sockets[i] = s;
+      s.data.battle = b;
+      s.data.idx = i;
+      s.emit('resume', {
+        you: i, turn: b.turn, fighters: b.F, chosen: !!b.moves[i],
+        timeLimit: Math.max(0, Math.round((b.deadline - Date.now()) / 1000)),
+      });
+      send(b, 1 - i, 'opponentBack');
+    });
+
+    // Si se corta en mitad de un combate, se le guarda el sitio un rato antes de darle por perdido.
     s.on('disconnect', () => {
       leaveLobby(s);
       const b = s.data.battle;
-      if (b && !b.over) {
-        b.sockets[1 - s.data.idx].emit('opponentLeft', { reason: 'desconexión' });
+      if (!b || b.over || b.sockets[s.data.idx] !== s) return;
+      const i = s.data.idx;
+      send(b, 1 - i, 'opponentAway', { seconds: Math.round(reconnectMs / 1000) });
+      b.away[i] = setTimeout(() => {
+        if (b.over || (b.sockets[i] && b.sockets[i].connected)) return;
+        send(b, 1 - i, 'opponentLeft', { reason: 'desconexión' });
         end(b);
-      }
+      }, reconnectMs);
     });
   });
 

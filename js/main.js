@@ -41,6 +41,8 @@
       IB.save(C);
       showGame();
       toast(`¡${name} ha nacido!`);
+      IB.haptic('success');
+      setTimeout(() => IB.notify.ask(), 1500); // pedir permiso de avisos en contexto
     };
   }
 
@@ -116,7 +118,7 @@
   function doAction(name) {
     IB.tick(C);
     if (C.durmiendo && name !== 'dormir') return toast(`${C.nombre} está durmiendo… 💤`);
-    if (ACTIONS[name]()) { IB.clampNeeds(C); bounce(); }
+    if (ACTIONS[name]()) { IB.clampNeeds(C); bounce(); IB.haptic('light'); }
     render();
   }
 
@@ -218,7 +220,8 @@
   }
 
   // ---------------- Arranque ----------------
-  function init() {
+  async function init() {
+    await IB.nativeInit({ getCreature: () => C, onResume: render });
     document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => doAction(b.dataset.act)));
     document.querySelectorAll('nav [data-tab]').forEach((b) => (b.onclick = () => {
       document.querySelectorAll('nav [data-tab]').forEach((x) => x.classList.toggle('active', x === b));
@@ -239,9 +242,9 @@
     };
     $('#btn-reset').onclick = () => {
       if (!confirm(`¿Seguro? ${C.nombre} se irá para siempre.`)) return;
-      IB.reset(); location.reload();
+      IB.notify.cancel(); IB.reset().then(() => location.reload());
     };
-    setInterval(render, 5000);
+    setInterval(() => { if (!document.hidden) render(); }, 5000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 
     C = IB.load();

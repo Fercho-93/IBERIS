@@ -1,13 +1,22 @@
 // IBERIS — estado de la criatura, paso del tiempo y guardado
 (function () {
-  const SAVE_KEY = 'iberis_save_v1';
+  const SAVE_KEY = (IB.SAVE_KEY = 'iberis_save_v1');
+  // Cuánto baja cada necesidad por minuto (despierto). También lo usan las notificaciones.
+  IB.DECAY = { hambre: 0.8, energia: 0.5, alegria: 0.6, higiene: 0.4 };
   const NEED_KEYS = ['hambre', 'energia', 'alegria', 'higiene', 'salud'];
 
   IB.load = () => {
     try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; }
   };
-  IB.save = (c) => localStorage.setItem(SAVE_KEY, JSON.stringify(c));
-  IB.reset = () => localStorage.removeItem(SAVE_KEY);
+  IB.save = (c) => {
+    const v = JSON.stringify(c);
+    localStorage.setItem(SAVE_KEY, v);
+    if (IB.storage) IB.storage.mirror(SAVE_KEY, v); // copia nativa en iOS
+  };
+  IB.reset = () => {
+    localStorage.removeItem(SAVE_KEY);
+    return IB.storage ? IB.storage.remove(SAVE_KEY) : Promise.resolve();
+  };
 
   IB.newCreature = (especie, nombre) => ({
     v: 1,
@@ -39,10 +48,7 @@
       n.higiene -= 0.2 * min;
       if (n.energia >= 100) c.durmiendo = false; // se despierta solo
     } else {
-      n.hambre -= 0.8 * min;
-      n.energia -= 0.5 * min;
-      n.alegria -= 0.6 * min;
-      n.higiene -= 0.4 * min;
+      for (const k in IB.DECAY) n[k] -= IB.DECAY[k] * min;
     }
     const mal = (n.hambre < 15) + (n.higiene < 15) + (n.energia < 10);
     n.salud += mal ? -0.4 * mal * min : 0.15 * min;

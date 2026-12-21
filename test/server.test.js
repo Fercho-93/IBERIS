@@ -7,7 +7,7 @@ const { createServer, cleanCreature } = require('../server/index.js');
 let srv, url;
 const sockets = [];
 before(async () => {
-  srv = createServer({ turnTime: 1, graceMs: 100, afkLimit: 2 });
+  srv = createServer({ turnTime: 1, graceMs: 100, afkLimit: 2, reconnectMs: 400 });
   await new Promise((r) => srv.server.listen(0, r));
   url = `http://localhost:${srv.server.address().port}`;
 });
@@ -76,15 +76,16 @@ test('sala privada: crear, unirse con código y error con código falso', async 
   host.disconnect(); guest.disconnect();
 });
 
-test('si un jugador se desconecta, el otro gana por abandono', async () => {
+test('si un jugador se desconecta y no vuelve, el otro gana por abandono', async () => {
   const a = client(), b = client();
   const sb = once(b, 'start');
   a.emit('queue', creature('A'));
   await once(a, 'waiting');
   b.emit('queue', creature('B'));
   await sb;
-  const left = once(b, 'opponentLeft');
+  const away = once(b, 'opponentAway'), left = once(b, 'opponentLeft');
   a.disconnect();
+  await away;
   const info = await left;
   assert.equal(info.reason, 'desconexión');
 });
@@ -102,4 +103,44 @@ test('movimientos de un turno equivocado se ignoran y la inactividad hace perder
   a.emit('move', { m: 'defender', turn });
   const left = await once(a, 'opponentLeft');
   assert.equal(left.reason, 'inactividad');
+});
+
+test('reconexión: el jugador vuelve al mismo combate con su token', async () => {
+  const a = client(), b = client();
+  const sa = once(a, 'start'), sb = once(b, 'start');
+  a.emit('queue', creature('Vuelvo'));
+  await once(a, 'waiting');
+  b.emit('queue', creature('Espero'));
+  const [da, db] = await Promise.all([sa, sb]);
+  assert.ok(da.token && da.token !== db.token);
+
+  // jugamos un turno para que cambie la vida
+  const r1a = once(a, 'round'), r1b = once(b, 'round');
+  a.emit('move', { m: 'basico', turn: 1 });
+  b.emit('move', { m: 'basico', turn: 1 });
+  const [r1] = await Promise.all([r1a, r1b]);
+
+  const away = once(b, 'opponentAway');
+  a.disconnect(); // p. ej. iPhone bloqueado
+  await away;
+
+  const a2 = client();
+  const back = once(b, 'opponentBack');
+  a2.emit('rejoin', { token: da.token });
+  const resume = await once(a2, 'resume');
+  await back;
+  assert.equal(resume.you, da.you);
+  assert.equal(resume.turn, r1.turn);
+  assert.deepEqual(resume.fighters.map((f) => f.hp), r1.state.hp);
+
+  // y el combate sigue: el siguiente turno llega al socket nuevo
+  const r2 = once(a2, 'round');
+  a2.emit('move', { m: 'defender', turn: resume.turn });
+  b.emit('move', { m: 'defender', turn: resume.turn });
+  assert.equal((await r2).turn, resume.turn + 1);
+
+  const bad = client();
+  bad.emit('rejoin', { token: 'inventado' });
+  await once(bad, 'rejoinFailed');
+  a2.disconnect(); b.disconnect();
 });

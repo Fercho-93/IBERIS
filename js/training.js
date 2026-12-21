@@ -165,6 +165,7 @@
       if (over) return;
       if (!start) { start = performance.now(); raf = requestAnimationFrame(loop); }
       taps++;
+      IB.haptic('light');
       status.textContent = `${taps} golpes`;
       btn.classList.remove('hit'); void btn.offsetWidth; btn.classList.add('hit');
       if (taps % 5 === 0) IB.beep(200 + taps * 4, 60);
