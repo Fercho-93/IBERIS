@@ -62,18 +62,27 @@
 
       <div id="tab-combatir" class="tab hidden">
         <p id="record" class="record"></p>
-        <button id="btn-wild" class="btn big">⚔️ Buscar rival</button>
         <div class="card">
-          <h3>Combate con amigos</h3>
-          <p class="note">Comparte tu código. Tu amigo lo pega aquí y lucha contra tu criatura (la controla la máquina).</p>
-          <label>Tu código
-            <textarea id="my-code" readonly rows="2"></textarea>
-          </label>
-          <button id="btn-copy" class="btn">📋 Copiar mi código</button>
-          <label>Código de tu amigo
-            <textarea id="friend-code" rows="2" placeholder="IB1-…"></textarea>
-          </label>
-          <button id="btn-friend" class="btn">🤝 Luchar contra su criatura</button>
+          <h3>🌐 Combate online</h3>
+          <p class="note">En tiempo real contra la criatura de otra persona. Los dos elegís movimiento a la vez.</p>
+          <button id="btn-online" class="btn big">🌐 Buscar rival</button>
+          <button id="btn-room" class="btn">🏠 Crear sala privada para un amigo</button>
+          <div class="row">
+            <input id="room-code" maxlength="5" placeholder="CÓDIGO" autocomplete="off" aria-label="Código de sala">
+            <button id="btn-join" class="btn">Unirse</button>
+          </div>
+          <details class="server">
+            <summary>Servidor</summary>
+            <div class="row">
+              <input id="server-url" autocomplete="off" aria-label="Dirección del servidor">
+              <button id="btn-server" class="btn">Guardar</button>
+            </div>
+          </details>
+        </div>
+        <div class="card">
+          <h3>🤖 Práctica</h3>
+          <p class="note">Combate contra una criatura salvaje controlada por la máquina. Funciona sin conexión.</p>
+          <button id="btn-wild" class="btn">⚔️ Luchar contra la máquina</button>
         </div>
       </div>
     </main>
@@ -98,7 +107,10 @@
 <script src="js/state.js"></script>
 <script src="js/sprites.js"></script>
 <script src="js/training.js"></script>
+<script src="js/engine.js"></script>
 <script src="js/battle.js"></script>
+<script src="js/vendor/socket.io.min.js"></script>
+<script src="js/online.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

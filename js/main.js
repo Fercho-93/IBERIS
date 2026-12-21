@@ -73,7 +73,6 @@
     $('#act-curar').disabled = C.nec.salud >= 60;
     $('#stats').innerHTML = STATS.map(([k, i]) => `<div class="stat"><span>${i}</span><b>${C.stats[k]}</b><small>${IB.STAT_NAMES[k]}</small></div>`).join('');
     $('#record').textContent = `${C.victorias} victorias · ${C.derrotas} derrotas`;
-    $('#my-code').value = IB.exportCode(C);
     IB.save(C);
   }
 
@@ -191,23 +190,31 @@
   }
 
   // ---------------- Combatir ----------------
-  function startFight(rival, amistoso) {
+  function fightResult(win, rival, online) {
+    const stageBefore = IB.stage(C);
+    IB.tick(C);
+    C.nec.energia -= 15; C.nec.hambre -= 10; C.nec.alegria += win ? 10 : -8;
+    IB.clampNeeds(C);
+    const xp = win ? (online ? 15 : 10) + rival.nivel * 4 : online ? 6 : 4;
+    if (win) C.victorias++; else C.derrotas++;
+    const ups = IB.gainXP(C, xp);
+    showResult(win ? '🏆 ¡Victoria!' : '💫 Derrota', [
+      win ? `${IB.esc(C.nombre)} ha vencido a ${IB.esc(rival.nombre)}.` : `${IB.esc(rival.nombre)} ha sido más fuerte. ¡Entrena y vuelve a intentarlo!`,
+      `+${xp} XP`,
+      ...levelLines(ups, stageBefore),
+    ]);
+    IB.save(C);
+  }
+
+  function startFight(rival) {
     if (blocked(20)) return;
-    openOverlay((box) => IB.battle(box, C, C.nec, rival, (win) => {
-      const stageBefore = IB.stage(C);
-      IB.tick(C);
-      C.nec.energia -= 15; C.nec.hambre -= 10; C.nec.alegria += win ? 10 : -8;
-      IB.clampNeeds(C);
-      const xp = win ? 10 + rival.nivel * 4 : 4;
-      if (win) C.victorias++; else C.derrotas++;
-      const ups = IB.gainXP(C, xp);
-      showResult(win ? '🏆 ¡Victoria!' : '💫 Derrota', [
-        win ? `${IB.esc(C.nombre)} ha vencido a ${IB.esc(rival.nombre)}${amistoso ? ' (amigo)' : ''}.` : `${IB.esc(rival.nombre)} ha sido más fuerte. ¡Entrena y vuelve a intentarlo!`,
-        `+${xp} XP`,
-        ...levelLines(ups, stageBefore),
-      ]);
-      IB.save(C);
-    }));
+    openOverlay((box) => IB.battle(box, C, C.nec, rival, (win) => fightResult(win, rival, false)));
+  }
+
+  function startOnline(mode, code) {
+    if (blocked(20)) return;
+    if (mode === 'join' && !/^[A-Z0-9]{5}$/.test(code)) return toast('El código de sala tiene 5 letras o números.');
+    openOverlay((box) => IB.onlineBattle(box, C, mode, code, (win, rival) => fightResult(win, rival || { nombre: 'el rival', nivel: C.nivel }, true)));
   }
 
   // ---------------- Arranque ----------------
@@ -218,16 +225,17 @@
       document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== 'tab-' + b.dataset.tab));
     }));
     $('#overlay-close').onclick = closeOverlay;
-    $('#btn-wild').onclick = () => startFight(IB.rival(C.nivel), false);
-    $('#btn-friend').onclick = () => {
-      let rival;
-      try { rival = IB.importCode($('#friend-code').value); } catch (e) { return toast('Ese código no es válido.'); }
-      startFight(rival, true);
-    };
-    $('#btn-copy').onclick = async () => {
-      const ta = $('#my-code');
-      try { await navigator.clipboard.writeText(ta.value); } catch (e) { ta.select(); document.execCommand('copy'); }
-      toast('Código copiado. ¡Pásaselo a un amigo!');
+    $('#btn-wild').onclick = () => startFight(IB.rival(C.nivel));
+    $('#btn-online').onclick = () => startOnline('queue');
+    $('#btn-room').onclick = () => startOnline('create');
+    $('#btn-join').onclick = () => startOnline('join', $('#room-code').value.trim().toUpperCase());
+    $('#server-url').value = IB.serverUrl();
+    $('#btn-server').onclick = () => {
+      const v = $('#server-url').value.trim().replace(/\/+$/, '');
+      if (v && !/^https?:\/\/[^\s]+$/.test(v)) return toast('La dirección debe empezar por http:// o https://');
+      IB.setServerUrl(v);
+      $('#server-url').value = IB.serverUrl();
+      toast('Servidor guardado');
     };
     $('#btn-reset').onclick = () => {
       if (!confirm(`¿Seguro? ${C.nombre} se irá para siempre.`)) return;

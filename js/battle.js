@@ -1,135 +1,131 @@
-// IBERIS — combate por turnos
+// IBERIS — interfaz de combate (la misma para combates contra la máquina y online)
 (function () {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  IB.sleep = sleep;
 
-  IB.combatant = (d, needs) => {
-    const sp = IB.SPECIES[d.especie];
-    let animo = 1;
-    if (needs) { const avg = IB.avgNeeds(needs); animo = avg >= 70 ? 1.1 : avg < 35 ? 0.85 : 1; } // cuidarlo bien da ventaja
-    const hpMax = Math.round(40 + d.nivel * 6 + d.stats.defensa * 2);
-    return { nombre: d.nombre, especie: d.especie, tipo: sp.tipo, nivel: d.nivel, stats: { ...d.stats }, hpMax, hp: hpMax, cd: 0, def: false, animo, sp };
-  };
-
-  IB.typeMult = (a, d) => (IB.TYPE_ADV[a] === d ? 1.5 : IB.TYPE_ADV[d] === a ? 0.75 : 1);
-
-  IB.battle = (box, pData, pNeeds, rData, onEnd) => {
-    const P = IB.combatant(pData, pNeeds), E = IB.combatant(rData, null);
-    let alive = true;
+  // fighters: [luchador0, luchador1] tal y como los crea el motor. me: índice del jugador.
+  IB.battleUI = (box, fighters, me) => {
+    const opp = 1 - me;
+    const shown = fighters.map((f) => ({ ...f })); // copia para mostrar (el motor/servidor ya va por delante)
+    const side = (i) => (i === me ? 'P' : 'E');
+    const nm = (i) => `<b>${IB.esc(shown[i].nombre)}</b>`;
     const chip = (t) => `<span class="chip" style="background:${IB.TYPES[t].color}">${IB.TYPES[t].nombre}</span>`;
     const fighter = (F, cls) => `<div class="fighter ${cls}">
         <div class="f-info"><div><b>${IB.esc(F.nombre)}</b> <span class="lv">Nv ${F.nivel}</span> ${chip(F.tipo)}</div>
           <div class="bar hp"><div class="fill"></div></div><small class="hp-txt"></small></div>
         <div class="f-sprite"></div></div>`;
-    const spStat = IB.STAT_NAMES[P.sp.especial.stat];
-    box.innerHTML = `<div class="battle">${fighter(E, 'enemy')}${fighter(P, 'player')}
+    const sp = IB.SPECIES[shown[me].especie];
+    const spLabel = `${IB.STAT_NAMES[sp.especial.stat]} · poder 18 · ${IB.TYPES[sp.tipo].nombre}`;
+
+    box.innerHTML = `<div class="battle">${fighter(shown[opp], 'enemy')}${fighter(shown[me], 'player')}
+      <div class="b-turn"><span class="b-status"></span><span class="b-timer"></span></div>
       <div class="b-log" aria-live="polite"></div>
       <div class="b-moves">
-        <button class="btn move" data-m="basico">${P.sp.basico}<small>Fuerza · poder 10</small></button>
-        <button class="btn move special" data-m="especial">${P.sp.especial.nombre}<small>${spStat} · poder 18 · ${IB.TYPES[P.tipo].nombre}</small></button>
+        <button class="btn move" data-m="basico">${sp.basico}<small>Fuerza · poder 10</small></button>
+        <button class="btn move special" data-m="especial">${sp.especial.nombre}<small>${spLabel}</small></button>
         <button class="btn move" data-m="defender">Defender<small>½ daño · +5% PS</small></button>
       </div>
       <p class="hint">Ventajas: Dehesa › Monte › Noche › Dehesa</p></div>`;
+
     const el = { E: box.querySelector('.enemy'), P: box.querySelector('.player') };
     const logEl = box.querySelector('.b-log');
     const btns = [...box.querySelectorAll('.move')];
+    const api = { alive: true, onMove: null };
 
-    function draw(F, side) {
-      const root = el[side];
+    function draw(i) {
+      const F = shown[i], root = el[side(i)];
       const pct = (F.hp / F.hpMax) * 100;
       const f = root.querySelector('.fill');
       f.style.width = pct + '%';
       f.className = 'fill ' + (pct < 25 ? 'low' : pct < 50 ? 'mid' : '');
       root.querySelector('.hp-txt').textContent = `${Math.max(0, Math.ceil(F.hp))} / ${F.hpMax} PS`;
       const mood = F.hp <= 0 ? 'dormido' : pct < 30 ? 'triste' : 'normal';
-      const sp = root.querySelector('.f-sprite');
-      if (sp.dataset.mood !== mood) { sp.innerHTML = IB.sprite(F.especie, mood, IB.stageOf(F.nivel)); sp.dataset.mood = mood; }
+      const s = root.querySelector('.f-sprite');
+      if (s.dataset.mood !== mood) { s.innerHTML = IB.sprite(F.especie, mood, IB.stageOf(F.nivel)); s.dataset.mood = mood; }
     }
-    function log(msg) {
+    const anim = (node, cls) => { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); };
+
+    api.log = (msg) => {
       const p = document.createElement('p');
       p.innerHTML = msg;
       logEl.appendChild(p);
       while (logEl.children.length > 4) logEl.removeChild(logEl.firstChild);
-    }
-    function setButtons(on) {
+    };
+    api.status = (txt) => { box.querySelector('.b-status').textContent = txt || ''; };
+    api.timer = (sec) => { box.querySelector('.b-timer').textContent = sec == null ? '' : `⏱ ${sec}s`; };
+    api.setButtons = (on, cd = 0) => {
       btns.forEach((b) => {
-        b.disabled = !on || (b.dataset.m === 'especial' && P.cd > 0);
-        if (b.dataset.m === 'especial') b.querySelector('small').textContent = P.cd > 0 ? `Recargando (${P.cd})` : `${spStat} · poder 18 · ${IB.TYPES[P.tipo].nombre}`;
+        b.disabled = !on || (b.dataset.m === 'especial' && cd > 0);
+        if (b.dataset.m === 'especial') b.querySelector('small').textContent = cd > 0 ? `Recargando (${cd})` : spLabel;
       });
-    }
-    const sideOf = (F) => (F === P ? 'P' : 'E');
-    const nm = (F) => `<b>${IB.esc(F.nombre)}</b>`;
+    };
+    btns.forEach((b) => (b.onclick = () => api.onMove && api.onMove(b.dataset.m)));
 
-    async function act(A, D, m) {
-      if (m === 'defender') {
-        A.def = true;
-        A.hp = Math.min(A.hpMax, A.hp + A.hpMax * 0.05);
-        log(`${nm(A)} se pone en guardia.`);
-        draw(A, sideOf(A));
-        return;
-      }
-      const special = m === 'especial';
-      const name = special ? A.sp.especial.nombre : A.sp.basico;
-      const stat = special ? A.sp.especial.stat : 'fuerza';
-      const power = special ? 18 : 10;
-      if (special) A.cd = 3;
-      el[sideOf(A)].classList.add('lunge');
-      IB.beep(special ? 520 : 400, 90);
-      await sleep(250);
-      el[sideOf(A)].classList.remove('lunge');
-      const dodge = IB.clamp(0.05 + (D.stats.agilidad - A.stats.agilidad) * 0.01, 0.03, 0.25);
-      if (Math.random() < dodge) { log(`${nm(A)} usa ${name}… ¡${nm(D)} lo esquiva!`); return; }
-      const mult = special ? IB.typeMult(A.tipo, D.tipo) : 1;
-      const crit = Math.random() < 0.06 ? 1.5 : 1;
-      let dmg = power * (1 + A.stats[stat] / 8) * (10 / (10 + D.stats.defensa)) * mult * crit * A.animo * (0.85 + Math.random() * 0.3);
-      if (D.def) dmg /= 2;
-      dmg = Math.max(1, Math.round(dmg));
-      D.hp = Math.max(0, D.hp - dmg);
-      const root = el[sideOf(D)];
-      root.classList.remove('hit'); void root.offsetWidth; root.classList.add('hit');
-      let extra = '';
-      if (crit > 1) extra += ' ¡Golpe crítico!';
-      if (mult > 1) extra += ' ¡Es muy eficaz!';
-      if (mult < 1) extra += ' No es muy eficaz…';
-      log(`${nm(A)} usa ${name}: ${dmg} de daño.${extra}`);
-      draw(D, sideOf(D));
-    }
+    api.intro = () => {
+      api.log(`¡${nm(opp)} (${IB.SPECIES[shown[opp].especie].nombre}) quiere combatir!`);
+      if (shown[me].animo > 1) api.log(`${nm(me)} está en plena forma (+10%).`);
+      if (shown[me].animo < 1) api.log(`${nm(me)} está desanimado (−15%). Cuídalo mejor.`);
+    };
 
-    function ai() {
-      if (E.hp / E.hpMax < 0.35 && Math.random() < 0.35) return 'defender';
-      if (E.cd === 0 && Math.random() < 0.6) return 'especial';
-      return 'basico';
-    }
-
-    async function round(pm) {
-      setButtons(false);
-      const order = [[P, E, pm], [E, P, ai()]];
-      const pri = (x) => (x[2] === 'defender' ? 1 : 0);
-      order.sort((a, b) => pri(b) - pri(a) || b[0].stats.agilidad - a[0].stats.agilidad || (Math.random() < 0.5 ? -1 : 1));
-      for (const [A, D, m] of order) {
-        if (!alive || A.hp <= 0 || D.hp <= 0) break;
-        await act(A, D, m);
+    // Reproduce los eventos de un turno con animaciones.
+    api.play = async (events) => {
+      for (const ev of events) {
+        if (!api.alive) return;
+        const a = ev.i, d = 1 - ev.i;
+        if (ev.t === 'defend') {
+          shown[a].hp = ev.hp;
+          api.log(`${nm(a)} se pone en guardia.`);
+          draw(a);
+        } else {
+          el[side(a)].classList.add('lunge');
+          IB.beep(ev.special ? 520 : 400, 90);
+          await sleep(250);
+          el[side(a)].classList.remove('lunge');
+          if (ev.miss) api.log(`${nm(a)} usa ${ev.name}… ¡${nm(d)} lo esquiva!`);
+          else {
+            shown[d].hp = ev.hp;
+            anim(el[side(d)], 'hit');
+            let extra = '';
+            if (ev.crit) extra += ' ¡Golpe crítico!';
+            if (ev.mult > 1) extra += ' ¡Es muy eficaz!';
+            if (ev.mult < 1) extra += ' No es muy eficaz…';
+            api.log(`${nm(a)} usa ${ev.name}: ${ev.dmg} de daño.${extra}`);
+            draw(d);
+          }
+        }
         await sleep(650);
       }
-      if (!alive) return;
-      P.def = E.def = false;
-      P.cd = Math.max(0, P.cd - 1);
-      E.cd = Math.max(0, E.cd - 1);
-      if (P.hp <= 0 || E.hp <= 0) {
-        const win = P.hp > 0;
-        log(win ? `🏆 ¡${nm(P)} ha ganado!` : `💫 ${nm(P)} ha caído…`);
-        await sleep(1300);
-        if (alive) onEnd(win);
-        return;
-      }
-      setButtons(true);
-    }
+    };
 
-    btns.forEach((b) => (b.onclick = () => round(b.dataset.m)));
-    draw(P, 'P'); draw(E, 'E');
-    log(`¡${nm(E)} (${E.sp.nombre}) quiere combatir!`);
-    if (P.animo > 1) log(`${nm(P)} está en plena forma (+10%).`);
-    if (P.animo < 1) log(`${nm(P)} está desanimado (−15%). Cuídalo mejor.`);
-    setButtons(true);
-    return () => { alive = false; };
+    api.finish = async (win, msg) => {
+      api.setButtons(false);
+      api.timer(null);
+      api.status('');
+      api.log(msg || (win ? `🏆 ¡${nm(me)} ha ganado!` : `💫 ${nm(me)} ha caído…`));
+      await sleep(1300);
+    };
+    api.destroy = () => { api.alive = false; };
+
+    draw(0); draw(1);
+    return api;
+  };
+
+  // Combate contra la máquina (todo se calcula en el dispositivo).
+  IB.battle = (box, pData, pNeeds, rData, onEnd) => {
+    const F = [IB.Engine.combatant(pData, pNeeds), IB.Engine.combatant(rData, null)];
+    const ui = IB.battleUI(box, F, 0);
+    ui.intro();
+    ui.onMove = async (m) => {
+      ui.setButtons(false);
+      const r = IB.Engine.resolveRound(F, [m, IB.Engine.ai(F[1])]);
+      await ui.play(r.events);
+      if (!ui.alive) return;
+      if (r.over) {
+        await ui.finish(r.winner === 0);
+        if (ui.alive) onEnd(r.winner === 0);
+      } else ui.setButtons(true, F[0].cd);
+    };
+    ui.setButtons(true, 0);
+    return ui.destroy;
   };
 })();

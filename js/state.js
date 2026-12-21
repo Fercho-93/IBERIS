@@ -101,23 +101,4 @@
     for (let i = 0; i < (lv - 1) * 2; i++) stats[IB.pick(keys)]++;
     return { nombre: IB.pick(sp.rivales), especie, nivel: lv, stats };
   };
-
-  // Código para compartir tu criatura con un amigo (combate asíncrono contra su "fantasma").
-  IB.exportCode = (c) =>
-    'IB1-' + btoa(unescape(encodeURIComponent(JSON.stringify({ n: c.nombre, e: c.especie, l: c.nivel, s: c.stats }))));
-
-  IB.importCode = (code) => {
-    const raw = String(code).trim().replace(/^IB1-/, '');
-    const o = JSON.parse(decodeURIComponent(escape(atob(raw))));
-    if (!IB.SPECIES[o.e]) throw new Error('especie');
-    const lv = Math.round(Number(o.l));
-    if (!(lv >= 1 && lv <= 100)) throw new Error('nivel');
-    const stats = {};
-    for (const k of Object.keys(IB.STAT_NAMES)) {
-      const v = Math.round(Number(o.s && o.s[k]));
-      if (!(v >= 1 && v <= 500)) throw new Error('stats');
-      stats[k] = v;
-    }
-    return { nombre: String(o.n || 'Amigo').slice(0, 16), especie: o.e, nivel: lv, stats };
-  };
 })();

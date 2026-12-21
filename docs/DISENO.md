@@ -87,25 +87,58 @@ seguir el rastro del animal (atención), contar animales en una escena (estimaci
 - Daño ≈ poder × (1 + estadística/8) × 10/(10 + defensa rival) × tipo × crítico × ánimo × aleatorio(0,85–1,15).
 - Ganar da más experiencia cuanto más nivel tenga el rival.
 
-### Combates contra otras personas
-- **Prototipo (ya funciona):** cada jugador tiene un *código de criatura*. Si un amigo pega tu código, lucha contra tu
-  criatura controlada por la máquina (combate asíncrono, sin servidor).
-- **Siguiente fase:** combates en tiempo real con un servidor (WebSockets o un servicio tipo Firebase/Supabase),
-  cuentas de usuario, salas con código, ranking semanal y validación de las estadísticas en el servidor para evitar
-  trampas (ahora el código se puede manipular).
+### Combates online en tiempo real (ya funciona)
+- Cada persona entra con **su propia criatura** (sus estadísticas, nivel y ánimo).
+- Dos formas de encontrar rival: **Buscar rival** (emparejamiento aleatorio) o **sala privada** con un código de
+  5 caracteres para jugar con un amigo.
+- **Turnos simultáneos:** los dos eligen movimiento a la vez (30 s por turno). Cuando ambos han elegido, el servidor
+  resuelve el turno y los dos móviles ven la misma animación.
+- Si alguien no elige a tiempo se le asigna un ataque básico; tras 3 turnos seguidos sin elegir pierde por inactividad.
+  Si alguien se desconecta o abandona, el otro gana.
+- El servidor es la **autoridad**: los móviles solo envían el movimiento elegido, y el daño se calcula en el servidor
+  con el mismo motor (`js/engine.js`) que usa la app sin conexión.
+- Ganar online da algo más de experiencia que ganar a la máquina.
 
-## 5. Plataforma y tecnología
+Pendiente para la versión de las stores:
+- **Cuentas de usuario** y criaturas guardadas en el servidor. Ahora las estadísticas vienen del móvil (el servidor
+  solo comprueba que sean razonables), así que un jugador con conocimientos podría inflarlas.
+- Reconexión: si se corta la red unos segundos, volver al mismo combate en vez de perderlo.
+- Emparejamiento por nivel parecido, ranking/ligas y lista de amigos.
 
-- Prototipo web (HTML, CSS y JavaScript sin dependencias), pensado para el móvil. Se abre con `index.html` y se puede
-  publicar gratis con GitHub Pages.
-- Guardado en el propio navegador (`localStorage`).
-- Más adelante: convertir en PWA instalable y con notificaciones ("¡Lucero tiene hambre!"), y valorar una app nativa.
+## 5. Plataforma y arquitectura
+
+**Objetivo: app móvil publicada en Google Play y App Store.**
+
+```
+ App (móvil)                                   Servidor de combates (Node.js)
+ ┌───────────────────────────────┐             ┌──────────────────────────────┐
+ │ Interfaz HTML/CSS/JS           │  WebSocket  │ Socket.io: cola, salas,      │
+ │ Cuidado, minijuegos, práctica  │◀──────────▶│ turnos, temporizador         │
+ │ js/engine.js (motor combate)   │ (Socket.io) │ js/engine.js (mismo motor)   │
+ │ Guardado local                 │             │ Futuro: cuentas + base datos │
+ └───────────────────────────────┘             └──────────────────────────────┘
+   empaquetada con Capacitor → Android (.aab) e iOS (.ipa)
+```
+
+- **App:** el juego está hecho con tecnología web. Se empaquetará con **Capacitor**, que lo convierte en una app
+  nativa de Android e iOS publicable en las stores y da acceso a notificaciones, vibración, etc. Ventaja: se
+  aprovecha todo lo hecho y un único código sirve para los dos sistemas.
+- **Servidor:** Node.js + Socket.io (`server/index.js`). Se puede alojar en Render, Railway, Fly.io o un VPS.
+  Para producción tiene que ir por `https://` (las stores no permiten conexiones sin cifrar).
+- **Cuentas y datos (siguiente fase):** base de datos (p. ej. PostgreSQL, o un servicio como Supabase) con usuarios,
+  criaturas, récords y ranking; inicio de sesión con Google y Apple (Apple lo exige si hay otros inicios de sesión).
+- **Requisitos de publicación:** cuenta de Google Play Developer (pago único de 25 $) y Apple Developer Program
+  (99 $/año); para compilar iOS hace falta un Mac con Xcode (o un servicio de compilación en la nube). Política de
+  privacidad, clasificación por edades y, si el público incluye menores, cumplir las normas para apps infantiles.
 
 ## 6. Hoja de ruta
 
-1. ✅ Prototipo: 3 especies, cuidado, 4 minijuegos, combate contra la máquina y contra códigos de amigos.
-2. Más especies y tipos; evoluciones ramificadas según el entrenamiento.
-3. Objetos y economía (bellotas como moneda, comida especial, accesorios).
-4. Multijugador en tiempo real con servidor y ranking.
-5. PWA con notificaciones; sonido y música.
-6. Contenido educativo: ficha de cada animal real (hábitat, estado de conservación), en colaboración con el contenido del juego.
+1. ✅ Prototipo: 3 especies, cuidado, 4 minijuegos y combate contra la máquina.
+2. ✅ Combates online en tiempo real (servidor autoritativo, emparejamiento y salas privadas).
+3. Empaquetar con Capacitor y probar en móviles Android/iOS reales; publicar el servidor con https.
+4. Cuentas de usuario y criaturas guardadas en el servidor (antitrampas), reconexión y ranking.
+5. Más especies y tipos; evoluciones ramificadas según el entrenamiento.
+6. Objetos y economía (bellotas como moneda, comida especial, accesorios).
+7. Notificaciones ("¡Lucero tiene hambre!"), sonido y música.
+8. Publicación en Google Play y App Store.
+9. Contenido educativo: ficha de cada animal real (hábitat, estado de conservación).

@@ -1,5 +1,6 @@
 // IBERIS — datos base del juego (especies, tipos, utilidades)
-window.IB = window.IB || {};
+// Se usa tanto en el navegador/app como en el servidor (Node).
+var IB = typeof window !== 'undefined' ? (window.IB = window.IB || {}) : {};
 
 IB.esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 IB.clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
@@ -50,3 +51,5 @@ IB.SPECIES = {
     rivales: ['Tizón', 'Roble', 'Morlaco', 'Encina', 'Pedernal'],
   },
 };
+
+if (typeof module !== 'undefined' && module.exports) module.exports = IB;
