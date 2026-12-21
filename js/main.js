@@ -4,8 +4,8 @@
   let C = null; // criatura actual
   let cleanup = null;
 
-  const NEEDS = [['hambre', '🍖', 'Hambre'], ['energia', '⚡', 'Energía'], ['alegria', '😊', 'Alegría'], ['higiene', '🫧', 'Higiene'], ['salud', '❤️', 'Salud']];
-  const STATS = [['fuerza', '💪'], ['agilidad', '🌀'], ['mente', '🧠'], ['defensa', '🛡️']];
+  const NEEDS = [['hambre', 'Comida'], ['energia', 'Energía'], ['alegria', 'Alegría'], ['higiene', 'Higiene'], ['salud', 'Salud']];
+  const STATS = ['fuerza', 'agilidad', 'mente', 'defensa'];
 
   function toast(msg) {
     const t = $('#toast');
@@ -20,7 +20,7 @@
     const list = $('#species-list');
     list.innerHTML = Object.entries(IB.SPECIES).map(([id, sp]) => `
       <button class="species-card" data-id="${id}">
-        ${IB.sprite(id, 'feliz', 'cria')}
+        <span class="portrait" style="background-image:url(${IB.scene(id)})">${IB.sprite(id, 'normal', 'adulto')}</span>
         <strong>${sp.nombre}</strong>
         <span class="chip" style="background:${IB.TYPES[sp.tipo].color}">${IB.TYPES[sp.tipo].nombre}</span>
         <small>${sp.desc}</small>
@@ -49,6 +49,8 @@
   function showGame() {
     $('#screen-start').classList.add('hidden');
     $('#screen-game').classList.remove('hidden');
+    $('#stage').style.backgroundImage = `url(${IB.scene(C.especie)})`;
+    IB.preloadArt(C.especie);
     renderGames();
     render();
   }
@@ -67,13 +69,13 @@
     if (holder.dataset.key !== key) { holder.innerHTML = IB.sprite(C.especie, mood, stage); holder.dataset.key = key; }
     $('#bubble').textContent = IB.moodText(C, mood);
     $('#stage').className = 'stage ' + (C.durmiendo ? 'night' : '');
-    $('#needs').innerHTML = NEEDS.map(([k, i, l]) => {
+    $('#needs').innerHTML = NEEDS.map(([k, l]) => {
       const v = Math.round(C.nec[k]);
-      return `<div class="need"><span>${i} ${l}</span><div class="bar"><div class="fill ${v < 25 ? 'low' : v < 50 ? 'mid' : ''}" style="width:${v}%"></div></div><b>${v}</b></div>`;
+      return `<div class="need ${v < 25 ? 'low' : v < 50 ? 'mid' : ''}" style="--v:${v}" role="img" aria-label="${l}: ${v} de 100"><div class="ring">${IB.icon(k)}</div><span>${l}</span><b>${v}</b></div>`;
     }).join('');
-    $('#act-dormir').innerHTML = C.durmiendo ? '☀️<span>Despertar</span>' : '🌙<span>Dormir</span>';
+    $('#act-dormir').innerHTML = C.durmiendo ? IB.icon('despertar') + '<span>Despertar</span>' : IB.icon('dormir') + '<span>Dormir</span>';
     $('#act-curar').disabled = C.nec.salud >= 60;
-    $('#stats').innerHTML = STATS.map(([k, i]) => `<div class="stat"><span>${i}</span><b>${C.stats[k]}</b><small>${IB.STAT_NAMES[k]}</small></div>`).join('');
+    $('#stats').innerHTML = STATS.map((k) => `<div class="stat">${IB.icon(k)}<b>${C.stats[k]}</b><small>${IB.STAT_NAMES[k]}</small></div>`).join('');
     $('#record').textContent = `${C.victorias} victorias · ${C.derrotas} derrotas`;
     IB.save(C);
   }
@@ -105,19 +107,19 @@
     },
     dormir() {
       C.durmiendo = !C.durmiendo;
-      toast(C.durmiendo ? 'Buenas noches… 💤' : '¡Buenos días!');
+      toast(C.durmiendo ? 'Buenas noches…' : '¡Buenos días!');
       return true;
     },
     curar() {
       C.nec.salud += 40; C.nec.alegria -= 5;
-      toast('Se encuentra mejor 💊');
+      toast('Se encuentra mejor');
       return true;
     },
   };
 
   function doAction(name) {
     IB.tick(C);
-    if (C.durmiendo && name !== 'dormir') return toast(`${C.nombre} está durmiendo… 💤`);
+    if (C.durmiendo && name !== 'dormir') return toast(`${C.nombre} está durmiendo…`);
     if (ACTIONS[name]()) { IB.clampNeeds(C); bounce(); IB.haptic('light'); }
     render();
   }
@@ -144,8 +146,8 @@
 
   function levelLines(ups, stageBefore) {
     const out = [];
-    if (ups) out.push(`⬆️ ¡Sube a nivel ${C.nivel}! (+${ups} ${IB.STAT_NAMES[IB.SPECIES[C.especie].especial.stat]})`);
-    if (IB.stage(C) !== stageBefore) out.push(`✨ ¡${IB.esc(C.nombre)} ha evolucionado a ${IB.STAGE_NAMES[IB.stage(C)]}!`);
+    if (ups) out.push(`¡Sube a nivel ${C.nivel}! (+${ups} ${IB.STAT_NAMES[IB.SPECIES[C.especie].especial.stat]})`);
+    if (IB.stage(C) !== stageBefore) out.push(`¡${IB.esc(C.nombre)} ha evolucionado a ${IB.STAGE_NAMES[IB.stage(C)]}!`);
     return out;
   }
 
@@ -160,7 +162,7 @@
   // ---------------- Entrenar ----------------
   function renderGames() {
     $('#games').innerHTML = IB.GAMES.map((g) => `
-      <button class="game-card" data-id="${g.id}"><span class="gi">${g.icon}</span>
+      <button class="game-card" data-id="${g.id}"><span class="gi">${IB.icon(g.icon)}</span>
         <strong>${g.nombre}</strong><small>${g.desc}</small><em>+ ${IB.STAT_NAMES[g.stat]}</em></button>`).join('');
     $('#games').onclick = (e) => {
       const b = e.target.closest('.game-card');
@@ -182,7 +184,7 @@
       IB.clampNeeds(C);
       const ups = IB.gainXP(C, xp);
       const stars = '★'.repeat(gain) + '☆'.repeat(3 - gain);
-      showResult(`${g.icon} ${g.nombre} · ${stars}`, [
+      showResult(`${g.nombre} · ${stars}`, [
         detail,
         gain ? `+${gain} ${IB.STAT_NAMES[g.stat]} · +${xp} XP` : `Sin mejora esta vez · +${xp} XP`,
         ...levelLines(ups, stageBefore),
@@ -200,7 +202,7 @@
     const xp = win ? (online ? 15 : 10) + rival.nivel * 4 : online ? 6 : 4;
     if (win) C.victorias++; else C.derrotas++;
     const ups = IB.gainXP(C, xp);
-    showResult(win ? '🏆 ¡Victoria!' : '💫 Derrota', [
+    showResult(win ? '¡Victoria!' : 'Derrota', [
       win ? `${IB.esc(C.nombre)} ha vencido a ${IB.esc(rival.nombre)}.` : `${IB.esc(rival.nombre)} ha sido más fuerte. ¡Entrena y vuelve a intentarlo!`,
       `+${xp} XP`,
       ...levelLines(ups, stageBefore),
@@ -221,6 +223,7 @@
 
   // ---------------- Arranque ----------------
   async function init() {
+    document.querySelectorAll('[data-icon]').forEach((i) => (i.outerHTML = IB.icon(i.dataset.icon)));
     await IB.nativeInit({ getCreature: () => C, onResume: render });
     document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => doAction(b.dataset.act)));
     document.querySelectorAll('nav [data-tab]').forEach((b) => (b.onclick = () => {
@@ -238,8 +241,7 @@
       const v = $('#server-url').value.trim().replace(/\/+$/, '');
       if (v && !/^https?:\/\/[^\s]+$/.test(v)) return toast('La dirección debe empezar por http:// o https://');
       IB.setServerUrl(v);
-      $('#version').textContent = $('#version-start').textContent = 'Versión ' + IB.CONFIG.version;
-    $('#server-url').value = IB.serverUrl();
+      $('#server-url').value = IB.serverUrl();
       toast('Servidor guardado');
     };
     $('#btn-reset').onclick = () => {

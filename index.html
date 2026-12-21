@@ -6,6 +6,8 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="theme-color" content="#f4ead5">
   <title>IBERIS · Criaturas de la fauna ibérica</title>
+  <link rel="icon" href="img/icono.png">
+  <link rel="apple-touch-icon" href="img/icono.png">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -13,8 +15,10 @@
 
   <!-- Inicio: elegir criatura -->
   <section id="screen-start" class="screen">
-    <h1 class="logo">IBERIS</h1>
-    <p class="tagline">Cuida, entrena y combate con criaturas de la fauna ibérica</p>
+    <div class="cover">
+      <h1 class="logo">IBERIS</h1>
+      <p class="tagline">Cuida, entrena y combate con la fauna ibérica</p>
+    </div>
     <h2>Elige tu compañero</h2>
     <div id="species-list" class="species-list"></div>
     <label class="name-field">Ponle nombre
@@ -26,6 +30,7 @@
 
   <!-- Juego -->
   <section id="screen-game" class="screen hidden">
+    <div class="hero">
     <header class="top">
       <div>
         <h1 id="c-name"></h1>
@@ -42,19 +47,22 @@
       <div id="bubble" class="bubble"></div>
       <div id="sprite-holder" class="sprite-holder"></div>
     </div>
+    </div>
 
     <main>
       <div id="tab-cuidar" class="tab">
         <div id="needs" class="needs"></div>
         <div class="actions">
-          <button class="act" data-act="comer">🍖<span>Comer</span></button>
-          <button class="act" data-act="jugar">🎾<span>Jugar</span></button>
-          <button class="act" data-act="lavar">🫧<span>Lavar</span></button>
-          <button class="act" id="act-dormir" data-act="dormir">🌙<span>Dormir</span></button>
-          <button class="act" id="act-curar" data-act="curar">💊<span>Curar</span></button>
+          <button class="act" data-act="comer"><i data-icon="comer"></i><span>Comer</span></button>
+          <button class="act" data-act="jugar"><i data-icon="jugar"></i><span>Jugar</span></button>
+          <button class="act" data-act="lavar"><i data-icon="lavar"></i><span>Lavar</span></button>
+          <button class="act" id="act-dormir" data-act="dormir"><i data-icon="dormir"></i><span>Dormir</span></button>
+          <button class="act" id="act-curar" data-act="curar"><i data-icon="curar"></i><span>Curar</span></button>
         </div>
-        <button id="btn-reset" class="link">Reiniciar partida</button>
-        <p class="version" id="version"></p>
+        <div class="foot">
+          <p class="version" id="version"></p>
+          <button id="btn-reset" class="link">Reiniciar partida</button>
+        </div>
       </div>
 
       <div id="tab-entrenar" class="tab hidden">
@@ -66,10 +74,10 @@
       <div id="tab-combatir" class="tab hidden">
         <p id="record" class="record"></p>
         <div class="card">
-          <h3>🌐 Combate online</h3>
+          <h3>Combate online</h3>
           <p class="note">En tiempo real contra la criatura de otra persona. Los dos elegís movimiento a la vez.</p>
-          <button id="btn-online" class="btn big">🌐 Buscar rival</button>
-          <button id="btn-room" class="btn">🏠 Crear sala privada para un amigo</button>
+          <button id="btn-online" class="btn big">Buscar rival</button>
+          <button id="btn-room" class="btn">Crear sala privada para un amigo</button>
           <div class="row">
             <input id="room-code" maxlength="5" placeholder="CÓDIGO" autocomplete="off" aria-label="Código de sala">
             <button id="btn-join" class="btn">Unirse</button>
@@ -83,17 +91,17 @@
           </details>
         </div>
         <div class="card">
-          <h3>🤖 Práctica</h3>
+          <h3>Práctica</h3>
           <p class="note">Combate contra una criatura salvaje controlada por la máquina. Funciona sin conexión.</p>
-          <button id="btn-wild" class="btn">⚔️ Luchar contra la máquina</button>
+          <button id="btn-wild" class="btn">Luchar contra la máquina</button>
         </div>
       </div>
     </main>
 
     <nav class="tabs">
-      <button data-tab="cuidar" class="active">🏡<span>Cuidar</span></button>
-      <button data-tab="entrenar">🏋️<span>Entrenar</span></button>
-      <button data-tab="combatir">⚔️<span>Combatir</span></button>
+      <button data-tab="cuidar" class="active"><i data-icon="cuidar"></i><span>Cuidar</span></button>
+      <button data-tab="entrenar"><i data-icon="entrenar"></i><span>Entrenar</span></button>
+      <button data-tab="combatir"><i data-icon="combatir"></i><span>Combatir</span></button>
     </nav>
   </section>
 

@@ -15,7 +15,7 @@
 
     const url = IB.serverUrl();
     if (!url) {
-      lobby('<h2>🌐 Muy pronto</h2><p>Los combates online necesitan el servidor de combates, que todavía no está publicado.</p><p class="note">Mientras tanto, prueba la práctica contra la máquina.</p>');
+      lobby('<h2>Muy pronto</h2><p>Los combates online necesitan el servidor de combates, que todavía no está publicado.</p><p class="note">Mientras tanto, prueba la práctica contra la máquina.</p>');
       return null;
     }
     // Reconexión automática: en el iPhone la conexión se corta al bloquear la pantalla o cambiar de app.
@@ -46,7 +46,7 @@
       if (!closed) onEnd(win, rival);
     }
 
-    lobby('<h2>🌐 Combate online</h2><p class="mg-status">Conectando…</p><div class="spinner"></div>');
+    lobby('<h2>Combate online</h2><p class="mg-status">Conectando…</p><div class="spinner"></div>');
 
     socket.on('connect', () => {
       if (ended) return;
@@ -58,8 +58,8 @@
     socket.on('connect_error', () => {
       if (!ui) lobby(`<h2>Sin conexión</h2><p>No se puede conectar con el servidor de combates.</p><p class="note"><code>${IB.esc(url)}</code></p>`);
     });
-    socket.on('waiting', () => lobby('<h2>🌐 Buscando rival…</h2><div class="spinner"></div><p class="note">El combate empezará en cuanto otra persona busque partida.</p>'));
-    socket.on('roomCreated', ({ code }) => lobby(`<h2>🏠 Sala creada</h2><p>Dile a tu amigo que se una con este código:</p><div class="room-code">${IB.esc(code)}</div><div class="spinner"></div><p class="note">Esperando a que entre…</p>`));
+    socket.on('waiting', () => lobby('<h2>Buscando rival…</h2><div class="spinner"></div><p class="note">El combate empezará en cuanto otra persona busque partida.</p>'));
+    socket.on('roomCreated', ({ code }) => lobby(`<h2>Sala creada</h2><p>Dile a tu amigo que se una con este código:</p><div class="room-code">${IB.esc(code)}</div><div class="spinner"></div><p class="note">Esperando a que entre…</p>`));
     socket.on('errorMsg', ({ msg }) => lobby(`<h2>Ups</h2><p>${IB.esc(msg)}</p>`));
 
     socket.on('start', (data) => {
@@ -69,7 +69,7 @@
       rival = data.fighters[1 - me];
       ui = IB.battleUI(box, data.fighters, me);
       ui.intro();
-      ui.log('🌐 Combate online: los dos elegís a la vez.');
+      ui.log('Combate online: los dos elegís a la vez.');
       IB.haptic('medium');
       ui.onMove = (m) => {
         if (chosen) return;
@@ -84,8 +84,8 @@
     });
 
     socket.on('opponentReady', () => { if (ui && !chosen) ui.status('¡El rival ya ha elegido! Te toca.'); });
-    socket.on('opponentAway', () => { if (ui) ui.log('📶 El rival ha perdido la conexión. Esperándole…'); });
-    socket.on('opponentBack', () => { if (ui) ui.log('📶 El rival ha vuelto.'); });
+    socket.on('opponentAway', () => { if (ui) ui.log('El rival ha perdido la conexión. Esperándole…'); });
+    socket.on('opponentBack', () => { if (ui) ui.log('El rival ha vuelto.'); });
 
     socket.on('round', (r) => {
       // Los turnos se reproducen en orden aunque lleguen seguidos.
@@ -99,7 +99,7 @@
         turn = r.turn;
         if (r.over) {
           const win = r.winner === me;
-          return finish(win, !win && r.reason === 'inactividad' ? '⌛ Has perdido por inactividad.' : null);
+          return finish(win, !win && r.reason === 'inactividad' ? 'Has perdido por inactividad.' : null);
         }
         ready(r.state.cd[me]);
         countdown(r.timeLimit);
@@ -112,7 +112,7 @@
         if (!ui || closed || ended) return;
         turn = d.turn;
         ui.sync(d.fighters);
-        ui.log('📶 Conexión recuperada.');
+        ui.log('Conexión recuperada.');
         if (d.chosen) { chosen = true; ui.setButtons(false); ui.status('Esperando al rival…'); }
         else ready(d.fighters[me].cd);
         countdown(d.timeLimit);
@@ -122,7 +122,7 @@
       if (ended || !ui) return;
       ended = true;
       stop();
-      ui.finish(false, '📶 El combate terminó mientras estabas desconectado.').then(() => {
+      ui.finish(false, 'El combate terminó mientras estabas desconectado.').then(() => {
         socket.disconnect();
         if (!closed) onEnd(false, rival);
       });
@@ -132,14 +132,14 @@
       if (!ui || ended) return;
       ui.log(reason === 'inactividad' ? 'El rival no responde.' : 'El rival se ha desconectado.');
       await IB.sleep(800);
-      finish(true, '🏆 ¡Victoria por abandono!');
+      finish(true, '¡Victoria por abandono!');
     });
 
     socket.on('disconnect', () => {
       if (ended || closed) return;
       stop();
-      if (ui) { ui.setButtons(false); ui.status('📶 Reconectando…'); }
-      else lobby('<h2>📶 Reconectando…</h2><div class="spinner"></div>');
+      if (ui) { ui.setButtons(false); ui.status('Reconectando…'); }
+      else lobby('<h2>Reconectando…</h2><div class="spinner"></div>');
     });
     socket.io.on('reconnect_failed', () => {
       if (ended || closed) return;

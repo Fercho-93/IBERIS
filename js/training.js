@@ -15,9 +15,9 @@
 
   // ---------- MEMORIA (mente): repetir la secuencia de colores ----------
   function memoria(box, finish) {
-    const colors = ['#e63946', '#2a9d8f', '#e9c46a', '#457b9d'];
+    const colors = ['#b5523b', '#5d7f45', '#d9a441', '#4f7a94'];
     const tones = [330, 392, 494, 587];
-    box.innerHTML = `<h2>🧠 Memoria</h2><p class="mg-info">Observa la secuencia y repítela.</p>
+    box.innerHTML = `<h2>Memoria</h2><p class="mg-info">Observa la secuencia y repítela.</p>
       <div class="simon">${colors.map((c, i) => `<button class="pad" data-i="${i}" style="--c:${c}" aria-label="color ${i + 1}"></button>`).join('')}</div>
       <p class="mg-status"></p>`;
     const pads = [...box.querySelectorAll('.pad')];
@@ -56,7 +56,7 @@
 
   // ---------- PRECISIÓN (agilidad): parar la aguja en la zona ----------
   function precision(box, finish) {
-    box.innerHTML = `<h2>🎯 Precisión</h2><p class="mg-info">Para la aguja dentro de la zona verde. Cuanto más al centro, mejor.</p>
+    box.innerHTML = `<h2>Precisión</h2><p class="mg-info">Para la aguja dentro de la zona verde. Cuanto más al centro, mejor.</p>
       <div class="pbar"><div class="zone"></div><div class="needle"></div></div>
       <p class="mg-status">Intento 1 de 5</p><button class="btn big" id="p-stop">¡YA!</button>`;
     const zone = box.querySelector('.zone'), needle = box.querySelector('.needle'), status = box.querySelector('.mg-status');
@@ -99,7 +99,7 @@
 
   // ---------- LÓGICA (defensa): series y cálculo contrarreloj ----------
   function logica(box, finish) {
-    box.innerHTML = `<h2>🧩 Lógica</h2><p class="mg-info">Resuelve todo lo que puedas en 30 segundos. Los fallos restan.</p>
+    box.innerHTML = `<h2>Lógica</h2><p class="mg-info">Resuelve todo lo que puedas en 30 segundos. Los fallos restan.</p>
       <div class="timer"><div class="fill"></div></div>
       <p class="question"></p><div class="options"></div><p class="mg-status">0 aciertos</p>`;
     const q = box.querySelector('.question'), opts = box.querySelector('.options'), status = box.querySelector('.mg-status'), tfill = box.querySelector('.timer .fill');
@@ -145,9 +145,13 @@
 
   // ---------- FUERZA: golpes rápidos al tronco ----------
   function fuerza(box, finish) {
-    box.innerHTML = `<h2>💪 Fuerza</h2><p class="mg-info">¡Golpea el tronco todo lo rápido que puedas durante 8 segundos!</p>
+    box.innerHTML = `<h2>Fuerza</h2><p class="mg-info">¡Golpea el tronco todo lo rápido que puedas durante 8 segundos!</p>
       <div class="timer"><div class="fill"></div></div>
-      <button class="log-btn" aria-label="Golpear">🪵</button><p class="mg-status">Toca el tronco para empezar</p>`;
+      <button class="log-btn" aria-label="Golpear"><svg viewBox="0 0 200 130" stroke="#4a3526" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M38 24h122c18 0 30 18 30 41s-12 41-30 41H38z" fill="#8a6547"/><path d="M38 78c50 8 100 6 150-2-3 18-14 30-28 30H38z" fill="#6f4f37" stroke="none"/>
+        <path d="M80 38c25-4 50 3 75-1M95 60c28 4 50-3 82 1M84 90c26 3 48-2 70 1" fill="none" stroke-width="2"/>
+        <path d="M118 25c4-9 16-12 26-8 6 3 8 6 8 8z" fill="#74904f"/>
+        <ellipse cx="38" cy="65" rx="27" ry="41" fill="#d8b384"/><ellipse cx="38" cy="65" rx="18" ry="28" fill="none" stroke-width="1.8"/><ellipse cx="38" cy="65" rx="9" ry="14" fill="none" stroke-width="1.8"/></svg></button><p class="mg-status">Toca el tronco para empezar</p>`;
     const btn = box.querySelector('.log-btn'), status = box.querySelector('.mg-status'), tfill = box.querySelector('.timer .fill');
     const GOAL = 50, DUR = 8000;
     let taps = 0, start = 0, raf, over = false;
@@ -174,9 +178,9 @@
   }
 
   IB.GAMES = [
-    { id: 'memoria', nombre: 'Memoria', icon: '🧠', stat: 'mente', desc: 'Repite secuencias de colores.', play: memoria },
-    { id: 'precision', nombre: 'Precisión', icon: '🎯', stat: 'agilidad', desc: 'Para la aguja en el sitio justo.', play: precision },
-    { id: 'logica', nombre: 'Lógica', icon: '🧩', stat: 'defensa', desc: 'Series y cálculo contrarreloj.', play: logica },
-    { id: 'fuerza', nombre: 'Fuerza', icon: '💪', stat: 'fuerza', desc: 'Golpea el tronco sin parar.', play: fuerza },
+    { id: 'memoria', nombre: 'Memoria', icon: 'memoria', stat: 'mente', desc: 'Repite secuencias de colores.', play: memoria },
+    { id: 'precision', nombre: 'Precisión', icon: 'precision', stat: 'agilidad', desc: 'Para la aguja en el sitio justo.', play: precision },
+    { id: 'logica', nombre: 'Lógica', icon: 'logica', stat: 'defensa', desc: 'Series y cálculo contrarreloj.', play: logica },
+    { id: 'fuerza', nombre: 'Fuerza', icon: 'fuerza', stat: 'fuerza', desc: 'Golpea el tronco sin parar.', play: fuerza },
   ];
 })();
