@@ -53,6 +53,7 @@ textarea { font-family: ui-monospace, monospace; font-size: 12px; resize: none; 
 .btn { background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 10px 14px; font-weight: 700; }
 .btn.big { display: block; width: 100%; background: var(--accent); border-color: var(--accent); color: #fff; padding: 14px; font-size: 18px; border-radius: 14px; box-shadow: 0 4px 0 #8e3a28; }
 .btn.big:active { transform: translateY(3px); box-shadow: 0 1px 0 #8e3a28; }
+.version { text-align: center; font-size: 11px; color: var(--muted); opacity: .7; margin: 10px 0 0; }
 .link { background: none; border: 0; color: var(--muted); text-decoration: underline; font-size: 13px; margin: 18px auto 0; display: block; }
 
 /* Cabecera */

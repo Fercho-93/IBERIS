@@ -1,6 +1,8 @@
 // IBERIS — combates online en tiempo real (cliente)
 (function () {
-  const fallback = location.protocol.startsWith('http') ? location.origin : 'http://localhost:3000';
+  // En GitHub Pages no hay servidor de combates (solo sirve archivos): hasta publicarlo, el online no está disponible.
+  const onPages = /\.github\.io$/.test(location.hostname);
+  const fallback = onPages ? '' : location.protocol.startsWith('http') ? location.origin : 'http://localhost:3000';
   const DEFAULT_URL = (IB.CONFIG && IB.CONFIG.serverUrl) || fallback;
   IB.serverUrl = () => localStorage.getItem('iberis_server') || DEFAULT_URL;
   IB.setServerUrl = (u) => (u ? localStorage.setItem('iberis_server', u) : localStorage.removeItem('iberis_server'));
@@ -12,6 +14,10 @@
     if (!window.io) { lobby('<h2>Sin conexión</h2><p>No se ha podido cargar el módulo de red.</p>'); return null; }
 
     const url = IB.serverUrl();
+    if (!url) {
+      lobby('<h2>🌐 Muy pronto</h2><p>Los combates online necesitan el servidor de combates, que todavía no está publicado.</p><p class="note">Mientras tanto, prueba la práctica contra la máquina.</p>');
+      return null;
+    }
     // Reconexión automática: en el iPhone la conexión se corta al bloquear la pantalla o cambiar de app.
     const socket = window.io(url, { transports: ['websocket'], reconnection: true, reconnectionAttempts: 15, reconnectionDelay: 800, timeout: 8000 });
     IB._socket = socket; // acceso para depurar y para las pruebas

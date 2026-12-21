@@ -4,4 +4,5 @@ IB.CONFIG = {
   // Dirección del servidor de combates en producción (tiene que ser https:// para el App Store).
   // Vacío = en el navegador se usa el mismo servidor que sirve la página; en la app, http://localhost:3000.
   serverUrl: '',
+  version: 'desarrollo',
 };

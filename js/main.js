@@ -232,12 +232,14 @@
     $('#btn-online').onclick = () => startOnline('queue');
     $('#btn-room').onclick = () => startOnline('create');
     $('#btn-join').onclick = () => startOnline('join', $('#room-code').value.trim().toUpperCase());
+    $('#version').textContent = $('#version-start').textContent = 'Versión ' + IB.CONFIG.version;
     $('#server-url').value = IB.serverUrl();
     $('#btn-server').onclick = () => {
       const v = $('#server-url').value.trim().replace(/\/+$/, '');
       if (v && !/^https?:\/\/[^\s]+$/.test(v)) return toast('La dirección debe empezar por http:// o https://');
       IB.setServerUrl(v);
-      $('#server-url').value = IB.serverUrl();
+      $('#version').textContent = $('#version-start').textContent = 'Versión ' + IB.CONFIG.version;
+    $('#server-url').value = IB.serverUrl();
       toast('Servidor guardado');
     };
     $('#btn-reset').onclick = () => {

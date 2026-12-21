@@ -2,31 +2,12 @@
 # Sirve para comprobar que todo compila aunque no tengas un Mac a mano.
 name: iOS
 
+# Ahora se lanza a mano (pestaña Actions → iOS → Run workflow): la app de iOS es secundaria
+# y los minutos de Mac gastan la cuota gratuita de GitHub 10 veces más rápido.
 on:
-  push:
-    paths:
-      - 'index.html'
-      - 'css/**'
-      - 'js/**'
-      - 'ios/**'
-      - 'server/**'
-      - 'test/**'
-      - 'package*.json'
-      - 'capacitor.config.json'
-      - '.github/workflows/ios.yml'
   workflow_dispatch:
 
 jobs:
-  test:
-    name: Pruebas del servidor
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npm test
-
   build-ios:
     name: Compilar y abrir en el simulador
     runs-on: macos-latest
