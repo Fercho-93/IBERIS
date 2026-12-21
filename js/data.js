@@ -23,6 +23,7 @@ IB.SPECIES = {
   lince: {
     nombre: 'Lince ibérico',
     tipo: 'monte',
+    paisaje: 'monte',
     sugerido: 'Lucero',
     desc: 'Ágil y astuto. Golpea primero y esquiva mucho.',
     base: { fuerza: 4, agilidad: 7, mente: 5, defensa: 4 },
@@ -33,6 +34,7 @@ IB.SPECIES = {
   buho: {
     nombre: 'Búho real',
     tipo: 'noche',
+    paisaje: 'bosque',
     sugerido: 'Ulises',
     desc: 'Sabio y misterioso. Su mente es su mejor arma.',
     base: { fuerza: 3, agilidad: 5, mente: 8, defensa: 4 },
@@ -43,6 +45,7 @@ IB.SPECIES = {
   toro: {
     nombre: 'Toro',
     tipo: 'dehesa',
+    paisaje: 'dehesa',
     sugerido: 'Trueno',
     desc: 'Fuerte y resistente. Lento, pero cada golpe cuenta.',
     base: { fuerza: 8, agilidad: 3, mente: 3, defensa: 6 },

@@ -49,6 +49,7 @@ function createServer(opts = {}) {
   app.get('/', (req, res) => res.sendFile(path.join(root, 'index.html')));
   app.use('/css', express.static(path.join(root, 'css')));
   app.use('/js', express.static(path.join(root, 'js')));
+  app.use('/img', express.static(path.join(root, 'img')));
 
   const server = http.createServer(app);
   const io = new Server(server, { cors: { origin: '*' } });

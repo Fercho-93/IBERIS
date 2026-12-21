@@ -49,7 +49,9 @@ js/native.js          Funciones del iPhone: vibración, notificaciones, guardado
 js/data.js            Especies, tipos y utilidades (compartido con el servidor)
 js/engine.js          Motor de combate (compartido con el servidor)
 js/state.js           Estado, paso del tiempo, guardado y rivales de la máquina
-js/sprites.js         Dibujos SVG de las criaturas y sus expresiones
+js/sprites.js         Ilustraciones de las criaturas, paisajes e iconos
+img/                  Ilustraciones (especie-etapa-estado.webp) y paisajes (fondo-*.webp)
+css/fonts/            Tipografías Alegreya y Alegreya Sans (licencia libre OFL)
 js/training.js        Minijuegos de entrenamiento
 js/battle.js          Interfaz de combate y combate contra la máquina
 js/online.js          Combate online (cliente)

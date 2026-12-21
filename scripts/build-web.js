@@ -5,7 +5,7 @@ const root = path.join(__dirname, '..');
 const out = path.join(root, 'www');
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out);
-for (const item of ['index.html', 'css', 'js']) fs.cpSync(path.join(root, item), path.join(out, item), { recursive: true });
+for (const item of ['index.html', 'css', 'js', 'img']) fs.cpSync(path.join(root, item), path.join(out, item), { recursive: true });
 // Sello de versión para saber qué versión estás viendo (commit y fecha).
 const sha = (process.env.GITHUB_SHA || '').slice(0, 7);
 const fecha = new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'short' });

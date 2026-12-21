@@ -17,7 +17,7 @@
     const sp = IB.SPECIES[shown[me].especie];
     const spLabel = `${IB.STAT_NAMES[sp.especial.stat]} · poder 18 · ${IB.TYPES[sp.tipo].nombre}`;
 
-    box.innerHTML = `<div class="battle">${fighter(shown[opp], 'enemy')}${fighter(shown[me], 'player')}
+    box.innerHTML = `<div class="battle"><div class="arena" style="background-image:url(${IB.scene(shown[me].especie)})">${fighter(shown[opp], 'enemy')}${fighter(shown[me], 'player')}</div>
       <div class="b-turn"><span class="b-status"></span><span class="b-timer"></span></div>
       <div class="b-log" aria-live="polite"></div>
       <div class="b-moves">
@@ -39,7 +39,7 @@
       f.style.width = pct + '%';
       f.className = 'fill ' + (pct < 25 ? 'low' : pct < 50 ? 'mid' : '');
       root.querySelector('.hp-txt').textContent = `${Math.max(0, Math.ceil(F.hp))} / ${F.hpMax} PS`;
-      const mood = F.hp <= 0 ? 'dormido' : pct < 30 ? 'triste' : 'normal';
+      const mood = F.hp <= 0 ? 'dormido' : pct < 30 ? 'enfermo' : 'normal';
       const s = root.querySelector('.f-sprite');
       if (s.dataset.mood !== mood) { s.innerHTML = IB.sprite(F.especie, mood, IB.stageOf(F.nivel)); s.dataset.mood = mood; }
     }
@@ -52,7 +52,7 @@
       while (logEl.children.length > 4) logEl.removeChild(logEl.firstChild);
     };
     api.status = (txt) => { box.querySelector('.b-status').textContent = txt || ''; };
-    api.timer = (sec) => { box.querySelector('.b-timer').textContent = sec == null ? '' : `⏱ ${sec}s`; };
+    api.timer = (sec) => { box.querySelector('.b-timer').textContent = sec == null ? '' : `${sec} s`; };
     api.setButtons = (on, cd = 0) => {
       btns.forEach((b) => {
         b.disabled = !on || (b.dataset.m === 'especial' && cd > 0);
@@ -102,7 +102,7 @@
       api.setButtons(false);
       api.timer(null);
       api.status('');
-      api.log(msg || (win ? `🏆 ¡${nm(me)} ha ganado!` : `💫 ${nm(me)} ha caído…`));
+      api.log(msg || (win ? `¡${nm(me)} ha ganado!` : `${nm(me)} ha caído…`));
       await sleep(1300);
     };
     // Ajustar la vida mostrada al estado real (tras una reconexión).

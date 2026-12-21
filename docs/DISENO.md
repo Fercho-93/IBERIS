@@ -142,3 +142,11 @@ Pendiente para la versión de las stores:
 7. Notificaciones ("¡Lucero tiene hambre!"), sonido y música.
 8. Publicación en Google Play y App Store.
 9. Contenido educativo: ficha de cada animal real (hábitat, estado de conservación).
+
+## Dirección artística (desde v0.4)
+
+- Ilustración pintada a mano: animales con proporciones reales, línea limpia, colores suaves y paisajes ibéricos (monte, bosque de montaña y dehesa).
+- Cinco estados por animal: feliz, normal, triste, dormido y enfermo. El estado se lee en la postura, sin símbolos ni caras humanas.
+- Todas las ilustraciones miran a la derecha y comparten escala; en combate el rival se refleja.
+- Interfaz de papel: panel claro bajo el paisaje, tipografía Alegreya, iconos de línea propios (sin emojis).
+- Hecho: crías y paisajes de día. Pendiente: joven y adulto (de momento usan la cría a mayor tamaño) y paisajes de noche.
