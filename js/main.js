@@ -1,0 +1,245 @@
+// IBERIS — interfaz y flujo principal
+(function () {
+  const $ = (s) => document.querySelector(s);
+  let C = null; // criatura actual
+  let cleanup = null;
+
+  const NEEDS = [['hambre', '🍖', 'Hambre'], ['energia', '⚡', 'Energía'], ['alegria', '😊', 'Alegría'], ['higiene', '🫧', 'Higiene'], ['salud', '❤️', 'Salud']];
+  const STATS = [['fuerza', '💪'], ['agilidad', '🌀'], ['mente', '🧠'], ['defensa', '🛡️']];
+
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => t.classList.remove('show'), 2400);
+  }
+
+  // ---------------- Pantalla de inicio ----------------
+  function renderStart() {
+    const list = $('#species-list');
+    list.innerHTML = Object.entries(IB.SPECIES).map(([id, sp]) => `
+      <button class="species-card" data-id="${id}">
+        ${IB.sprite(id, 'feliz', 'cria')}
+        <strong>${sp.nombre}</strong>
+        <span class="chip" style="background:${IB.TYPES[sp.tipo].color}">${IB.TYPES[sp.tipo].nombre}</span>
+        <small>${sp.desc}</small>
+      </button>`).join('');
+    let chosen = null;
+    list.onclick = (e) => {
+      const b = e.target.closest('.species-card');
+      if (!b) return;
+      chosen = b.dataset.id;
+      list.querySelectorAll('.species-card').forEach((x) => x.classList.toggle('selected', x === b));
+      $('#name-input').placeholder = IB.SPECIES[chosen].sugerido;
+      $('#btn-born').disabled = false;
+    };
+    $('#btn-born').onclick = () => {
+      if (!chosen) return;
+      const name = ($('#name-input').value.trim() || IB.SPECIES[chosen].sugerido).slice(0, 16);
+      C = IB.newCreature(chosen, name);
+      IB.save(C);
+      showGame();
+      toast(`¡${name} ha nacido!`);
+    };
+  }
+
+  function showGame() {
+    $('#screen-start').classList.add('hidden');
+    $('#screen-game').classList.remove('hidden');
+    renderGames();
+    render();
+  }
+
+  // ---------------- Render principal ----------------
+  function render() {
+    if (!C) return;
+    IB.tick(C);
+    const sp = IB.SPECIES[C.especie], mood = IB.mood(C), stage = IB.stage(C);
+    $('#c-name').textContent = C.nombre;
+    $('#c-sub').innerHTML = `${sp.nombre} · <span class="chip" style="background:${IB.TYPES[sp.tipo].color}">${IB.TYPES[sp.tipo].nombre}</span> · ${IB.STAGE_NAMES[stage]}`;
+    $('#c-level').textContent = 'Nv ' + C.nivel;
+    $('#c-xp').style.width = (C.xp / IB.xpNext(C)) * 100 + '%';
+    $('#c-xp-txt').textContent = `${C.xp} / ${IB.xpNext(C)} XP`;
+    const holder = $('#sprite-holder'), key = C.especie + mood + stage;
+    if (holder.dataset.key !== key) { holder.innerHTML = IB.sprite(C.especie, mood, stage); holder.dataset.key = key; }
+    $('#bubble').textContent = IB.moodText(C, mood);
+    $('#stage').className = 'stage ' + (C.durmiendo ? 'night' : '');
+    $('#needs').innerHTML = NEEDS.map(([k, i, l]) => {
+      const v = Math.round(C.nec[k]);
+      return `<div class="need"><span>${i} ${l}</span><div class="bar"><div class="fill ${v < 25 ? 'low' : v < 50 ? 'mid' : ''}" style="width:${v}%"></div></div><b>${v}</b></div>`;
+    }).join('');
+    $('#act-dormir').innerHTML = C.durmiendo ? '☀️<span>Despertar</span>' : '🌙<span>Dormir</span>';
+    $('#act-curar').disabled = C.nec.salud >= 60;
+    $('#stats').innerHTML = STATS.map(([k, i]) => `<div class="stat"><span>${i}</span><b>${C.stats[k]}</b><small>${IB.STAT_NAMES[k]}</small></div>`).join('');
+    $('#record').textContent = `${C.victorias} victorias · ${C.derrotas} derrotas`;
+    $('#my-code').value = IB.exportCode(C);
+    IB.save(C);
+  }
+
+  function bounce() {
+    const h = $('#sprite-holder');
+    h.classList.remove('jump'); void h.offsetWidth; h.classList.add('jump');
+  }
+
+  // ---------------- Cuidar ----------------
+  const ACTIONS = {
+    comer() {
+      if (C.nec.hambre > 95) return toast('No tiene hambre ahora mismo.');
+      C.nec.hambre += 30; C.nec.higiene -= 4;
+      toast('¡Ñam, ñam!');
+      return true;
+    },
+    jugar() {
+      if (C.nec.energia < 10) return toast('Está demasiado cansado para jugar.');
+      C.nec.alegria += 25; C.nec.energia -= 10; C.nec.hambre -= 5;
+      IB.gainXP(C, 2);
+      toast('¡Qué divertido!');
+      return true;
+    },
+    lavar() {
+      C.nec.higiene += 45; C.nec.alegria -= 2;
+      toast('¡Limpito y reluciente!');
+      return true;
+    },
+    dormir() {
+      C.durmiendo = !C.durmiendo;
+      toast(C.durmiendo ? 'Buenas noches… 💤' : '¡Buenos días!');
+      return true;
+    },
+    curar() {
+      C.nec.salud += 40; C.nec.alegria -= 5;
+      toast('Se encuentra mejor 💊');
+      return true;
+    },
+  };
+
+  function doAction(name) {
+    IB.tick(C);
+    if (C.durmiendo && name !== 'dormir') return toast(`${C.nombre} está durmiendo… 💤`);
+    if (ACTIONS[name]()) { IB.clampNeeds(C); bounce(); }
+    render();
+  }
+
+  // ---------------- Overlay (minijuegos y combates) ----------------
+  function openOverlay(setup) {
+    $('#overlay').classList.remove('hidden');
+    cleanup = setup($('#overlay-box')) || null;
+  }
+  function closeOverlay() {
+    if (cleanup) cleanup();
+    cleanup = null;
+    $('#overlay').classList.add('hidden');
+    $('#overlay-box').innerHTML = '';
+    render();
+  }
+  function showResult(title, lines) {
+    if (cleanup) cleanup();
+    cleanup = null;
+    $('#overlay-box').innerHTML = `<div class="result"><h2>${title}</h2>${IB.sprite(C.especie, IB.mood(C), IB.stage(C))}
+      ${lines.map((l) => `<p>${l}</p>`).join('')}<button class="btn big" id="res-ok">Volver</button></div>`;
+    $('#res-ok').onclick = closeOverlay;
+  }
+
+  function levelLines(ups, stageBefore) {
+    const out = [];
+    if (ups) out.push(`⬆️ ¡Sube a nivel ${C.nivel}! (+${ups} ${IB.STAT_NAMES[IB.SPECIES[C.especie].especial.stat]})`);
+    if (IB.stage(C) !== stageBefore) out.push(`✨ ¡${IB.esc(C.nombre)} ha evolucionado a ${IB.STAGE_NAMES[IB.stage(C)]}!`);
+    return out;
+  }
+
+  function blocked(minEnergy) {
+    IB.tick(C);
+    if (C.durmiendo) return toast(`${C.nombre} está durmiendo. Despiértalo primero.`), true;
+    if (C.nec.salud < 30) return toast('Está enfermo. Cúralo antes.'), true;
+    if (C.nec.energia < minEnergy) return toast('Está demasiado cansado. Déjale dormir.'), true;
+    return false;
+  }
+
+  // ---------------- Entrenar ----------------
+  function renderGames() {
+    $('#games').innerHTML = IB.GAMES.map((g) => `
+      <button class="game-card" data-id="${g.id}"><span class="gi">${g.icon}</span>
+        <strong>${g.nombre}</strong><small>${g.desc}</small><em>+ ${IB.STAT_NAMES[g.stat]}</em></button>`).join('');
+    $('#games').onclick = (e) => {
+      const b = e.target.closest('.game-card');
+      if (b) startTraining(b.dataset.id);
+    };
+  }
+
+  function startTraining(id) {
+    if (blocked(15)) return;
+    const g = IB.GAMES.find((x) => x.id === id);
+    openOverlay((box) => g.play(box, (score, detail) => {
+      score = IB.clamp(score, 0, 1);
+      const gain = score >= 0.9 ? 3 : score >= 0.6 ? 2 : score >= 0.3 ? 1 : 0;
+      const xp = 5 + Math.round(score * 15);
+      const stageBefore = IB.stage(C);
+      IB.tick(C);
+      C.stats[g.stat] += gain;
+      C.nec.energia -= 12; C.nec.hambre -= 6; C.nec.alegria += score >= 0.5 ? 6 : -3;
+      IB.clampNeeds(C);
+      const ups = IB.gainXP(C, xp);
+      const stars = '★'.repeat(gain) + '☆'.repeat(3 - gain);
+      showResult(`${g.icon} ${g.nombre} · ${stars}`, [
+        detail,
+        gain ? `+${gain} ${IB.STAT_NAMES[g.stat]} · +${xp} XP` : `Sin mejora esta vez · +${xp} XP`,
+        ...levelLines(ups, stageBefore),
+      ]);
+      IB.save(C);
+    }));
+  }
+
+  // ---------------- Combatir ----------------
+  function startFight(rival, amistoso) {
+    if (blocked(20)) return;
+    openOverlay((box) => IB.battle(box, C, C.nec, rival, (win) => {
+      const stageBefore = IB.stage(C);
+      IB.tick(C);
+      C.nec.energia -= 15; C.nec.hambre -= 10; C.nec.alegria += win ? 10 : -8;
+      IB.clampNeeds(C);
+      const xp = win ? 10 + rival.nivel * 4 : 4;
+      if (win) C.victorias++; else C.derrotas++;
+      const ups = IB.gainXP(C, xp);
+      showResult(win ? '🏆 ¡Victoria!' : '💫 Derrota', [
+        win ? `${IB.esc(C.nombre)} ha vencido a ${IB.esc(rival.nombre)}${amistoso ? ' (amigo)' : ''}.` : `${IB.esc(rival.nombre)} ha sido más fuerte. ¡Entrena y vuelve a intentarlo!`,
+        `+${xp} XP`,
+        ...levelLines(ups, stageBefore),
+      ]);
+      IB.save(C);
+    }));
+  }
+
+  // ---------------- Arranque ----------------
+  function init() {
+    document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => doAction(b.dataset.act)));
+    document.querySelectorAll('nav [data-tab]').forEach((b) => (b.onclick = () => {
+      document.querySelectorAll('nav [data-tab]').forEach((x) => x.classList.toggle('active', x === b));
+      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== 'tab-' + b.dataset.tab));
+    }));
+    $('#overlay-close').onclick = closeOverlay;
+    $('#btn-wild').onclick = () => startFight(IB.rival(C.nivel), false);
+    $('#btn-friend').onclick = () => {
+      let rival;
+      try { rival = IB.importCode($('#friend-code').value); } catch (e) { return toast('Ese código no es válido.'); }
+      startFight(rival, true);
+    };
+    $('#btn-copy').onclick = async () => {
+      const ta = $('#my-code');
+      try { await navigator.clipboard.writeText(ta.value); } catch (e) { ta.select(); document.execCommand('copy'); }
+      toast('Código copiado. ¡Pásaselo a un amigo!');
+    };
+    $('#btn-reset').onclick = () => {
+      if (!confirm(`¿Seguro? ${C.nombre} se irá para siempre.`)) return;
+      IB.reset(); location.reload();
+    };
+    setInterval(render, 5000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+
+    C = IB.load();
+    if (C && IB.SPECIES[C.especie]) showGame();
+    else { C = null; renderStart(); }
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
