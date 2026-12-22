@@ -16,12 +16,12 @@
       <p>${next}</p></section>`;
   }
 
-  IB.album = (box, c, explore = false, expanded = false) => {
+  IB.album = (box, c, explore = false, expanded = false, selection = null) => {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     if (reduced.matches) explore = false;
     const lights = { dia: 'Día', dorado: 'Ocaso', noche: 'Noche' };
     let light = IB.daylight(new Date().getHours());
-    let species = c?.especie || 'lince', stage = c ? IB.stage(c) : 'adulto', mood = 'normal';
+    let species = selection || c?.especie || 'lince', stage = c ? IB.stage(c) : 'adulto', mood = 'normal';
     const switcher = (items, key) => `<div class="switcher">${Object.entries(items).map(([id, label]) =>
       `<button data-${key}="${id}">${label}</button>`).join('')}</div>`;
     box.innerHTML = `<div class="album">
@@ -40,7 +40,9 @@
       ${switcher(Object.fromEntries(Object.entries(stages).map(([id, level]) =>
         [id, `${IB.STAGE_NAMES[id]}<small>Nv. ${level}</small>`])), 'age')}
       <button class="album-special" type="button">${IB.icon('combatir')}<b></b><span>Probar ▶</span></button>
+      <button class="open-ideas" type="button">Bocetos vivos <span aria-hidden="true">›</span></button>
       <p class="album-caption"></p><div class="album-bond"></div></div>`;
+    box.querySelector('.open-ideas').onclick = () => IB.openIdeas(species);
     const actor = box.querySelector('.album-actor');
     const poseButton = box.querySelector('.album-pose');
     const special = box.querySelector('.album-special');

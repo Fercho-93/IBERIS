@@ -318,6 +318,13 @@
     holder.onclick = pet;
     $('#stage').onpointermove = (event) => IB.lookAt(holder, event);
     const album = () => openOverlay(box => IB.album(box, C));
+    IB.openIdeas = species => {
+      if (cleanup) cleanup();
+      openOverlay(box => IB.ideas(box, species, selection => {
+        if (cleanup) cleanup();
+        openOverlay(next => IB.album(next, C, false, false, selection));
+      }));
+    };
     $('#album-start').onclick = $('#companion').onclick = album;
     $('#overlay-close').onclick = closeOverlay;
     $('#btn-wild').onclick = () => startFight(IB.rival(C.nivel));
@@ -352,6 +359,7 @@
     if (C && IB.SPECIES[C.especie]) showGame();
     else { C = null; renderStart(); }
     graphicsSettings();
+    if (location.hash === '#criaturas') IB.openIdeas(C?.especie);
     if (location.hash === '#evoluciones') album();
     if (location.hash === '#habitat') openOverlay(box => IB.album(box, C, true));
     if (location.hash === '#paisaje') openOverlay(box => IB.album(box, C, true, true));

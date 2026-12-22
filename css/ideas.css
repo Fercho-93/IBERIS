@@ -1,0 +1,81 @@
+/* Cuaderno de pruebas. Los bocetos y las criaturas animadas comparten
+   espacio para poder compararlos sin mover los controles. */
+.open-ideas {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  border: 1px solid var(--line); background: var(--card); color: var(--accent);
+  font-weight: 700; border-radius: 12px; min-height: 43px; margin-top: 10px;
+}
+.open-ideas span { font-size: 21px; line-height: 1; }
+.landscape-view .open-ideas { display: none; }
+.ideas { --tint: #90451f; --paper: #fcf4e7; position: relative; }
+.ideas[data-origin=buho] { --tint: #3a4873; }
+.ideas[data-origin=toro] { --tint: #77402a; }
+.ideas h2 { margin: 0 30px 12px; line-height: 1.15; }
+.ideas button {
+  appearance: none; border: 0; padding: 0; background: none; font: inherit; font-weight: 700;
+  cursor: pointer; color: inherit; touch-action: manipulation;
+}
+.ideas button:focus-visible { outline: 3px solid var(--accent-2); outline-offset: -3px; }
+.ideas button.idea-back {
+  position: absolute; top: -8px; left: -9px; display: grid; place-items: center;
+  width: 44px; height: 44px; color: var(--muted);
+}
+.idea-back svg { width: 23px; height: 23px; }
+.idea-tabs, .idea-forms { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.idea-tabs { background: #e4d8c2; padding: 4px; gap: 2px; border-radius: 14px; margin-bottom: 10px; }
+.idea-tabs button { font-size: 17px; min-height: 36px; border-radius: 11px; color: #594834; }
+.idea-tabs [aria-pressed=true] { background: var(--tint); color: #fff9eb; box-shadow: 0 1px 3px #442a1a1f; }
+.idea-stage {
+  position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 1;
+  background: var(--paper) 50% 81% / cover; border-radius: 17px;
+}
+.ideas .idea-actor { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
+.idea-actor canvas, .idea-plate { width: 100%; height: 100%; display: grid; place-items: center; }
+.idea-plate { padding: 7%; }
+.idea-actor [hidden] { display: none; }
+.idea-paper { width: 100%; aspect-ratio: 1; display: grid; place-items: center; }
+.idea-paper > span { position: relative; overflow: hidden; }
+.idea-paper img { display: block; position: absolute; max-width: none; height: auto; pointer-events: none; }
+.ideas .idea-mode, .ideas .idea-action {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 41px; border-radius: 30px; padding: 6px 15px; font-size: 16px;
+}
+.ideas .idea-mode {
+  position: absolute; top: 9px; right: 9px; background: #fff9ebe8;
+  color: #4b372a; min-height: 35px; padding: 6px 11px; font-size: 15px;
+  box-shadow: 0 1px 5px #34200635;
+}
+.idea-mode svg { width: 16px; height: 16px; }
+.idea-info {
+  display: grid; grid-template-columns: 1fr auto; align-items: center;
+  gap: 3px 6px; margin: 10px 1px 12px; text-align: left;
+}
+.idea-info h3 { margin: 0; font: 800 clamp(23px,7vw,32px)/1.1 var(--display); }
+.ideas .idea-action { background: var(--tint); color: #fff9eb; }
+.idea-info p { margin: 0; grid-column: 1/-1; color: var(--muted); font-size: 16px; line-height: 1.2; min-height: 2.4em; }
+.idea-forms button {
+  min-width: 0; padding: 4px 3px 5px; background: var(--paper); color: #584737; border-radius: 14px;
+  border: 2px solid transparent; font-size: clamp(14px,4.2vw,17px); line-height: 1.2;
+}
+.idea-forms .idea-paper { max-width: 100px; margin: auto auto 3px; }
+.idea-forms [aria-pressed=true] { border-color: var(--tint); color: var(--tint); }
+@media (hover: hover) {
+  .idea-forms button:hover, .ideas .idea-mode:hover { box-shadow: inset 0 0 0 1px var(--tint); }
+}
+@media (max-width: 355px) {
+  .idea-forms { gap: 4px; }
+  .ideas .idea-action { padding-inline: 10px; }
+  .idea-info p { font-size: 15px; }
+  .idea-forms button { padding-inline: 1px; }
+}
+@media (max-height: 700px) {
+  .idea-tabs { margin-bottom: 6px; }
+  .idea-info { margin: 5px 0 7px; }
+  .ideas h2 { margin-bottom: 7px; }
+  .overlay-panel:has(.ideas) { padding-block: 12px 9px; }
+  .overlay-panel .idea-stage { width: 100%; max-height: max(215px,calc(100dvh - 334px)); }
+  .overlay-panel :is(.idea-actor canvas, .idea-plate) { width: auto; aspect-ratio: 1; margin: auto; }
+  .overlay-panel .idea-back { top: -4px; }
+  .overlay-panel .idea-info p { line-height: 1.1; min-height: 2.2em; }
+  .overlay-panel .idea-forms .idea-paper { max-width: 67px; }
+}
