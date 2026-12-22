@@ -301,7 +301,7 @@
 
   // Para las fichas y la preferencia de movimiento reducido se dibuja
   // una pose del mismo modelo una sola vez. La ilustración queda de reserva.
-  function portrait(sprite,ctx,scene) {
+  function portrait(sprite,ctx,scene,form) {
     if(!ctx) return false;
     const {species,mood,stage}=sprite.dataset;
     const fighter=!!sprite.closest('.fighter');
@@ -318,7 +318,13 @@
     IB.advanceMotion(s,actor,0,0);
     if(scene) scene.prepare(s);
     else IB.smallScene(s,sprite,ctx);
-    s.volume=IB.drawAnimal3D(ctx,species,stage,s);
+    const paper=form!=null && IB.drawPaperHome(ctx,actor,s,form,true);
+    s.volume=!!paper || IB.drawAnimal3D(ctx,species,stage,s);
+    if(scene) {
+      const field=sprite.parentElement.parentElement;
+      if(paper) field.dataset.renderer='papel';
+      else if(field.dataset.renderer==='papel') delete field.dataset.renderer;
+    }
     if(s.volume && s.environment?.compact) ctx.canvas.dataset.shadow='';
     scene?.frame(s);
     if(!s.volume) return false;
@@ -348,7 +354,7 @@
     if (!ctx) return;
     ctx.canvas.setAttribute('aria-hidden', 'true');
     const home = !!sprite.closest('#sprite-holder');
-    let last = -Infinity, habitat, stillMood, stillScene, stillRenderer, stillPaint;
+    let last = -Infinity, habitat, stillMood, stillScene, stillRenderer, stillPaint, stillForm;
     const scenic = home || !!sprite.closest('.album-scene');
     const fps = home || sprite.closest('[data-explore=true]') ? 60 : 30;
     const preview = !scenic && displayMotion(actor);
@@ -385,11 +391,13 @@
         habitat = null;
         if (!sprite.isConnected) return;
         if(scenic) stillScene??=IB.landscape(sprite.parentElement.parentElement,actor.species,true);
-        if(stillMood!==actor.mood || stillRenderer!==IB.animalRenderer() || stillPaint!==IB.painted || stillScene?.changed()) {
+        const form=home && stillScene ? IB.papelHomeForm?.(actor.species) : null;
+        if(stillMood!==actor.mood || stillForm!==form || stillRenderer!==IB.animalRenderer() || stillPaint!==IB.painted || stillScene?.changed()) {
+          stillForm=form;
           stillRenderer=IB.animalRenderer();
           stillPaint=IB.painted;
           stillMood=actor.mood;
-          if(!portrait(sprite,ctx,stillScene)) ctx.canvas.remove();
+          if(!portrait(sprite,ctx,stillScene,form)) ctx.canvas.remove();
         }
       }
       // No repintar la mascota detrás de los minijuegos ni del combate.

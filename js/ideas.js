@@ -74,6 +74,20 @@
       ['Robledán','Despertar','Sus astas de roble agitan las hojas de toda la dehesa.',[752,788,491,446]]
     ]
   };
+  // Apariencia local independiente de la partida y de la evolución.
+  const key='iberis_arte_v1';
+  let chosen={};
+  try {
+    const data=JSON.parse(localStorage.getItem(key));
+    for(const id of Object.keys(sketches)) if([0,1,2].includes(data?.[id])) chosen[id]=data[id];
+  } catch { /* En navegación privada se puede elegir durante la sesión. */ }
+  IB.papelChoice=id=>chosen[id]??null;
+  function choose(id,index) {
+    if(chosen[id]===index) delete chosen[id];
+    else chosen[id]=index;
+    try { localStorage.setItem(key,JSON.stringify(chosen)); }
+    catch { /* La selección sigue en memoria. */ }
+  }
   const pageSize=1254;
   function paper([x,y,w,h,clip]) {
     const k=100/Math.max(w,h);
@@ -88,8 +102,8 @@
   const spark=glyph('M10 4Q10 13 2 14Q10 15 10 22Q11 15 18 14Q11 13 10 4Z M19 2V8M16 5H22');
   const play=glyph('M6 4L20 12L6 20Z');
 
-  IB.ideas=(box,initial,back)=>{
-    let animal=Object.hasOwn(sketches,initial)?initial:'lince', variant=1, onPaper=false;
+  IB.ideas=(box,initial,back,companion)=>{
+    let animal=Object.hasOwn(sketches,initial)?initial:'lince', variant=IB.papelChoice(animal)??1, onPaper=false, previous=false;
     box.innerHTML=`<section class="ideas" aria-label="Bocetos vivos">
       ${back?'<button class="idea-back" aria-label="Volver a evoluciones">'+glyph('M20 12H4 M11 5L4 12L11 19')+'</button>':''}
       <h2>Bocetos vivos</h2>
@@ -99,6 +113,7 @@
       <div class="idea-stage">
         <button class="idea-actor"><canvas width="840" height="840"></canvas><span class="idea-plate"></span></button>
         <button class="idea-mode"></button>
+        <button class="idea-compare"></button>
       </div>
       <div class="idea-info">
         <h3 aria-live="polite"></h3>
@@ -108,24 +123,38 @@
       <div class="idea-forms" role="group" aria-label="Elegir criatura">
         ${[0,1,2].map(i=>`<button data-form="${i}"></button>`).join('')}
       </div>
+      <button class="idea-choose" hidden></button>
+      <p class="idea-notice" hidden>Este dispositivo muestra la animación anterior. El relieve necesita WebGL 2.</p>
     </section>`;
     const find=selector=>box.querySelector(selector);
     const root=find('.ideas'), scene=find('.idea-stage'), actor=find('.idea-actor');
     const mode=find('.idea-mode'), trigger=find('.idea-action'), plate=find('.idea-plate');
     const forms=box.querySelectorAll('[data-form]'), tabs=box.querySelectorAll('[data-base]');
+    const compare=find('.idea-compare'), use=find('.idea-choose'), notice=find('.idea-notice');
+    IB.papel?.preload();
     const motion=matchMedia('(prefers-reduced-motion: reduce)');
     const canvas=find('canvas'), ctx=canvas.getContext('2d'), d=IB.dreams.kit(ctx);
     const k=canvas.width/460;
     ctx.setTransform(k,0,0,k,k*30,k*30);
     let frame=0, last=0, clock=0, start=null, nextBlink=2.1;
     let lookX=0, lookY=0, px=0, py=0, focusUntil=-1;
+    function choiceLabel() {
+      const current=IB.papelChoice(animal)===variant;
+      const label=companion===animal?'Usar a '+sketches[animal][variant][0]+' en Cuidar':
+        'Guardar para el '+speciesNames[animal].toLowerCase();
+      use.textContent=current?'Volver al modelo original':label;
+      use.setAttribute('aria-pressed',String(current));
+      use.hidden=!back || !current && (!IB.papel || IB.papel.unavailable);
+      use.disabled=previous && !onPaper && !current;
+      if(use.disabled) use.textContent='Solo se puede guardar el relieve';
+    }
     function frameAt(now) {
       frame=0;
       if(onPaper || document.hidden) return;
       const still=motion.matches && start===null;
       // Limitar el dibujo continuo en pantallas de alta frecuencia. Los
       // movimientos se calculan en segundos, incluso al perder fotogramas.
-      if(last && now-last<1000/40-1 && !still) {
+      if(last && now-last<1000/60-1 && !still) {
         frame=requestAnimationFrame(frameAt);
         return;
       }
@@ -146,8 +175,19 @@
       const blink=Math.max(0,1-Math.abs(t-nextBlink)/.113);
       const yaw=.68*lookX+.155*Math.sin(t*1.26-.6);
       ctx.clearRect(-30,-30,460,460);
-      IB.dreams[animal](d,variant,{t,lookX,lookY,yaw,blink,action,pulse:Math.sin(Math.PI*action),still});
-      if(!motion.matches || start!==null) frame=requestAnimationFrame(frameAt);
+      const pose={t,lookX,lookY,yaw,blink,action,pulse:Math.sin(Math.PI*action),still};
+      const volume=!previous && IB.papel?.draw(ctx,animal,variant,pose);
+      const waiting=IB.papel && !IB.papel.ready && !IB.papel.unavailable;
+      if(!volume) IB.dreams[animal](d,variant,pose);
+      const style=volume?'relieve':'trazo';
+      const fallback=!!IB.papel?.unavailable;
+      if(actor.dataset.paint!==style || notice.hidden===fallback) {
+        actor.dataset.paint=style;
+        notice.hidden=!fallback;
+        compare.hidden=!notice.hidden || !IB.papel;
+        choiceLabel();
+      }
+      if(!motion.matches || start!==null || waiting) frame=requestAnimationFrame(frameAt);
     }
     function refresh() {
       cancelAnimationFrame(frame);
@@ -165,6 +205,11 @@
       trigger.innerHTML=spark+verb;
       scene.style.backgroundImage=onPaper?'none':`url("${IB.scene(animal)}")`;
       mode.innerHTML=onPaper?play+'Animar':pen+'Boceto';
+      compare.hidden=onPaper || !IB.papel || IB.papel.unavailable;
+      compare.textContent=previous?'Ver relieve':'Ver anterior';
+      compare.setAttribute('aria-pressed',String(previous));
+      notice.hidden=onPaper || !IB.papel?.unavailable;
+      choiceLabel();
       actor.setAttribute('aria-label',onPaper?'Animar a '+name:name+' · '+verb);
       canvas.hidden=onPaper;
       plate.hidden=!onPaper;
@@ -194,17 +239,21 @@
       focusUntil=clock+1.5;
     };
     actor.onclick=trigger.onclick=gesture;
+    use.onclick=()=>{ choose(animal,variant); previous=onPaper=false; show(); };
+    compare.onclick=()=>{ previous=!previous; show(); };
     mode.onclick=()=>{ onPaper=!onPaper; show(); };
     forms.forEach((b,i)=>b.onclick=()=>{ variant=i; show(); });
     tabs.forEach(b=>b.onclick=()=>select(b.dataset.base));
     if(back) find('.idea-back').onclick=()=>back(animal);
     document.addEventListener('visibilitychange',refresh);
     motion.addEventListener('change',refresh);
+    IB.papel?.events.addEventListener('change',refresh);
     select(animal);
     return ()=>{
       cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange',refresh);
       motion.removeEventListener('change',refresh);
+      IB.papel?.events.removeEventListener('change',refresh);
     };
   };
 })();

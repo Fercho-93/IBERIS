@@ -284,6 +284,14 @@
   function graphicsSettings() {
     const button=$('#graphics');
     function update() {
+      if ($('#stage').dataset.renderer==='papel') {
+        button.hidden=false;
+        button.disabled=true;
+        button.textContent='Relieve';
+        button.title='Relieve en WebGL 2. Puedes cambiar de modelo en Bocetos vivos.';
+        button.setAttribute('aria-label',button.title);
+        return;
+      }
       const current=IB.animalRenderer();
       const label={webgpu:'WebGPU',webgl:'WebGL 2',canvas:'2D'}[current];
       button.hidden=false;
@@ -323,7 +331,7 @@
       openOverlay(box => IB.ideas(box, species, selection => {
         if (cleanup) cleanup();
         openOverlay(next => IB.album(next, C, false, false, selection));
-      }));
+      }, C?.especie));
     };
     $('#album-start').onclick = $('#companion').onclick = album;
     $('#overlay-close').onclick = closeOverlay;
