@@ -132,13 +132,26 @@
     ctx.globalAlpha=1;
   }
 
+  // El borde inferior de los controles ya incluye la zona segura del móvil.
+  // Si el claro entre el menú y la sierra es muy estrecho se conserva la
+  // luz lunar de la atmósfera sin dibujar un disco cortado por la interfaz.
+  IB.moonPosition=(s,view,pan)=>{
+    const {left,top,fullWidth:w,fullHeight:h}=view;
+    const x=left+pan+w*(s.bull?.36:.734);
+    const upper=(s.ceiling||0)+4;
+    const lower=top+h*(s.owl?.149:s.bull?.233:.182);
+    const r=Math.min(w*.024,(lower-upper)/2);
+    if(r<6) return null;
+    const y=Math.max(upper+r,top+h*(s.owl?.091:s.bull?.176:.117));
+    return {x,y,r};
+  };
+
   function stars(ctx,s,view,pan) {
     if(!view) return;
     const {left,top,fullWidth:w,fullHeight:h}=view;
-    const mx=left+pan+w*(s.owl?.733:s.bull?.36:.734);
-    const my=top+h*(s.owl?.091:s.bull?.176:.117);
-    const size=.024*w;
-    if(my>size) {
+    const moon=IB.moonPosition(s,view,pan);
+    if(moon) {
+      const {x:mx,y:my,r:size}=moon;
       ctx.globalAlpha=s.environment.night;
       glow(ctx,mx,my,size*4.8,size*4.8,'#b7eeff9c');
       oval(ctx,mx,my,size,size,'#fff5ce');

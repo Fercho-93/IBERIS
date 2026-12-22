@@ -303,7 +303,7 @@
       const holder=sprite.parentElement, field=holder.parentElement;
       Object.assign(s,{w:field.clientWidth,h:field.clientHeight,slope:scene.slope,
         width:holder.offsetWidth*Number(sprite.style.getPropertyValue('--s')),
-        base:holder.offsetTop+holder.offsetHeight,
+        base:holder.offsetTop+holder.offsetHeight,ceiling:scene.ceiling(),
         light:field.dataset.light || IB.daylight(new Date().getHours())});
       if(!s.w || !s.h || !s.width) return false;
     }

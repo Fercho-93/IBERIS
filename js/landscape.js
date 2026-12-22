@@ -200,9 +200,15 @@
     const flecks=Array.from({length:26},(_,i)=>({phase:random()*360,
       speed:.67+random()*.72,bright:i%3===0,near:i%6===0,size:.55+random()*.93}));
     const slope=.185;
+    const banner=stage.id==='stage' && document.getElementById('companion');
+    const expand=stage.querySelector('.scene-expand');
+    function ceiling() {
+      const bar=banner || (expand?.getAttribute('aria-expanded')==='true' && expand);
+      return bar ? bar.offsetTop+bar.offsetHeight+3 : 0;
+    }
     let lastSize,last,dimensions,slow=0,fast=0,low=false;
     const changed=()=>!dimensions || dimensions.w!==stage.clientWidth ||
-      dimensions.h!==stage.clientHeight || scenery.ready();
+      dimensions.h!==stage.clientHeight || dimensions.ceiling!==ceiling() || scenery.ready();
     function prepare(s) {
       const {w,h}=s;
       const dpr=Math.min(window.devicePixelRatio || 1,2);
@@ -225,7 +231,7 @@
       env.low=low;
       if(!still && env.night>.01) env.firefly=IB.firefly(s,env.night);
       last=env;
-      if(still) dimensions={w,h};
+      if(still) dimensions={w,h,ceiling:s.ceiling};
       const key=[w,h,dpr,s.base].join('/');
       scenery.prepare(plate,back,s,dpr,key!==lastSize);
       lastSize=key;
@@ -272,6 +278,6 @@
       if(still) scenery.finish(front,s);
       marker(front,s);
     }
-    return {prepare,frame,destroy,slope,changed};
+    return {prepare,frame,destroy,slope,ceiling,changed};
   };
 })();

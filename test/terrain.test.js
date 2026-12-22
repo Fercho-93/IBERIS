@@ -41,6 +41,24 @@ test('la cámara deja el recorrido en la hierba a cualquier distancia y tamaño 
   }
 });
 
+test('la luna queda entre la botonera y el horizonte o sólo se conserva su resplandor',()=>{
+  for(const species of ['lince','toro','buho']) {
+    for(const [w,h] of [[320,568],[393,803],[430,932]]) {
+      const s={w,h,base:h*.82,owl:species==='buho',bull:species==='toro'};
+      const view=IB.scenicView(s);
+      for(const inset of [0,20,47,59]) {
+        s.ceiling=59+inset;
+        const moon=IB.moonPosition(s,view,8);
+        if(inset===0) assert.ok(moon);
+        if(!moon) continue;
+        assert.ok(moon.y-moon.r>=s.ceiling+3.99);
+        assert.ok(moon.y+moon.r<=view.top+view.fullHeight*(s.owl?.149:s.bull?.233:.182)+1e-6);
+      }
+      assert.equal(IB.moonPosition({...s,ceiling:200},view,-8),null);
+    }
+  }
+});
+
 test('la velocidad compartida por los tallos y las aspas es la derivada de su recorrido',()=>{
   const dt=1e-4;
   for(let t=0;t<310;t+=.237) {

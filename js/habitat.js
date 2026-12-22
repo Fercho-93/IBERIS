@@ -10,8 +10,6 @@
     if (!world) return null;
     const age=Number(sprite.style.getPropertyValue('--s'));
     const explore=home || stage.dataset.explore==='true';
-    const banner=home && document.getElementById('companion');
-    const expand=!home && stage.querySelector('.scene-expand');
     let motion;
     const s=IB.newMotion(actor);
     s.stationary=!explore;
@@ -111,9 +109,7 @@
         s.bladeMemory=[];
         footVolume=s.volume;
       }
-      const bar=banner || (expand?.getAttribute('aria-expanded')==='true' && expand);
-      const ceiling=bar ? bar.offsetTop+bar.offsetHeight+3 : 0;
-      Object.assign(s,{w,h,base,width,ceiling,slope:world.slope});
+      Object.assign(s,{w,h,base,width,ceiling:world.ceiling(),slope:world.slope});
       s.light=stage.dataset.light || IB.daylight(new Date().getHours());
       IB.advanceHabitat(s,actor,elapsed,now);
       world.prepare(s);
