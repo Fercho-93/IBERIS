@@ -42,9 +42,12 @@
       const mood = F.hp <= 0 ? 'dormido' : pct < 30 ? 'enfermo' : 'normal';
       const s = root.querySelector('.f-sprite');
       if (s.dataset.mood !== mood) {
-        s.innerHTML = IB.sprite(F.especie, mood, IB.stageOf(F.nivel), F);
+        if (s.dataset.mood) IB.changeMood(s, mood);
+        else {
+          s.innerHTML = IB.sprite(F.especie, mood, IB.stageOf(F.nivel), F);
+          IB.animateSprite(s);
+        }
         s.dataset.mood = mood;
-        IB.animateSprite(s);
       }
     }
     const anim = (node, cls) => { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); };
@@ -99,6 +102,7 @@
             if (ev.mult < 1) extra += ' No es muy eficaz…';
             api.log(`${nm(a)} usa ${ev.name}: ${ev.dmg} de daño.${extra}`);
             draw(d);
+            IB.animateSprite(el[side(d)], 'hit');
           }
         }
         await sleep(650);

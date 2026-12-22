@@ -152,7 +152,8 @@
   }
 
   // Los efectos se dibujan en el mismo lienzo y caducan con la acción.
-  function effects(ctx, action, t, species) {
+  function effects(ctx, action, t, species, motion) {
+    if(motion?.volume && action==='especial') return IB.battleTrails(ctx,motion);
     if (!action || t > 1.65) return;
     if (action === 'lavar' || action === 'pet' || action === 'curar') {
       const bubbles = action === 'lavar';
@@ -207,20 +208,100 @@
     ctx.globalAlpha = 1;
   }
 
+  const headingFor=species=>species==='buho'?.68:.946;
+
+  function battlePosition(canvas,actor,s) {
+    // Mismo reloj que los huesos. El lienzo del rival ya está reflejado.
+    const forward=s.special ? s.owl?22:s.bull?29:31 : 19;
+    const dx=forward*s.drive-4*s.windup-8*s.dodge-3*s.hit;
+    const height=s.special ? s.owl?23:s.bull?31:25 : 19;
+    const up=(actor.enemy?-.967:1)*height*s.drive+6*s.dodge+3*s.prick;
+    canvas.style.translate=dx||up ? dx+'% '+(-up)+'%' : '';
+  }
+
+  // Proyectar el pico, la garra o la grupa a los 640 píxeles del lienzo.
+  // Al girar el álbum los rastros que se alejan pasan por detrás del modelo.
+  IB.battleTrails=(ctx,s)=>{
+    const t=s.actionTime;
+    if(!s.special || !s.attackPoint || t<.079 || t>.618) return;
+    const f=(t-.079)/.539;
+    const point=IB.projectAnimal(s,s.attackPoint);
+    const x=size*.5+(point.x-s.x)*size/s.size;
+    const y=size-(s.ground-s.flight-point.y)*size/s.size;
+    const tint=s.owl?'#78b7ff':s.bull?'#ff8b28':'#18e7aa';
+    const angle=s.yaw+(s.orbit||0);
+    const facing=Math.sin(angle);
+    const side=s.bull?facing:point.x-s.x;
+    ctx.save();
+    ctx.globalAlpha=Math.min(1,Math.sqrt(pulse(f))*1.28);
+    ctx.translate(x,y);
+    const left=s.bull?side>0:side<0;
+    const space=(left?x:size-x)+margin-14;
+    const scale=Math.min(.73+.27*Math.abs(facing),space/(s.bull?260:s.owl?245:149));
+    ctx.scale((side<0?-1:1)*scale,1);
+    if(s.bull || Math.cos(angle)<-.15) ctx.globalCompositeOperation='destination-over';
+    ctx.shadowColor=tint;
+    ctx.shadowBlur=14;
+    ctx.fillStyle=tint;
+    ctx.strokeStyle='#fff9de';
+    ctx.lineJoin='round';
+    ctx.lineWidth=3.1;
+    for(let i=0;i<3;i++) {
+      const along=IB.clamp(f*1.72-i*.176,0,1);
+      const path=new Path2D();
+      if(s.owl) {
+        const r=46+57*i+along*128;
+        const u=.341*r+17;
+        path.moveTo(u,-.76*r);
+        path.quadraticCurveTo(u+.89*r,0,u,.76*r);
+        path.quadraticCurveTo(u+.89*r-25,0,u,-.76*r);
+      } else if(s.bull) {
+        const dx=-157-along*103;
+        const rise=59-i*86;
+        path.moveTo(dx,rise);
+        path.quadraticCurveTo(-97,rise+27,98,rise-29);
+        path.quadraticCurveTo(-72,rise+74,dx,rise);
+      } else {
+        const dx=109-i*37;
+        const top=-206+i*17+84*along;
+        const end=-92+i*14+174*along;
+        path.moveTo(dx-5,top);
+        path.quadraticCurveTo(dx+63,-54,dx-68,end);
+        path.quadraticCurveTo(dx+33,-54,dx-5,top);
+      }
+      ctx.fill(path);
+      ctx.stroke(path);
+    }
+    ctx.shadowBlur=5;
+    for(let i=0;i<8;i++) {
+      const drift=16+f*97;
+      const dx=s.bull?-131-drift*.82:(s.owl?81:32)+drift*.75;
+      const ty=(s.bull?42:-32)+Math.cos(i*2.4)*(97+drift*.39);
+      ctx.save();
+      ctx.translate(dx+Math.sin(i*1.78)*46,ty);
+      ctx.rotate(.43+i*.62+f*.79);
+      ctx.fillStyle=i%2?tint:'#fff7c8';
+      ctx.fillRect(-3,-8,6,16);
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+
   // Para las fichas y la preferencia de movimiento reducido se dibuja
   // una pose del mismo modelo una sola vez. La ilustración queda de reserva.
   function portrait(sprite,ctx) {
     if(!ctx) return false;
     const {species,mood,stage}=sprite.dataset;
-    const actor={species,mood,pace:1,offset:1,start:0,until:0};
     const fighter=!!sprite.closest('.fighter');
-    const heading=fighter?1.12:species==='buho'?.48:.73;
+    const actor={species,mood,pace:1,offset:1,start:0,until:0,combat:fighter};
+    const heading=fighter?headingFor(species):species==='buho'?.48:.73;
     const s=Object.assign(IB.newMotion(actor),{
-      stationary:true, heading, yaw:heading, head:fighter?.94:.11,
+      stationary:true, heading, yaw:heading, head:fighter?heading-.164:.11,
       w:960, h:640, base:560, width:480, ceiling:0
     });
     IB.advanceMotion(s,actor,0,0);
     if(!IB.drawAnimal3D(ctx,species,stage,s)) return false;
+    ctx.canvas.style.translate='';
     ctx.canvas.dataset.still=mood;
     ctx.canvas.setAttribute('aria-hidden','true');
     if(!ctx.canvas.isConnected) sprite.append(ctx.canvas);
@@ -243,16 +324,25 @@
     let last = -Infinity, habitat, stillMood;
     const scenic = home || !!sprite.closest('.album-scene');
     const fps = home || sprite.closest('[data-explore=true]') ? 60 : 30;
+    const heading=actor.combat?headingFor(actor.species):.75;
     const preview = !scenic && Object.assign(IB.newMotion(actor), {
-      stationary:true, heading:sprite.closest('.fighter') ? 1.24 : .75,
+      stationary:true, heading, yaw:heading, head:actor.combat?heading-.164:.137,
       w:960, h:640, base:560, width:480, ceiling:0
     });
     function model(now,dt) {
       if (!preview) return false;
       IB.advanceMotion(preview,actor,dt,now);
-      if (!IB.drawAnimal3D(ctx,actor.species,sprite.dataset.stage,preview)) return false;
+      if (!IB.drawAnimal3D(ctx,actor.species,sprite.dataset.stage,preview)) {
+        ctx.canvas.style.translate='';
+        delete ctx.canvas.dataset.fighter;
+        return false;
+      }
       ctx.setTransform(1,0,0,1,96,96);
-      effects(ctx,actor.action,preview.actionTime,actor.species);
+      if (actor.combat) {
+        if(!ctx.canvas.hasAttribute('data-fighter')) ctx.canvas.dataset.fighter='';
+        battlePosition(ctx.canvas,actor,preview);
+        IB.battleTrails(ctx,preview);
+      } else effects(ctx,actor.action,preview.actionTime,actor.species);
       return true;
     }
     function idle(ctx, actor, now) {
@@ -316,6 +406,8 @@
     if (!actor) {
       const { species, mood, stage, nature } = sprite.dataset;
       actor = { species, mood, pose: IB.poseFor(species, stage, mood), pace: IB.NATURES[nature]?.pace || 1, offset: Math.random() * 7, look: 0, until: 0 };
+      actor.combat=!!sprite.closest('.fighter');
+      actor.enemy=!!sprite.closest('.fighter.enemy');
       actors.set(sprite, actor);
       start(sprite, actor);
     }

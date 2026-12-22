@@ -80,3 +80,69 @@ for (const species of ['lince','toro','buho']) {
     });
   }
 }
+
+// El reloj del combate es el de la resolución del turno. Una pausa entre
+// fotogramas no puede dejar la mano o los cuernos a medio camino del impacto.
+for (const species of ['lince','toro','buho']) {
+  test(species+' se mantiene en guardia con poca salud y articula su especial', () => {
+    const model=species==='buho'?IB.owl3D('adulto'):IB.mammal3D(species==='toro','adulto');
+    const actor={species,pace:1,offset:.12,until:0,start:0,mood:'enfermo',combat:true};
+    const heading=species==='buho'?.68:.946;
+    const s=Object.assign(IB.newMotion(actor),{
+      stationary:true,heading,yaw:heading,head:heading-.16,volume:true,
+      w:960,h:640,width:480,base:560,ceiling:0
+    });
+    function tick(now) {
+      IB.advanceMotion(s,actor,1/30,now);
+      model.animate(s);
+      assert.ok(model.matrices.every(Number.isFinite));
+    }
+    for(let i=0;i<165;i++) tick(i*1000/30);
+    assert.equal(s.sit+s.paw+s.rest+s.ruffle,0);
+    const normalY=s.face[1];
+    actor.start=5600;
+    actor.action='especial';
+    tick(5696);
+    assert.ok(s.windup>.98 && s.drive<.02);
+    tick(5850);
+    assert.ok(s.drive>.99 && s.strike>.99);
+    assert.ok(s.attackPoint.every(Number.isFinite));
+    if(species==='lince') {
+      assert.ok(s.feet[1].anchor[2]>210 && s.feet[1].anchor[1]>115);
+      assert.ok(s.feet[3].anchor[1]<21);
+    } else if(species==='toro') {
+      assert.ok(s.face[1]<normalY-24);
+    } else {
+      assert.equal(s.spread,1);
+    }
+    checkSilhouette(model,s);
+    tick(6300);
+    assert.equal(s.drive+s.strike+s.windup+s.spread,0);
+    if(!s.owl) assert.ok(s.feet.every(f=>Math.abs(f.anchor[1]-20)<.001));
+
+    actor.start=6310;
+    actor.action='hit';
+    actor.mood='dormido';
+    tick(6470);
+    assert.ok(s.rest>0 && s.rest<.05 && s.hit>.9);
+    for(let i=0;i<72;i++) tick(6500+i*1000/30);
+    assert.equal(s.mode,'sleep');
+    checkSilhouette(model,s);
+  });
+}
+
+test('la cornamenta adulta y el mechón de la cola caben durante un giro y una sacudida', () => {
+  const model=IB.mammal3D(true,'adulto');
+  const actor={species:'toro',pace:1,offset:.12,mood:'normal',action:'lavar',start:1,
+    horizontal:-1.4,gaze:1,until:3600};
+  const s=Object.assign(IB.newMotion(actor),{
+    w:390,h:480,width:285,base:412,ceiling:64,volume:true,stationary:true,heading:.76
+  });
+  for(let i=0;i<110;i++) {
+    if(i===46) Object.assign(actor,{action:'dormir',start:2,mood:'dormido'});
+    IB.advanceMotion(s,actor,1/30,i*1000/30);
+    model.animate(s);
+    if(i%3===0) checkSilhouette(model,s);
+  }
+  assert.equal(s.rest,1);
+});

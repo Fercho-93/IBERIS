@@ -37,9 +37,18 @@
       </div>
       ${switcher(Object.fromEntries(Object.entries(stages).map(([id, level]) =>
         [id, `${IB.STAGE_NAMES[id]}<small>Nv. ${level}</small>`])), 'age')}
+      <button class="album-special" type="button">${IB.icon('combatir')}<b></b><span>Probar ▶</span></button>
       <p class="album-caption"></p><div class="album-bond"></div></div>`;
     const actor = box.querySelector('.album-actor');
     const poseButton = box.querySelector('.album-pose');
+    const special = box.querySelector('.album-special');
+    special.onclick = () => {
+      if (explore || reduced.matches || actor.dataset.motion === 'special') return;
+      mood = 'normal';
+      labelPose();
+      IB.changeMood(actor,mood);
+      IB.animateSprite(actor,'especial');
+    };
 
     const scene = box.querySelector('.album-scene');
     scene.onpointermove = event => IB.lookAt(actor, event);
@@ -78,12 +87,15 @@
       delete actor.dataset.motion;
       actor.innerHTML = IB.sprite(species, mood, stage, companion);
       IB.animateSprite(actor, mood === 'feliz' ? 'jugar' : '');
+      const ability=IB.SPECIES[species].especial;
+      special.querySelector('b').textContent=ability.nombre;
+      special.setAttribute('aria-label','Probar '+ability.nombre);
       const caption = box.querySelector('.album-caption');
       caption.textContent = explore ? 'Toca el paisaje para indicar adónde ir. Cambia la luz para ver el entorno a distintas horas.' : coat === 'natural'
         ? 'Desde el nivel 5, el atributo más entrenado cambia el color de la criatura.'
         : `Tono ${IB.COATS[coat].toLowerCase()} por tu entrenamiento de ${IB.STAT_NAMES[coat].toLowerCase()}.`;
       box.querySelector('.album-bond').innerHTML = companion ? bondInfo(companion) :
-        `<p>Especial de ${IB.STAT_NAMES[IB.SPECIES[species].especial.stat].toLowerCase()} · <b>${IB.SPECIES[species].especial.nombre}</b></p>`;
+        `<p class="ability-label">Especial de ${IB.STAT_NAMES[ability.stat].toLowerCase()} · <b>${ability.nombre}</b></p>`;
     }
     box.querySelectorAll('[data-animal]').forEach(b => b.onclick = () => { species = b.dataset.animal; draw(); });
     box.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { stage = b.dataset.age; draw(); });

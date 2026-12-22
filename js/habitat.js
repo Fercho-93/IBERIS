@@ -123,7 +123,7 @@
         if (holder.dataset.motion!==s.mode) holder.dataset.motion=s.mode;
         if (!s.volume) motion.draw(ctx,s);
         ctx.setTransform(1,0,0,1,96,96);
-        effects(ctx,actor.action,s.actionTime,actor.species);
+        effects(ctx,actor.action,s.actionTime,actor.species,s);
       } else {
         Object.assign(s,{dt,x:w/2,ground:base,size:width,dir:1,flight:0});
         idle(ctx,actor,now);

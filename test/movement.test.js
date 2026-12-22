@@ -214,3 +214,36 @@ test('la exploración enlaza paseos, descanso y vuelta a la actividad sin órden
     assert.ok(resumed,species);
   }
 });
+
+test('la demostración del álbum espera a que el animal se levante o aterrice', () => {
+  for(const species of ['lince','toro','buho']) {
+    for(const start of ['dormido','sentado','salto']) {
+      const {s,advance,act}=scene(species,30,start==='dormido'?start:'normal');
+      Object.assign(s,{stationary:true,heading:.76,volume:true});
+      if(start==='salto') {
+        act('jugar','feliz');
+        advance(12);
+        assert.ok(s.jump>.4);
+      } else if(start==='sentado') {
+        advance(80);
+        if(species==='lince') assert.equal(s.sit,1);
+      }
+      act('especial','normal');
+      advance();
+      assert.equal(s.mode,'special');
+      assert.equal(s.drive,0);
+      let peak=0;
+      for(let i=0;i<118;i++) {
+        advance();
+        if(s.drive>0) {
+          assert.equal(s.sit+s.jump+s.rest,0);
+          assert.equal(s.mode,'special');
+        }
+        peak=Math.max(peak,s.drive);
+      }
+      assert.ok(peak>.98);
+      assert.equal(s.showcase+s.drive,0);
+      assert.notEqual(s.mode,'special');
+    }
+  }
+});

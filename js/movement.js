@@ -18,8 +18,9 @@
 
   IB.newMotion = actor => {
     const owl = actor.species === 'buho', bull = actor.species === 'toro';
-    const down = Number(['dormido','enfermo'].includes(actor.mood));
-    return { owl, bull, t: 0, u: .5, depth: 0, yaw: owl?.37:.76, head: .137, pitch: 0,
+    const combat=!!actor.combat;
+    const down = Number(actor.mood==='dormido' || !combat && actor.mood==='enfermo');
+    return { owl, bull, combat, t: 0, u: .5, depth: 0, yaw: owl?.37:.76, head: .137, pitch: 0,
       eyeX:0,eyeY:0,tilt:0,stroke:0,lean:0,
       idle:0,seat:0,sit:0,paw:0,ruffle:0,joy:actor.mood==='feliz'?.51:0,
       concern:actor.mood==='triste'||actor.mood==='enfermo'?1:0,
@@ -49,8 +50,9 @@
       const front=i%2===1, sign=i<2?-1:1;
       const fold=front?Math.max(chestFold,s.stretch*(bull?.27:.49)):hipFold;
       const gather=s.sit*(1-hipFold);
-      const along=(front ? 84+fold*(bull?37:68)-gather*24 : -101+fold*42+gather*82)+sign*5;
-      const across=sign*(front?45:50);
+      const stagger=s.ready*(front ? -sign*23 : sign*14);
+      const along=(front ? 84+fold*(bull?37:68)-gather*24 : -101+fold*42+gather*82)+sign*5+stagger;
+      const across=sign*((front?45:50)+s.ready*9);
       const tx=along*side+across*forward, tz=along*forward-across*side;
       const foot=s.feet[i] ??= { lateral:tx,depth:tz,lift:0,front,sign };
       const turn=abs(s.velocity.yaw);
@@ -82,7 +84,7 @@
       foot.gesture=gesture;
       if(!foot.step) {
         foot.lift=gesture*(bull?23:60);
-        foot.curl=-gesture*(bull?.38:1.28);
+        foot.curl=gesture*(bull?-.38:.45);
       }
       const perspective=1+foot.depth*.00026;
       foot.localX=foot.lateral*perspective;
@@ -98,7 +100,7 @@
   // Actividad entre paseos. El gesto se interrumpe al recibir una orden,
   // pero el peso vuelve al apoyo antes de que arranque el siguiente paso.
   function pauseMotion(s,actor,dt,asleep,weak) {
-    const idle=!s.goal && !s.air && !s.rest && !s.jump && !actor.touching &&
+    const idle=!s.combat && !s.goal && !s.air && !s.rest && !s.jump && !actor.touching &&
       !asleep && (!actor.action || s.actionTime>1.85) && !s.moving;
     const cuddle=s.sit>.3 && (actor.touching || actor.action==='pet' && s.actionTime<1.6);
     s.idle=idle ? s.idle+dt : cuddle ? s.idle : 0;
@@ -141,7 +143,15 @@
       gaze=mix(gaze,IB.clamp(height,-1,1),track);
     }
     const directed=s.goal||s.air||s.stationary&&s.heading>1;
-    const tracking=directed ? s.yaw+IB.clamp((s.velocity.yaw||0)*.14,-.5,.5) : nearest(look,s.yaw);
+    let tracking=directed ? s.yaw+IB.clamp((s.velocity.yaw||0)*.14,-.5,.5) : nearest(look,s.yaw);
+    if(s.showcase) {
+      tracking=mix(tracking,s.yaw-.09,s.showcase);
+      gaze=mix(gaze,-.06,s.showcase);
+    }
+    if(s.combat) {
+      tracking=s.yaw-.164+.08*glance;
+      gaze=(actor.enemy?.257:-.129)+.062*sin(time*1.35);
+    }
     const bias=Math.max(s.weight,s.investigate,s.tuck);
     const snuggle=s.yaw+.44*nearest(-s.yaw,0);
     const head=mix(mix(tracking,s.yaw,.76*bias),snuggle,s.tuck);
@@ -152,7 +162,7 @@
     const eyes=IB.clamp(tracking-s.head,-1,1);
     follow(s,'eyeX',(.26*eyes+.078*sin(look))*awake,31,dt);
     follow(s,'eyeY',(-.22*gaze+.12*s.pitch-.125*s.investigate)*awake,29,dt);
-    follow(s,'tilt',pause*(.092*glance+.114*interest+(attentive?.105*look:0)),7,dt);
+    follow(s,'tilt',pause*(s.combat?.029*glance:.067*glance+.074*interest+(attentive?.085*look:0)),7,dt);
     s.breathPhase=(s.breathPhase ?? actor.offset)+dt*actor.pace*mix(weak?2:2.47,1.52,s.rest);
     s.breath=sin(s.breathPhase+.25*sin(time*1.2));
     s.listen=(pulse((time%5.3)/.47)+.47*pulse((time%7.7)/.24))*awake;
@@ -163,15 +173,40 @@
     s.blink=Math.max(s.tuck*(1-.5*s.sick),smooth(s.pet*1.43),blink);
   }
 
+  // El impacto del turno cae a los 250 ms. Cargar el peso antes, extender
+  // el gesto hasta ese punto y recogerlo sin alterar el rumbo del esqueleto.
+  function combatPose(s,action,a) {
+    const attack=action==='basico'||action==='especial';
+    s.strike=attack ? pulse(a/.52) : 0;
+    s.special=action==='especial';
+    s.windup=attack ? pulse(a/.197) : 0;
+    s.drive=attack ? smooth((a-.089)/.161)*smooth((.533-a)/.283) : 0;
+    s.guard=action==='guard' ? pulse(a/.56) : 0;
+    s.dodge=action==='dodge' ? pulse(a/.46) : 0;
+    s.hit=action==='hit' ? pulse(a/.37) : 0;
+    s.ready=s.combat ? (1-s.rest)*(1-s.prick) : s.showcase;
+    s.compression+=s.guard*.92+s.hit*.62+s.windup*.91+s.strike*.16;
+    if(s.owl) {
+      // Un picotazo usa el cuello. Al ulular despliega ambas alas.
+      const wings=s.special ? smooth(a/.204)*smooth((.61-a)/.24) : .39*s.strike;
+      s.spread=Math.max(s.spread,wings,.23*s.guard,.39*s.dodge);
+    }
+  }
+
   IB.advanceMotion = (s,actor,dt,now) => {
     const { w,h,base,width,owl,bull } = s;
     const t = s.t += dt;
     s.dt = dt;
     const weak = actor.mood==='enfermo' || actor.mood==='triste';
     const asleep = actor.mood==='dormido';
+    const demo=actor.action==='especial' && !s.combat && s.stationary;
+    const rate=demo?.64:1;
     if (actor.start !== s.lastAction) {
       s.lastAction = actor.start;
-      s.actionTime = 0;
+      // Dejar que se levante o aterrice antes de ensayar la técnica.
+      const preparation=demo ? Math.max(.41,s.rest*(bull?1.78:1.48)+.22,s.seat*.61+.21,
+        1.41-s.playTime) : 0;
+      s.actionTime = -preparation*rate;
       s.held=actor.action==='pet' && s.stroke>.4;
       if (actor.action==='jugar' && s.playTime>1.3) s.playTime=0;
       if (actor.action) {
@@ -181,7 +216,11 @@
         s.next = s.hold+.8;
       }
     }
-    const a = s.actionTime += dt;
+    // El servidor y la arena local resuelven el golpe por tiempo real.
+    // Una caída de fotogramas no debe retrasar el gesto respecto a la vida.
+    s.actionTime=s.combat ? Math.max(0,(now-actor.start)/1000) : s.actionTime+dt*rate;
+    const a=s.actionTime;
+    s.showcase=demo?smooth((a+.25)/.25)*smooth((.76-a)/.21):0;
     const action = actor.action;
     if (weak || asleep || actor.touching) s.goal = null;
     if (!s.stationary && !actor.touching && !weak && !asleep && !s.goal && t>=s.next && t>s.hold && !s.air) {
@@ -194,7 +233,7 @@
         s.rested = false;
       }
     }
-    const lie = (asleep || actor.mood==='enfermo' || t<s.nap) && !s.air && !s.jump;
+    const lie = (asleep || !s.combat && actor.mood==='enfermo' || t<s.nap) && !s.air && !s.jump;
     s.lying=lie;
     const down = lie ? 1 : 0;
     s.rest = clamp(s.rest+(down ? 1 : -1)*dt/(bull ? 1.78 : 1.48));
@@ -282,7 +321,9 @@
     s.x = IB.clamp(s.u*w,border,w-border);
     s.u = s.x/w;
     s.ground = base-s.depth*h*.16;
-    s.flight = Math.max(flight*h*.29,s.jump*s.size*(owl ? .21 : bull ? .09 : .16));
+    combatPose(s,action,a);
+    const rise=s.showcase*s.drive*(owl?.14:bull?0:.055);
+    s.flight = Math.max(flight*h*.29,s.jump*s.size*(owl ? .21 : bull ? .09 : .16),rise*s.size);
     s.flight = Math.min(s.flight,Math.max(0,s.ground-s.ceiling-s.size*(owl ? 1.01-.335*s.spread : 1.005)));
     const dx=(s.u-oldU)*w*480/s.size;
     const dz=(oldDepth-s.depth)*h*.16*depthScale*480/s.size;
@@ -293,19 +334,15 @@
     s.moving = s.weight>.08 || !!s.air;
     s.dir = Math.sign(sin(s.yaw)) || 1;
     const inspect = s.inspect ? pulse((t-s.inspect)/1.65) : 0;
-    follow(s,'investigate',Math.max(inspect,s.chew,bull?.34*s.paw:0),14,dt);
+    follow(s,'investigate',Math.max(inspect,s.chew,(bull?.36:.64)*s.paw),14,dt);
     attention(s,actor,dt,now,asleep,weak);
+    s.blink=Math.max(s.blink*(1-s.strike),s.hit*.91);
     s.weak = weak;
     s.happy = actor.mood==='feliz';
     follow(s,'joy',s.happy?.51:0,7,dt);
     follow(s,'concern',weak?1:0,7,dt);
-    // Son desplazamientos de la pose, no realimentan los muelles de mirada.
-    s.strike = action==='basico' || action==='especial' ? pulse(a/.52) : 0;
-    s.guard = action==='guard' ? pulse(a/.56) : 0;
-    s.compression+=.72*s.guard+.32*s.strike;
-    if (owl) s.spread=Math.max(s.spread,s.strike);
     if (!owl) feet(s,dt,dx,dz);
-    s.mode = s.air ? 'flight' : s.rest===1 ? 'sleep' : s.rest ? down ? 'lie' : 'rise' :
+    s.mode = demo && a<.76 ? 'special' : s.air ? 'flight' : s.rest===1 ? 'sleep' : s.rest ? down ? 'lie' : 'rise' :
       s.jump ? 'jump' : s.moving ? 'walk' : s.investigate>.05 ? 'inspect' :
       abs(s.velocity.yaw)>.5 ? 'turn' : s.sit>.93 ? 'sit' : 'rest';
   };
