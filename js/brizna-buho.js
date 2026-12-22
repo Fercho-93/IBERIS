@@ -98,8 +98,10 @@
           return blend(blend(cream,silk,smooth(y,159,215)),sand,.5*smooth(rim,.84,1));
         },6,2.1,48);
       const lid=bone('párpado '+d,head,[d*39,201,87]);
+      const lash=bone('pestaña '+d,head,[d*39,201,87]);
+      mark(lash,[[11,192,.1],[22,193,1.4],[36,196,2.4],[51,202,2.8],[64,211,1.75],[74,220,.1]]
+        .map(([x,y,r])=>[x*d,y,r]),ink,3,3.55,16);
       const irisRoot=bone('iris '+d,lid,[d*39,201,87]);
-      const gaze=bone('mirada '+d,irisRoot,[d*37,201,87]);
       // La curva superior termina en un pincel que rebasa el lagrimal.
       const contour=[[9,187,.5],[16,193,9],[26,199,16],[39,204,21],[52,209,19],
         [61,216,12],[67,220,4.2],[77,227,.2]];
@@ -110,10 +112,6 @@
         const shade=blend([255,226,77],[254,141,23],smooth(y,188,205));
         return blend(shade,[126,42,19],smooth(y,200,215));
       },1,4.35,24);
-      const dot=(x,y,r,hue,id=3)=>oval(gaze,[x*d,y,forehead(x*d,y)+6.65],r,hue,id,[0,d*16,0],16);
-      dot(38,204,[8.6,12.5,2.8],ink);
-      oval(gaze,[38*d-4,210,forehead(38*d-4,210)+10.12],[3.6,3.8,1.5],silk,5);
-      dot(48,198,[1.85,1.85,1.3],gold,5);
       // El extremo del arco continúa en las plumas de la corona.
       mark(head,[[4,216,.3],[18,232,3.1],[36,246,3.5],[55,250,3.1],[72,251,.08]]
         .map(([x,y,w])=>[d*x,y,w]),gold,6,1.95);
@@ -121,12 +119,14 @@
         const x=d*(49+7*j),y=178+3.4*j;
         oval(head,[x,y,forehead(x,y)+1.8],[3.1-.4*j,2.1-.24*j,1.6],j?copper:ember,3,[0,d*28,22*d],10);
       }
-      return (blink,lookX,lookY)=>{
+      return (blink,tuck)=>{
         const wink=1-.909*blink;
-        // Al cerrar, conservar la inclinación del lagrimal hacia el pico.
-        lid.rotate(0,0,.138*d*blink,[d*1.25*blink,-2*blink,3.8*blink],[1-.032*blink,wink,1]);
-        irisRoot.rotate(0,0,0,[0,0,-18*smooth(blink,.76,.98)]);
-        gaze.rotate(0,0,0,[lookX*2.7,-1.55*lookY,-.76*d*lookX]);
+        // Al dormirse sube el párpado inferior. El cuello se encarga
+        // de orientar el disco facial, el ojo apenas se desplaza.
+        const height=5*tuck-4*blink;
+        lid.rotate(0,0,.26*d*blink,[d*1.25*blink,height,3.8*blink-15*smooth(blink,.81,.97)],[1-.032*blink,wink,1]);
+        lash.rotate(0,0,0,[0,4*tuck,-9*(1-smooth(blink,.8,.91))]);
+        irisRoot.rotate(0,0,0,[0,0,-18*smooth(blink,.64,.87)]);
       };
     });
     // Media luna creciente en el centro de la frente.
@@ -138,6 +138,12 @@
     mark(head,moon,(_,u)=>blend(sun,gold,u),3,1.8);
     mark(head,[[-7,264,.05],[-1.8,264,1.6],[0,264,7],[1.8,264,1.6],[7,264,.05]],gold,5,1.37);
     const bill=bone('pico',head,[0,190,92]);
+    const jaw=bone('mandíbula',head,[0,184,90]);
+    // El interior se extiende entre las dos valvas cuando ulula.
+    tube([[0,190,92,4,2],[0,185,96,7.1,2.4],[0,180,97,5,1.9],[0,177,99,.1,.1]],
+      [0,0,1],t=>[bill,jaw,smooth(t,.54,2.1)],(_,u)=>blend(ink,copper,.75*smooth(u,.33,.68)),3,12,3);
+    tube([[0,187,90,5.6,2],[0,182,96,5.9,2.3],[0,178,100,4.1,1.7],[0,175,101,.1,.1]],
+      [0,0,1],jaw,(_,u)=>blend(ink,copper,smooth(u,.37,.73)),4,16,3);
     tube([[0,201,90,3,2],[0,194,95,11,8],[0,185,101,8,7],
       [0,175,102,.2,.1]],[0,0,1],bill,(_,u)=>blend([220,118,48],ink,smooth(u,.22,.71)),4,16,3);
     const crest=bone('brote',head,[0,278,-6]);
@@ -269,7 +275,7 @@
       const breath=s.breath??sin(t*2.53);
       const {kind,prick=0,listen=0,stretch=0,ruffle=0,turn=0,shake=0,sway=0,earAim=0,
         hit=0,guard=0,dodge=0,joy=0,concern=0,lean=0,tilt=0,load=0,ready=0}=s;
-      const bob=eat*sin(t*13);
+      const bob=s.expression?.chew??eat*sin(t*13);
       const watch=(s.investigate??0)*(1-eat);
 
       // La salida, el planeo y la recogida se sincronizan con el arco del
@@ -288,11 +294,15 @@
         :show?smooth(a,.05,.35)*smooth(a,.96,.6):0;
       const dip=flying||play?s.compression??0:beat(a,0,.27)+.6*beat(a,.67,.99);
       const compress=min(1,dip+.58*guard+.55*hit+.25*dodge+.22*watch);
-      const drop=21*hip+(1-hip)*(16*compress+8*concern)-5*stretch;
+      const {touchRoll=0,touchPitch=0,touchDrop=0}=s;
+      const drop=21*hip+(1-hip)*(16*compress+8*concern)-5*stretch+7*touchDrop;
       const keys=flying?flightStroke:play?hopStroke:callStroke;
       const delay=flying?.023:play?.033:.048;
       const flap=wing && wing*stroke(keys,f);
       const trailing=wing && wing*stroke(keys,f-delay);
+      // En la recuperación se recoge el ala desde el codo. La muñeca
+      // vuelve a extender las remeras antes del golpe descendente.
+      const recover=(flying||play) ? smooth(flap-trailing,.015,.51)*(1-.7*brake) : 0;
       const still=awake*(1-wing);
       const shift=sway*still;
       const bank=.09*turn+.063*lift*sin(2*PI*f)+.064*dodge+.041*load+.038*shift;
@@ -306,10 +316,10 @@
       const neck=(flying||play?13*dip:0)-9*compress-.68*bounce+2.3*trailing;
 
       root.rotate();
-      body.rotate(nod+.063*ruffle+.045*eat-.097*hit-.034*stretch+.045*ready,
+      body.rotate(nod+.063*ruffle+.045*eat-.097*hit-.034*stretch+.045*ready+.08*touchPitch,
         .08*swing+.045*gaze+.021*shift+.09*shake+.13*dodge,
-        -.064*lean-bank,
-        [5*lean+9*dodge+6*load+5*shift,1.43*inhale+bounce-drop-3*trailing+4*prick-4*ready,
+        -.064*lean-bank-.08*touchRoll,
+        [5*lean+9*dodge+6*load+5*shift-1.6*touchRoll,1.43*inhale+bounce-drop-3*trailing+4*prick-4*ready,
           5*watch+6*peck-5*fold],[1+.012*inhale,1+.008*inhale,1+.016*inhale]);
 
       // Contrarrotación del cuello. El disco facial sigue el punto de
@@ -320,8 +330,10 @@
         .163*pet-.071*gaze+.124*tuck+.83*bank+tilt+.084*shake+.093*aim,
         [-4*tuck-3*shift+3*aim,neck+.29*inhale-25*fold-19*tuck-5*bob+7*stretch,
           4*pet+11*peck+10*reach+6*watch+4*eat]);
-      eyes.forEach(fn=>fn(max(s.blink,tuck,.65*ruffle),(s.irisX??lookX)*awake,(s.irisY??lookY)*awake));
-      bill.rotate(.11*eat+.14*bob+.055*pet+.17*reach);
+      eyes.forEach(fn=>fn(max(s.blink,tuck,.65*ruffle),tuck));
+      const opening=max(reach,s.expression?.jaw??eat);
+      bill.rotate(.055*pet-.21*opening,0,0,[0,2.7*opening,0]);
+      jaw.rotate(.38*opening,0,0,[0,-2.9*opening,1.1*opening]);
       for(const {ear,d} of horns) {
         const flick=listen*(.16+.085*d*gaze)+.11*ruffle*sin(t*16+d)+.16*max(0,d*aim);
         ear.rotate(.22*fold-.12*prick+.19*lift+.082*trailing-.07*flick,.105*d*shake+.14*aim,
@@ -347,13 +359,15 @@
           d*(.25*glide-.27*brake-.51*fold+.072*down-.24*guard+.14*flexion),d*open);
         elbow.rotate(-.075+.037*inhale-.28*eat-.22*pet-.38*fold-.63*guard-.15*flexion
           -.37*reach-.17*peck-.27*ready,-d*(.125+.14*pet+.31*fold+.16*eat+.25*guard),
-          d*(.05*d*shift+.29*late-.24*fanOut-.19*fold));
-        palm.rotate(.048*inhale-.16*pet-.21*fold+.06*bob+.15*late,0,-d*(.074+.15*guard));
+          d*(.05*d*shift+.29*late-.24*fanOut-.19*fold-.21*recover));
+        palm.rotate(.048*inhale-.16*pet-.21*fold+.06*bob+.15*late,d*.24*recover,
+          -d*(.074+.15*guard+.14*recover));
         primaries.forEach((vane,j)=>{
           const flex=wing && wing*stroke(keys,f-delay*(1.55+.21*j));
           // La lámina que permanecía solapada en reposo sale al desplegar.
-          vane.rotate(.14*flex,d*(.15*wing-.2*brake+.18*flexion),
-            d*(.16*flex+.089*(1-j)*fanOut-.19*wing),[0,0,0],[1+.49*wing-.18*max(0,flexion),1,1]);
+          vane.rotate(.14*flex,d*(.15*wing-.2*brake+.18*flexion+.21*recover),
+            d*(.16*flex+.089*(1-j)*fanOut*(1-.65*recover)-.19*wing),
+            [0,0,0],[1+.49*wing-.18*max(0,flexion),1,1]);
         });
       }
       for(const {d,hip:thigh,toe} of legs) {
@@ -362,11 +376,11 @@
         const pad=s.steps?.[d<0?0:1];
         const step=pad?0:d*swing;
         const gather=smooth(lift,.047+.024*d,.65+.054*d);
-        // Al estirar las patas se adelanta una garra unos instantes.
-        // Recuperar su sitio antes del contacto, sin arrastrarla en tierra.
+        // En el claro el apoyo conserva el escalonamiento de las garras.
+        // En el visor el gesto completo vuelve al centro sin cambiar de base.
         const land=flying?beat(f,.667+.008*d,.883):play?beat(f,.59+.01*d,.821):0;
         const x=pad?.x??0;
-        const z=(pad?.z??19*step)-23*gather+(15+3*d)*land;
+        const z=(pad?.z??19*step)-23*gather+(flying && pad?11:15+3*d)*land;
         const y=(pad?.y??13*max(0,d*cos(2*PI*s.phase))*walk)+22*gather+3*land;
         thigh.rotate(-.24*step+.21*gather,0,0,[.24*x+2.7*shift,-.71*drop+.24*y-1.6*d*shift,.26*z]);
         toe.rotate((pad?.pitch??.16*max(0,d*cos(2*PI*s.phase))*walk)+.47*gather-.09*land,

@@ -27,9 +27,9 @@ la criatura y tócala para acariciarla. Cada caricia recibe una respuesta mientr
 suma hasta dos puntos de alegría y la siguiente puede sumar pasado un minuto. El guardado recuerda ese intervalo.
 Dormir bloquea las caricias. El jugador puede reducir el movimiento desde los ajustes de accesibilidad del sistema.
 
-El primer minijuego de Entrenar mejora el atributo del especial. Precisión aumenta la agilidad del lince,
-Memoria la mente del búho y Fuerza la potencia del toro. Las estadísticas y las reglas de daño siguen siendo
-las mismas en práctica y en salas privadas.
+El primer minijuego de Entrenar es exclusivo de la especie y mejora el atributo del especial.
+Los cuatro juegos comunes permiten trabajar los demás atributos y practicar el principal de otra forma.
+Las estadísticas y las reglas de daño siguen siendo las mismas en práctica y en salas privadas.
 
 ### Estadísticas
 - **Fuerza** 💪 — daño de los ataques básicos (y del especial del toro).
@@ -88,18 +88,22 @@ Al ampliar especies conviene pasar a 5–6 tipos (Monte, Noche, Dehesa, Cielo, A
 
 ## 3. Entrenamiento (minijuegos)
 
-Cada minijuego dura menos de un minuto, gasta entre 10 y 12 de energía y 6 de hambre, y da de 0 a 3 puntos en una
-estadística según la puntuación (★☆☆ … ★★★) más experiencia.
+Cada sesión terminada gasta entre 10 y 12 de energía y 6 de comida, y da de 0 a 3 puntos en una
+estadística según la puntuación, además de 5 a 20 XP. Consulta la [guía de movimiento y entrenamiento](movimiento-movil.md)
+para los controles, las reglas de puntuación y la incorporación de nuevas especies.
 
 | Minijuego | Habilidad | Estadística |
 |---|---|---|
+| Rastro fugaz (lince) | Encontrar la huella entre marcas del monte cada vez más deprisa | Agilidad |
+| Constelaciones (búho) | Reconstruir la posición de las estrellas en cualquier orden | Mente |
+| Empuje (toro) | Dosificar el impulso para que el tronco se detenga entre dos banderas | Fuerza |
 | 🧠 Memoria | Repetir secuencias de colores que van creciendo | Mente |
 | 🎯 Precisión | Parar una aguja dentro de una zona que se estrecha | Agilidad |
 | 🧩 Lógica | Series numéricas y cálculo contrarreloj (30 s) | Defensa |
 | 💪 Fuerza | Golpear el tronco lo más rápido posible (8 s) | Fuerza |
 
-Ideas para más minijuegos: encontrar parejas, puzle deslizante, "¿cuál es diferente?", ritmo/música, laberinto,
-seguir el rastro del animal (atención), contar animales en una escena (estimación rápida).
+Otras posibilidades para futuras especies incluyen encontrar parejas, resolver un laberinto, seguir un ritmo
+y estimar cuántos animales hay en una escena.
 
 ## 4. Combate
 

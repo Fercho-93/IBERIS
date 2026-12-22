@@ -6,7 +6,7 @@
   const ink=[50,26,34],coal=[66,36,37],root=[91,40,37],bark=[120,52,38],
     red=[176,67,36],copper=[217,97,46],oak=[237,143,58],gold=[255,190,75],
     wheat=[255,215,145],cream=[255,238,189],sage=[117,155,82],lime=[203,210,90],
-    pine=[52,85,58],white=[255,252,226];
+    pine=[52,85,58];
   const sides=[-1,1];
   const pulse=x=>x>0 && x<1 ? sin(PI*x)**2 : 0;
   IB.briznas=IB.briznas||{};
@@ -16,6 +16,7 @@
     const hips=bone('grupa',null,[0,76,0]);
     const body=bone('tronco',hips,[0,76,0]);
     const neck=bone('testuz',body,[0,163,9]);
+    const jaw=bone('mandíbula',neck,[0,164,45]);
     const bud=bone('brote',neck,[0,281,2]);
     const tuft=bone('flequillo',neck,[0,273,38]);
     const tail=bone('cola',body,[0,89,-43]);
@@ -56,7 +57,8 @@
       return z+rz*sqrt(max(0,1-(x/rx)**2))+relief(x,y);
     }
     const rings=Array.from({length:13},(_,i)=>[0,0,PI*(i/12-.5),1,1]);
-    loft('z',rings,neck,p=>{
+    const chin=(_,[x,y,z])=>[neck,jaw,smooth(z,20,60)*smooth(y,165,158)*smooth(abs(x),52,17)];
+    loft('z',rings,chin,p=>{
       const [x,y,z]=p;
       const shade=smooth(y+.095*abs(x),160,264);
       const base=blend(bark,red,shade*.82+.16*smooth(z,-15,65));
@@ -99,10 +101,6 @@
       paint(d,iris,[[26,207,0],[29,207,6.1],[34,208,9.1],[39,209,10.2],
         [44,211,8.5],[48,213,5],[50,214,0]],
         p=>blend(gold,[149,52,12],smooth(p[1],199,217)),4.1,1,16);
-      paint(d,iris,[[32,209,0],[34,209,5],[37,210,7.8],[40,211,7.8],[43,212,5],[44,212,0]],ink,5.1,3);
-      for(const [x,y,r] of [[38-3*d,214,2.7],[42,205,1.2]]){
-        oval(iris,[d*x,y,depth(x,y)+5.9],[r,r,.85],white,5,[0,24*d,0],10);
-      }
     }
     const nose=bone('morro',neck,[0,174,94]);
     loft('y',[[0,166,92,0,0],[0,168,96,12,6],[0,173,97,20,8],[0,180,96,22,9],
@@ -112,6 +110,11 @@
       oval(nose,[d*12,177,103],[4.9,3.3,1.1],ink,3,[0,18*d,24*d],12);
     }
     oval(nose,[-3,182,104.1],[4.5,1.22,.55],[237,163,121],3,[0,-6,5],12);
+    // La línea del labio se abre desde el centro. Los extremos de
+    // ambos labios se mantienen juntos mientras rumia de lado a lado.
+    const lip=(_,[x,y])=>[neck,jaw,smooth(y,162.6,160.4)*smooth(abs(x),17,1)];
+    paint(1,lip,[[-19,165,.1],[-13,162,1.15],[-7,161.5,1.55],[0,161.5,1.56],
+      [7,161.5,1.55],[13,162,1.15],[19,165,.1]],p=>blend(ink,[161,69,55],smooth(p[1],161,159.7)),2.4,3,16);
     // Cuernos recios en la base y translúcidos de color hacia la punta.
     for(const d of sides){
       const arc=mirror(d,[[60,252,4,14,14],[84,258,5,21,20],[110,266,7,23,22],
@@ -227,7 +230,7 @@
       const weight=(s.load??(-s.walk*sin(phase)))*upright;
       const breath=s.breath??sin(t*2.52+.22*sin(t*1.1));
       const shift=sway*awake*upright*(1-walk);
-      const chew=eat*sin(t*13.1+.36*sin(t*4.7));
+      const chew=s.expression?.chew??eat*sin(t*7.6+.24*sin(t*4.1));
       const alert=max(prick,listen*.53);
       const snort=max(paw,investigate*(1-eat)*(.58+.42*sin(t*12+.7*sin(t*3))));
 
@@ -252,19 +255,20 @@
       const brace=min(1,max(coil,compression,guard));
       const ready=(s.ready||0)*(1-max(drive,brace,hit,dodge));
       const bounce=walk*(4.4*weight*weight-2.5);
-      const sink=33*hipFold+(1-hipFold)*(12*brace+6*hit+5*charge+5*paw+4*ready);
+      const {touchRoll=0,touchPitch=0,touchDrop=0}=s;
+      const sink=33*hipFold+(1-hipFold)*(12*brace+6*hit+5*charge+5*paw+4*ready)+4*touchDrop;
 
       // Las caderas siguen el apoyo y las costillas compensan el giro.
       // Al recogerse, el pecho se inclina antes de bajar la grupa.
       hips.rotate(0,-.093*stride,-.038*weight-.02*shift,
-        [5*shift+7*weight-7*dodge+3*lean,
+        [5*shift+7*weight-7*dodge+3*lean-1.4*touchRoll,
           (1.1+1.34*awake)*breath+bounce-sink+3*after+3*stretch-2*abs(brake),
           -11*(hipFold+chestFold)-13*coil+20*charge+8*punch-9*hit+3*brake]);
       body.rotate(.026*breath+.59*chestFold+.067*walk+.08*eat+.12*paw+.14*guard
           -.106*coil+.226*charge-.073*after-.09*stretch-.11*hit+.065*jump+.048*ready
-          +.055*brake+.094*catchDown-.057*push-.047*settle,
+          +.055*brake+.094*catchDown-.057*push-.047*settle+.061*touchPitch,
         .048*shift+.166*stride+.038*weight+.082*turn+.064*shake-.18*coil+.095*charge-.24*punch,
-        .03*shift+.021*weight-.053*turn-.056*lean+.09*dodge+.032*shake);
+        .03*shift+.021*weight-.053*turn-.056*lean+.09*dodge+.032*shake-.061*touchRoll);
       // Al cambiar de apoyo, compensar parte de la rotación de los hombros
       // y de la caída de las caderas para estabilizar las astas y la vista.
       neck.rotate(-.009*breath+.146*lookY*tracking+.115*tuck-.094*pet+.072*chew
@@ -273,8 +277,10 @@
         .27*lookX*tracking+(.097*turn+.094*shake)*awake-.07*stride-.034*weight+.11*coil-.069*charge-.062*tuck,
         (.016*shift+.111*pet+tilt)*tracking-.026*chew+.034*turn-.051*tuck+.013*weight,
         [0,-15*tuck-4*concern+2*joy-.39*bounce+1.7*snort,-3*tuck+3*snort]);
-      nose.rotate(-.07*chew,0,0,[0,1.8*chew+pet,chew+snort],
-        [1+.078*snort,1+.126*snort,1]);
+      const jawOpen=s.expression?.jaw??eat;
+      jaw.rotate(.132*jawOpen,0,0,[2.1*(s.expression?.side||0),-.4*jawOpen,.84*jawOpen]);
+      nose.rotate(-.053*chew,0,0,[0,1.15*chew+pet,chew+snort],
+        [1+.078*snort+.02*jawOpen,1+.126*snort+.042*jawOpen,1]);
 
       // El brote rebasa el movimiento de la frente y vuelve al asentarse
       // el peso. La borla sigue a la base de la cola con otra fase.
@@ -317,15 +323,16 @@
       for(const {d,arm,fist} of arms){
         // El hombro contrario al apoyo abre el paso. La muñeca sigue
         // detrás del codo, sobre todo al frenar o tocar tierra.
-        const swing=d*(stride+.23*weight);
+        const trail=s.arm==null?0:d*(s.arm*upright-stride);
+        const swing=d*(stride+.12*weight)+.28*trail;
         const jab=d===1?punch:0;
         arm.rotate(-.12+.34*swing-.31*chestFold+.38*gather-(.66+.097*d)*reach-1.09*jab
-            -.15*pet*upright-.76*eat-.083*chew+.071*d*awake-.71*guard-.39*stretch
+            -.15*pet*upright-.76*eat-.083*chew+.071*d*awake*(1-.79*walk)-.71*guard-.39*stretch
             -(.35+.17*d)*ready-.14*brake-.17*push-(.28+.17*d)*jump+.13*catchDown,
           -d*(.078+.18*gather-.15*reach+.81*eat+.46*guard+.14*ready),
           d*(.045+.029*breath+.12*brace+.082*shift+.46*jump+.33*stretch-.04*chestFold
             +.08*push+.11*catchDown)+.046*weight);
-        fist.rotate(-.28-.057*breath-.14*swing-.12*d*weight-.12*pet*upright-.36*gather+.19*release
+        fist.rotate(-.28-.057*breath-.14*swing+.31*trail-.08*d*weight-.12*pet*upright-.36*gather+.19*release
             -.15*eat-.4*guard+.15*chestFold+.16*push-.21*jump-.15*catchDown+.1*settle,
           .1*d,-d*(.07+.19*gather+.02*chestFold));
         // Al dormir, apoya un puño poco antes que el otro. El peso queda

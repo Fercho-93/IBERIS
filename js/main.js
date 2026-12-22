@@ -120,7 +120,7 @@
   function rewardBond(action) {
     const previousCost = IB.trainingCost(C);
     const added = IB.bond(C, action);
-    if (IB.trainingCost(C) !== previousCost) renderGames();
+    if (IB.trainingCost(C) !== previousCost) trainingTip();
     if (added && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       $('#companion').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], 440);
     }
@@ -175,18 +175,32 @@
   }
 
   // ---------------- Overlay (minijuegos y combates) ----------------
+  let returnFocus;
   function openOverlay(setup) {
+    document.dispatchEvent(new Event('iberis:cancel-gesture'));
     $('#toast').classList.remove('show');
-    $('#overlay').classList.remove('hidden');
-    cleanup = setup($('#overlay-box')) || null;
+    const overlay = $('#overlay'), box = $('#overlay-box');
+    if (overlay.classList.contains('hidden')) returnFocus = document.activeElement;
+    if (cleanup) cleanup();
+    $('#screen-start').inert = $('#screen-game').inert = true;
+    overlay.classList.remove('hidden');
+    cleanup = setup(box) || null;
+    if (!box.contains(document.activeElement)) {
+      const start = box.querySelector('.btn.big:not(:disabled)') || $('#overlay-close');
+      start.focus({ preventScroll: true });
+    }
     $('.overlay-panel').scrollTop = 0;
   }
   function closeOverlay() {
+    document.dispatchEvent(new Event('iberis:cancel-gesture'));
     if (cleanup) cleanup();
     cleanup = null;
     $('#overlay').classList.add('hidden');
     $('#overlay-box').innerHTML = '';
+    $('#screen-start').inert = $('#screen-game').inert = false;
     render();
+    returnFocus?.focus({ preventScroll: true });
+    returnFocus = null;
   }
   function showResult(title, lines, success) {
     if (cleanup) cleanup();
@@ -195,6 +209,8 @@
       ${lines.map((l) => `<p>${l}</p>`).join('')}<button class="btn big" id="res-ok">Volver</button></div>`;
     IB.animateSprite($('.result'), success ? 'win' : '');
     $('#res-ok').onclick = closeOverlay;
+    $('.overlay-panel').scrollTop = 0;
+    $('#res-ok').focus({ preventScroll: true });
   }
 
   function levelLines(ups, stageBefore) {
@@ -213,13 +229,22 @@
   }
 
   // ---------------- Entrenar ----------------
+  function trainingTip() {
+    $('#training-tip').textContent = `Cada sesión cuesta ${IB.trainingCost(C)} de energía y 6 de comida.`;
+  }
+
   function renderGames() {
-    const move = IB.SPECIES[C.especie].especial;
-    const featured = IB.GAMES.find((g) => g.stat === move.stat);
-    $('#training-tip').textContent = `Entrena ${featured.nombre} para potenciar ${move.nombre}. Cada sesión cuesta ${IB.trainingCost(C)} de energía y 6 de comida.`;
-    const games = [featured, ...IB.GAMES.filter((g) => g !== featured)];
-    $('#games').innerHTML = games.map((g) => `
-      <button class="game-card ${g === featured ? 'featured' : ''}" data-id="${g.id}"><span class="gi">${IB.icon(g.icon)}</span>
+    const sp = IB.SPECIES[C.especie];
+    const games = IB.gamesFor(C.especie);
+    trainingTip();
+    $('#games').innerHTML = games.map((g) => g === IB.retos?.[C.especie] ? `
+      <button class="game-card featured" data-id="${g.id}" style="background-image:var(--fade),url(${IB.scene(C.especie)})">
+        <span class="specialty">${sp.nombre} · + ${IB.STAT_NAMES[g.stat]}</span>
+        <strong>${g.nombre}</strong><small>${g.desc}</small>
+        <em>Mejora ${sp.especial.nombre}</em>
+        <img src="img/brizna-${C.especie}.webp" alt="" draggable="false">
+      </button>` : `
+      <button class="game-card" data-id="${g.id}"><span class="gi">${IB.icon(g.icon)}</span>
         <strong>${g.nombre}</strong><small>${g.desc}</small><em>+ ${IB.STAT_NAMES[g.stat]}</em></button>`).join('');
     $('#games').onclick = (e) => {
       const b = e.target.closest('.game-card');
@@ -228,23 +253,15 @@
   }
 
   function startTraining(id) {
-    if (blocked(15)) return;
-    const g = IB.GAMES.find((x) => x.id === id);
-    openOverlay((box) => g.play(box, (score, detail) => {
-      score = IB.clamp(score, 0, 1);
-      const gain = score >= 0.9 ? 3 : score >= 0.6 ? 2 : score >= 0.3 ? 1 : 0;
-      const xp = 5 + Math.round(score * 15);
-      const stageBefore = IB.stage(C);
-      IB.tick(C);
-      C.stats[g.stat] += gain;
-      C.nec.energia -= IB.trainingCost(C); C.nec.hambre -= 6; C.nec.alegria += score >= 0.5 ? 6 : -3;
-      IB.clampNeeds(C);
-      const ups = IB.gainXP(C, xp);
+    const g = IB.gamesFor(C.especie).find((x) => x.id === id);
+    if (!g || blocked(IB.trainingCost(C))) return;
+    const stageBefore = IB.stage(C);
+    openOverlay((box) => IB.train(C, g, box, ({ gain, xp, ups, before, detail }) => {
       const bond = rewardBond('entrenar');
       const stars = '★'.repeat(gain) + '☆'.repeat(3 - gain);
-      showResult(`${g.nombre} · ${stars}`, [
-        detail,
-        gain ? `+${gain} ${IB.STAT_NAMES[g.stat]} · +${xp} XP` : `Sin mejora esta vez · +${xp} XP`,
+      showResult(`${g.nombre}<span class="stars" aria-label="${gain} de 3 estrellas">${stars}</span>`, [
+        IB.esc(detail),
+        gain ? `${IB.STAT_NAMES[g.stat]} ${before} → ${before + gain} · +${xp} XP` : `Sin mejora esta vez · +${xp} XP`,
         ...(bond ? [`Vínculo +${bond} · ${IB.bondName(C)}`] : []),
         ...levelLines(ups, stageBefore),
       ], gain > 0);
@@ -321,6 +338,8 @@
     await IB.nativeInit({ getCreature: () => C, onResume: render });
     document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => doAction(b.dataset.act)));
     document.querySelectorAll('nav [data-tab]').forEach((b) => (b.onclick = () => {
+      document.dispatchEvent(new Event('iberis:cancel-gesture'));
+      $('#toast').classList.remove('show');
       document.querySelectorAll('nav [data-tab]').forEach((x) => x.classList.toggle('active', x === b));
       document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== 'tab-' + b.dataset.tab));
     }));
@@ -329,16 +348,12 @@
     $('#stage').onpointermove = (event) => IB.lookAt(holder, event);
     const album = () => openOverlay(box => IB.album(box, C));
     IB.openStudio = species => {
-      if (cleanup) cleanup();
       openOverlay(box => IB.studio(box, species, selection => {
-        if (cleanup) cleanup();
         openOverlay(next => IB.album(next, C, false, false, selection));
       }, C?.especie));
     };
     IB.openIdeas = species => {
-      if (cleanup) cleanup();
       openOverlay(box => IB.ideas(box, species, selection => {
-        if (cleanup) cleanup();
         openOverlay(next => IB.album(next, C, false, false, selection));
       }, C?.especie));
     };

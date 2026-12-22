@@ -37,8 +37,30 @@
     flat in float material;
     out vec4 paint;
     uniform vec3 gaze;
+    uniform vec4 expression;
     float inside(float x){ return 1.-smoothstep(-.68,.68,x); }
     float disc(vec2 p,float r){return inside(length(p)-r);}
+    // La malla recorta el iris al bajar el párpado. Evaluar la pupila
+    // en ese espacio ya comprimido evita aplastarla junto con el brillo.
+    vec3 pupilColor(vec3 iris){
+      bool owl=expression.w>.5;
+      float side=sign(rest.x);
+      vec2 p=vec2(abs(rest.x)-38.,rest.y-(owl?204.:209.));
+      float shut=clamp(gaze.z,0.,1.);
+      if(owl){
+        p.x-=side*.83*gaze.x;
+        p.y=p.y*(1.-.909*shut)+.58*gaze.y;
+      }else{
+        p.y=mix(p.y,.48*p.x,.96*shut)-.12*p.x;
+      }
+      float dim=expression.z;
+      vec2 radii=owl?vec2(10.3,11.1)+2.*dim:vec2(7.5+.4*dim,4.7+1.6*dim);
+      vec3 ink=owl?vec3(.118,.09,.173):vec3(.196,.102,.133);
+      vec3 col=mix(iris,ink,inside((length(p/radii)-1.)*radii.y));
+      float spark=disc(p-vec2((owl?-4.:-3.)*side,owl?6.:4.),owl?3.5:2.6);
+      float fleck=disc(p-vec2(owl?8.7:4.,owl?-5.7:-4.),owl?1.7:1.15);
+      return mix(col,vec3(1.,.98,.87),max(spark,fleck));
+    }
     float mark(vec2 v,vec2 a,vec2 b,float w){
       vec2 d=b-a;
       float t=clamp(dot(v-a,d)/dot(d,d),0.,1.);
@@ -86,7 +108,7 @@
       float u=q.x/21.4;
       float open=1.-clamp(gaze.z,0.,1.);
       float arch=max(0.,1.-u*u);
-      float lid=3.1*arch*(1.-open);
+      float lid=(2.8+2.7*expression.y)*arch*(1.-open)-1.4*gaze.y*arch;
       float top=lid+12.*arch*open;
       float bottom=lid-15.5*pow(arch,.72)*open;
       float rim=max(max(q.y-top-3.1,bottom-q.y-1.6),abs(q.x)-22.3);
@@ -96,7 +118,8 @@
       vec2 pupil=vec2(x-34.-sign(rest.x)*gaze.x*4.,y-205.5+gaze.y*3.);
       vec3 iris=mix(vec3(1.,.81,.22),vec3(.52,.153,.031),smoothstep(-13.,7.,pupil.y));
       iris=mix(iris,vec3(1.,.92,.52),.67*disc(pupil-vec2(2.,-9.),4.4));
-      iris=mix(iris,ink,inside(length(pupil*vec2(1.48,1.))-9.8));
+      // La pupila gana diámetro en penumbra sin arrastrar el brillo.
+      iris=mix(iris,ink,inside(length(pupil*vec2(1.29-.22*expression.z,1.))-(9.5+2.2*expression.z)));
       vec3 eye=mix(vec3(1.,.911,.697),ink,disc(pupil,16.3));
       eye=mix(eye,iris,disc(pupil,14.7));
       eye=mix(eye,vec3(1.,.998,.908),disc(pupil-vec2(-4.3*sign(rest.x),5.2),3.22));
@@ -105,8 +128,14 @@
       float nose=max(y-186.7+.019*x*x,177.1-y+.8*x);
       col=mix(col,ink,inside(nose));
       col=mix(col,vec3(.62,.27,.206),inside(nose+1.6)*smoothstep(177.,186.,y));
-      float smile=max(abs(y-(174.8-3.4*sin(x*.164)))-.94,x-16.);
-      col=mix(col,ink,max(inside(smile),inside(max(x-.8,abs(y-176.)-2.8))));
+      // La línea de los labios sigue la barbilla articulada. Mantener
+      // las comisuras juntas al abrir y conservar la unión con la nariz.
+      float smile=174.8-3.4*sin(x*.164)+2.9*expression.y*smoothstep(4.,16.,x);
+      float jaw=mix(smile,165.+.032*x*x,expression.x*(1.-smoothstep(8.,16.,x)));
+      float lips=max(max(y-smile,jaw-y)-1.,x-16.);
+      col=mix(col,ink,max(inside(lips),inside(max(x-.8,abs(y-176.)-2.8))));
+      float tongue=max(jaw+1.-y,y-169.1+.043*x*x);
+      col=mix(col,vec3(.84,.375,.31),inside(tongue)*smoothstep(.59,.98,expression.x));
       float fleck=max(disc(p-vec2(24.,180.),1.7),max(disc(p-vec2(32.,177.),1.1),disc(p-vec2(27.,174.),1.3)));
       return mix(col,cocoa,fleck);
     }
@@ -161,6 +190,7 @@
       vec3 col=base*tone+key*sheen;
       col+=mix(vec3(1.,.61,.3),vec3(1.,.88,.59),up)*rim*max(.0,dot(N,normalize(vec3(sun.x,.76,-.38))));
       if(material==8.) col=lynx(base,tone,style==0?tooth:0.);
+      if(eye) col=pupilColor(col);
       if(material==3.||material==5.) col=base;
       if(material!=5.) {
         col*=vec3(1.,1.-.048*warmth,1.-.11*warmth);
@@ -229,7 +259,7 @@
   function renderer(surface) {
     const gl=surface.getContext('webgl2',{alpha:true,antialias:false,depth:false,powerPreference:'low-power'});
     if(!gl) return null;
-    const pass=program(gl,vertex,paint,['bones','camera','style','sun','bounce','weather','stroke','gaze']);
+    const pass=program(gl,vertex,paint,['bones','camera','style','sun','bounce','weather','stroke','gaze','expression']);
     const post=program(gl,quad,finish,['px','depth','pigment','style']);
     const fb=gl.createFramebuffer();
     // Al restaurar el contexto el lienzo mantiene sus dimensiones, pero
@@ -297,7 +327,10 @@
       gl.useProgram(pass.handle);
       gl.uniform1i(pass.stroke,2);
       gl.uniform1i(pass.style,style);
-      gl.uniform3f(pass.gaze,s.irisX??s.lookX,s.irisY??s.lookY,s.blink);
+      const blink=name==='buho'?Math.max(s.blink,s.tuck||0,.65*(s.ruffle||0)):s.blink;
+      gl.uniform3f(pass.gaze,s.irisX??s.lookX,s.irisY??s.lookY,blink);
+      gl.uniform4f(pass.expression,s.expression?.jaw??s.eat,s.expression?.smile??s.pet,
+        s.expression?.pupil??env.night??0,name==='buho'?1:0);
       gl.uniform3f(pass.camera,s.yaw,s.slope??.12,217.5);
       gl.uniform3f(pass.sun,env.sunX??-.59,.94,Math.max(.38,env.sunZ??.67));
       gl.uniform3fv(pass.bounce,env.bounce||[.21,.19,.09]);

@@ -103,6 +103,7 @@
     ];
     p.load=.86*pulse((a-.39)/.32)-.76*arc;
     p.stride=forward*.53;
+    p.arm=p.stride;
   };
 
   // Datos del visor. La altura solo traslada al personaje. El gesto
@@ -115,7 +116,7 @@
     p.tuck=smooth((rest-.56)/.44);
     p.blink=Math.max(p.blink,p.tuck,smooth(p.pet*1.43));
     p.flight=p.spread=p.airTime=p.jump=p.lift=p.compression=0;
-    p.steps=p.load=p.stride=undefined;
+    p.steps=p.load=p.stride=p.arm=undefined;
     p.flap=p.t*11;
     if(p.kind==='vuelo'){
       p.flight=IB.miniFlight(p,f);
@@ -155,7 +156,7 @@
     const scale=size/a.span, c=cos(yaw),d=sin(yaw);
     const fold=owl?0:Math.max(s.hipFold,.76*s.sit);
     const gait=s.gait??={feet:[{},{}],width:s.w,height:s.h,base:s.base,span:s.width,
-      load:0,stride:0,last:0,walk:0};
+      load:0,stride:0,arm:0,velocity:{},last:0,walk:0};
     const reset=gait.width!==s.w || gait.height!==s.h || gait.base!==s.base || gait.span!==s.width;
     const free=flight>0 || reset;
     // Si despega durante un paso, partir de la colocación actual de
@@ -175,12 +176,16 @@
     const speed=free?0:hypot(vx,vz);
     const forward=vx*d+vz*c, sideways=vx*c-vz*d;
     const drive=Math.max(speed,abs(spin)*a.x);
+    // Selene abre la base y adelanta una garra al frenar. Proyectarla
+    // ya en el aire conserva esa posición al fijar la planta en tierra.
+    const flare=owl && s.air && flight>0 ? smooth((s.airTime-.69)/.157) : 0;
+    const transfer=bull?14:21;
     Object.assign(gait,{width:s.w,height:s.h,base:s.base,span:s.width,x:s.x,ground:s.ground,yaw});
     s.contacts=[];
     for(let i=0;i<2;i++){
       const sign=i?1:-1,foot=feet[i];
-      const tx=sign*(a.x+fold*(bull?5:7));
-      const tz=a.z+fold*(bull?32:29);
+      const tx=sign*(a.x+fold*(bull?5:7)+3*flare);
+      const tz=a.z+fold*(bull?32:29)+(4+6*sign)*flare;
       if(free || foot.x==null) {
         plant(s,foot,scale,c,d,tx,tz);
         foot.swing=null;
@@ -199,7 +204,8 @@
         next=i;
       }
     }
-    if(active<0 && next>=0 && !free && dt>0){
+    const settling=owl && s.air && s.airTime>.846;
+    if(active<0 && next>=0 && !free && !settling && dt>0){
       const foot=feet[next];
       const reach=bull?38:owl?26:44;
       const pivot=unit(abs(spin)*a.x/Math.max(1,drive));
@@ -209,7 +215,10 @@
       const duration=length*(1-.12*pivot+.048*(next?1:-1)*s.turn-.083*smooth(speed/190));
       const amount=smooth(largest/41);
       const height=(bull?13:owl?10:17)*(.32+.68*amount)*(1-.55*fold)*(1-.29*pivot);
-      foot.swing={elapsed:0,duration,height,goal:{},landing:{}};
+      // La cadera tiene que llegar al lado de apoyo antes de alzar la
+      // otra pata. Compensar el retardo del filtro de peso a esta cadencia.
+      const lead=Math.atan(PI/(duration*transfer))/PI;
+      foot.swing={elapsed:0,duration,height,lead,goal:{},landing:{}};
       active=next;
       gait.last=next;
     }
@@ -238,17 +247,21 @@
         const end=local(s,landing,scale,c,d);
         // Transferir el peso con ambos pies en tierra, levantar la punta
         // y frenar el avance horizontal antes de ceder el peso al talón.
-        const swingTime=unit((f-.093)/.907);
+        const stance=bull?.15:.12;
+        const swingTime=unit((f-stance)/(1-stance));
         const ease=smooth(swingTime);
         x+=(end.x-tx-x)*ease;
         z+=(end.z-tz-z)*ease;
         twist*=1-ease;
-        const arc=sin(PI*swingTime);
+        const arc=f<1 ? sin(PI*swingTime) : 0;
         y=swing.height*arc*arc*(1+.36*cos(PI*swingTime));
+        // Al pasar junto a la pata cargada el tobillo sale un poco hacia
+        // fuera. El arco se anula con velocidad cero en ambos contactos.
+        x+=sign*y*(owl?.31:bull?.18:.24);
         // Mantener la punta de la pata por encima del suelo incluso
         // durante los pasos cortos al girar y recoger las patas.
         pitch=.17*sin(PI*2*swingTime)*arc*arc*Math.min(1,swing.height/8);
-        load=-sign*sin(PI*(f+.075))*(.48+.52*smooth(swing.height/11));
+        load=-sign*sin(PI*(f+swing.lead))*(.48+.52*smooth(swing.height/11));
         walk=arc;
         if(f===1){
           plant(s,foot,scale,c,d,tx+x,tz+z);
@@ -273,10 +286,14 @@
         for(const key of ['x','y','z','yaw','pitch']) step[key]+=gait.departure[i][key]*remaining;
       }
     }
-    const follow=1-exp(-dt*(bull?14:21));
+    const follow=1-exp(-dt*transfer);
     gait.load+=(IB.clamp(load,-1,1)-gait.load)*follow;
-    const stride=IB.clamp((steps[1].z-steps[0].z)/45,-1,1)*(1-.42*abs(s.turn));
+    const stride=IB.clamp((steps[1].z-steps[0].z)/45,-1,1)*(1-.42*abs(s.turn))*
+      unit(Math.max(walk,drive/26));
     gait.stride+=(stride-gait.stride)*follow;
+    // El antebrazo tarda más en invertir su marcha que el hombro. Su
+    // inercia pertenece al actor y se disipa también al interrumpir el paso.
+    if(!owl) IB.followMotion(gait,'arm',stride,bull?18:26,dt);
     gait.walk+=(unit(Math.max(walk*.76,drive/(bull?105:145)))-gait.walk)*follow;
     s.turn+=(IB.clamp(spin*.36,-1,1)-s.turn)*(1-exp(-dt*10));
     if(owl && free) gait.walk=0;

@@ -183,4 +183,35 @@
     { id: 'logica', nombre: 'Lógica', icon: 'logica', stat: 'defensa', desc: 'Series y cálculo contrarreloj.', play: logica },
     { id: 'fuerza', nombre: 'Fuerza', icon: 'fuerza', stat: 'fuerza', desc: 'Golpea el tronco sin parar.', play: fuerza },
   ];
+
+  // El reto propio abre la lista. Los cuatro juegos comunes permiten
+  // entrenar cualquier atributo, también en especies sin reto asignado.
+  IB.gamesFor = (especie) => {
+    const reto = IB.retos?.[especie];
+    return reto ? [reto, ...IB.GAMES] : IB.GAMES;
+  };
+
+  IB.train = (c, game, box, done) => {
+    let active = true;
+    const stop = game.play(box, (score, detail) => {
+      if (!active) return;
+      active = false;
+      score = IB.clamp(score, 0, 1);
+      const gain = score >= 0.9 ? 3 : score >= 0.6 ? 2 : score >= 0.3 ? 1 : 0;
+      const xp = 5 + Math.round(score * 15);
+      const before = c.stats[game.stat];
+      IB.tick(c);
+      c.stats[game.stat] += gain;
+      c.nec.energia -= IB.trainingCost(c);
+      c.nec.hambre -= 6;
+      c.nec.alegria += score >= 0.5 ? 6 : -3;
+      IB.clampNeeds(c);
+      const ups = IB.gainXP(c, xp);
+      done({ gain, xp, ups, before, detail });
+    });
+    return () => {
+      active = false;
+      stop();
+    };
+  };
 })();

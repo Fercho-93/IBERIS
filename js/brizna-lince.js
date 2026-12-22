@@ -11,6 +11,7 @@
     const sides=[-1,1];
     const pelvis=bone('pelvis',null,[0,68,0]),chest=bone('chest',pelvis,[0,87,0]);
     const head=bone('head',chest,[0,168,4]),crest=bone('crest',head,[0,273,-8]);
+    const jaw=bone('mandíbula',head,[0,172,46]);
     const tail=bone('tail',pelvis,[0,71,-42]),brush=bone('brush',tail,[63,84,-101]);
     const arms=[];
     // Pinchos curvos con una pincelada clara junto al filo.
@@ -53,7 +54,8 @@
       [0,137,19,1,1],[0,142,18,35,38],[0,153,13,61,61],
       [0,174,9,85,72],[0,199,7,91,78],[0,227,3,87,78],
       [0,251,-2,79,71],[0,272,-5,57,50],[0,282,-4,36,32],[0,286,-5,1,1]];
-    loft('y',profile,head,([x,y,z])=>blend(rust,honey,.52+.37*sin((y-162)*.021)),8,88,5,([x,y,z])=>{
+    const chin=(_,[x,y,z])=>[head,jaw,smooth(z,8,58)*smooth(y,176,154)*smooth(abs(x),62,22)];
+    loft('y',profile,chin,([x,y,z])=>blend(rust,honey,.52+.37*sin((y-162)*.021)),8,88,5,([x,y,z])=>{
       const a=abs(x);
       const shape=14*mound(a,y-186,18,23)+8*mound(a-15,y-177,18,16)
         +8*mound(a-53,y-184,28,21)-6*mound(a-36,y-207,23,14)
@@ -156,25 +158,31 @@
       const bound=smooth(jump,0,1),soar=bound*(1-2*smooth(airTime,.22,.52));
       const brakeLean=brake*free,stretchUp=stretch*(1-hips);
       const spring=free*(.7*compression+.6*guard+.42*hit+.42*stalk);
+      const {touchRoll=0,touchPitch=0,touchDrop=0}=s;
       const bounce=load*load*3.2;
       const roll=.017*idle-.034*load+.075*turn+.037*greet;
       const shift=6*load+7*dodge-4*greet-5*wind+6*swipe;
-      pelvis.rotate(-.04*hips+.055*spring,.088*stride+.094*turn,roll*quiet,
-        [shift+4*idle,1.35*breath*quiet-37*hips+bounce-14*spring-8*stretchUp-4*wind+2*prick,
+      // La cadera avanza con el pie de su lado y el hombro con el pie
+      // opuesto. Al cruzarse las manos, las muñecas aún llevan impulso.
+      const trail=(s.arm??stride)-stride;
+      pelvis.rotate(-.04*hips+.055*spring,-.064*stride+.094*turn,roll*quiet,
+        [shift+4*idle-2*touchRoll,1.35*breath*quiet-37*hips+bounce-14*spring-8*stretchUp-4*wind+2*prick-6*touchDrop,
           -18*hips-5*spring+8*swipe-6*hit+3*brakeLean]);
       const bend=1.09*fold+.36*stretchUp+.13*spring+.135*eat+.09*investigate+.11*stalk;
-      const twist=.17*wind-(.31*swipe+.104*cross)*attack+.05*settle+.1*turn-.14*stride;
-      chest.rotate(bend+.026*breath*quiet-.061*bound-.087*soar-.13*hit+.07*concern*awake+.084*brakeLean,
-        twist+.067*shake-.09*tuck,-.56*roll+.09*dodge+.057*hit);
+      const twist=.17*wind-(.31*swipe+.104*cross)*attack+.05*settle+.1*turn+.119*stride;
+      chest.rotate(bend+.026*breath*quiet-.061*bound-.087*soar-.13*hit+.07*concern*awake+.084*brakeLean
+          +.088*touchPitch,
+        twist+.067*shake-.09*tuck,-.56*roll+.09*dodge+.057*hit-.088*touchRoll);
       // El cuello compensa la oscilación del paso y el cabeceo al
       // frenar. La barbilla se alza un poco al encoger las rodillas.
-      const chew=sin(15*t)*eat;
-      head.rotate(.061+.12*lookY*awake-.18*pet-.68*fold+.062*tuck+.1*eat+.046*chew+
-          .012*breath-.17*stretchUp-.073*bound-.072*alert-.071*prick-.065*joy*awake-
+      const chew=s.expression?.chew??sin(15*t)*eat;
+      head.rotate(.061+.12*lookY*awake-.18*pet-.68*fold+.062*tuck+.1*eat+.031*chew+
+          (.012-.026*walk)*breath-.17*stretchUp-.073*bound-.072*alert-.071*prick-.065*joy*awake-
           .082*spring-.068*brakeLean,
         (.45*lookX-.66*twist+.135*shake)*awake-.26*tuck,
-        .037*idle+tilt+.17*pet+.08*wind-.14*tuck+.086*shake+.11*greet-.031*load,
+        .037*idle+tilt+.17*pet+.08*wind-.14*tuck+.086*shake+.11*greet+.009*load,
         [-3.6*load,1.16*breath-6*fold-7*tuck+1.87*chew+2*alert-.58*bounce,3*pet+6*tuck]);
+      jaw.rotate(.132*(s.expression?.jaw??eat));
       crest.rotate(.053*breath*quiet-.22*strike-.24*soar+.158*spring+.18*brakeLean,
         .054*idle-.18*turn-.076*shake,0);
       // La base acompaña la cadera. La punta se queda atrás y termina
@@ -207,12 +215,12 @@
         const claw=d>0?strike*attack:0,followThrough=d>0?cross*attack:0,hello=d<0?greet:0;
         const reach=stretchUp*.54+fold*1.36+guard*.48+eat*.29;
         const swing=(.25+.17*d)*bound+.11*d*soar;
-        upper.rotate(.32*d*stride-.67*claw+(.21+.15*d)*wind-reach-.64*hello-swing-
+        upper.rotate(d*(.284*stride+.096*trail)-.67*claw+(.21+.15*d)*wind-reach-.64*hello-swing-
             .093*brakeLean+.11*followThrough-.12*ready-.16*pet-.33*paw*(d>0?1:0)+.16*hit,
           -d*(.61*claw+.32*followThrough+.46*eat+.46*guard+.13*ready+.35*hello+.19*bound)+.068*idle,
           d*(.049*breath*quiet+.04+.16*wind+(.29+.12*d)*swipe-.16*followThrough-.23*fold-.3*stretchUp+
             (.36+.2*d)*bound+.32*hello-.27*eat-.16*pet-.22*sit+.09*shake));
-        hand.rotate(-.13+.061*breath*quiet-.14*d*load+.18*wind-.22*claw-.62*hello-.27*guard-
+        hand.rotate(-.13+.061*breath*quiet+d*(.29*trail-.067*load)+.18*wind-.22*claw-.62*hello-.27*guard-
           .54*eat-.1*stretchUp+.16*tuck+.23*soar-.14*brakeLean,
           -.2*followThrough,d*(.083*idle+.31*hello*sin(9*t)));
         const step=s.steps?.[d<0?0:1];

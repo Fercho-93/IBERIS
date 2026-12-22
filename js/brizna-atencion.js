@@ -18,7 +18,7 @@
       time:0,next:.91+.14*offset,shift:.35,close:1.75+.22*offset,second:false,
       dart:-2,x:0,y:0,lean:0,side:0,returning:false,
       neck,nod:0,tilt:0,eye:neck,vertical:0,
-      hips:0,effort:0,breath:offset,ear:0};
+      hips:0,effort:0,breath:offset,ear:0,pupil:0,bite:0,expression:{}};
   }
   function observe(p,owl,bull){
     const rand=p.random;
@@ -43,12 +43,44 @@
       p.side=(p.side>0?-1:1)*(.36+.62*rand());
       p.shift+=1.46+rand()*2.42;
     }
-    if(p.time>p.close+.21){
+    const duration=owl?.18:bull?.265:.225;
+    if(p.time>p.close+duration){
       p.second=!p.second && rand()<.19;
-      p.close+=p.second?.33:2.44+rand()*3.32;
+      p.close+=p.second?duration+.118:2.44+rand()*3.32;
     }
-    const phase=p.time-p.close;
-    return smooth(phase/.057)*smooth((.21-phase)/.132);
+    // Cierre rápido, un instante de contacto y apertura más lenta.
+    const phase=(p.time-p.close)/duration;
+    return smooth(phase/.24)*smooth((1-phase)/.55);
+  }
+
+  // El gesto pertenece al actor. Así dos criaturas que comparten malla
+  // pueden masticar y adaptar las pupilas a la luz a ritmos distintos.
+  function expression(s,p,owl,bull,dt,watch,closing,comfort){
+    const face=s.expression=p.expression, awake=1-s.tuck;
+    const effort=p.effort;
+    const sleepy=(s.concern||0)*.24+(s.joy||0)*.13;
+    // El párpado superior acompaña la mirada hacia abajo. Durante una
+    // caricia lenta los ojos descansan cerrados, con un roce rápido se
+    // mantienen entreabiertos para seguir la mano.
+    const lid=unit(sleepy+.12*Math.max(0,s.irisY));
+    s.blink=Math.max(s.tuck*(1-.5*(s.sick||0)),smooth(comfort*1.43),
+      blend(lid,1,closing*(1-(s.pulse||0))));
+    const night=s.env?.night??(s.light==='noche'?1:0);
+    const interest=watch?.24:0;
+    const pupil=unit(.82*night+interest+.17*effort);
+    face.pupil=relax(p,'pupil',pupil,pupil>p.pupil?4.6:8,dt);
+    face.smile=signed(.76*comfort+.55*(s.joy||0)-.48*(s.concern||0))*awake;
+    // El primer bocado empieza al recibir la comida, sin depender del
+    // reloj global. La envolvente se relaja incluso si cambia la acción.
+    const food=s.chew??s.eat??0;
+    p.bite=food>.001?p.bite+dt:0;
+    const phase=p.bite*(owl?10.3:bull?7.6:15.1);
+    const bite=sin(phase+.24*sin(.53*phase));
+    face.chew=food*bite;
+    face.side=bull?food*Math.cos(phase)*.95:0;
+    const mouth=food*smooth((bite+.95)*.57);
+    const pant=.38*effort*smooth(.42-.54*s.breath)*(1-food);
+    face.jaw=unit(Math.max(mouth,pant,.58*(s.strike||s.pulse||0)))*awake;
   }
 
   IB.miniAttention=(s,actor,dt,now)=>{
@@ -57,7 +89,8 @@
     const p=s.attention??=start(s,owl,bull,actor.offset||0);
     p.time+=dt*pace;
     const closing=observe(p,owl,bull);
-    const awake=1-s.tuck, alert=awake*(1-s.pet);
+    const comfort=s.pet*(1-.54*(s.contact?.speed||0)-.21*(s.contact?.body||0));
+    const awake=1-s.tuck, alert=awake*(1-comfort);
     const moving=Math.max(s.weight||0,s.flight>0?1:0,s.jump||0);
     const still=(1-moving)*(1-(s.investigate||0))*(1-s.rest);
     const weak=actor.mood==='enfermo'||actor.mood==='triste';
@@ -105,7 +138,6 @@
     s.sway=relax(p,'hips',p.side*still*quiet*(1-(s.pulse||0))*alert,bull?4.7:6.1,dt);
     const listen=(p.time-p.dart)/.42;
     s.listen=smooth(listen/.25)*smooth((1-listen)/.75)*still*alert*.73;
-    s.blink=Math.max(s.tuck*(1-.5*(s.sick||0)),smooth(s.pet*1.43),closing*(1-(s.pulse||0)));
     // Inspiración más breve que la espiración. Tras el esfuerzo el ritmo
     // decae despacio, incluso si se interrumpe la carrera con una caricia.
     const demand=Math.max(moving,s.compression||0,s.pulse||0);
@@ -113,5 +145,6 @@
     const rate=(owl?2.59:bull?1.98:2.34)*pace*(weak?.84:1);
     p.breath+=dt*blend(rate+.98*effort,owl?1.49:bull?1.21:1.42,s.rest)*(1+.064*sin(p.time*1.12));
     s.breath=sin(p.breath+.21*sin(p.breath))*(1+.18*effort);
+    expression(s,p,owl,bull,dt,watch,closing,comfort);
   };
 })();

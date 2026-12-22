@@ -220,11 +220,13 @@
       refresh();
     }
     function choose(name){
+      cancelTurn();
       if(back && animal!==name) style=IB.miniChoice(name)??0;
       animal=name;
       viewer.species=name;
       viewer.until=-1;
       state.attention=null;
+      state.expression=null;
       pending=current='';
       highlight();
       rest=0;
@@ -248,24 +250,48 @@
       viewer.until=t+1.6;
     }
     actor.onpointerdown=e=>{
-      if(!e.isPrimary || e.button!==0) return;
+      if(drag || !e.isPrimary || e.button!==0) return;
       actor.setPointerCapture(e.pointerId);
       ignore=false; spin=null;
-      drag={x:e.clientX,from:angle};
+      target=angle;
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,from:angle,time:e.timeStamp,speed:0};
       look(e);
     };
     actor.onpointermove=e=>{
-      if(!e.isPrimary) return;
+      if(!e.isPrimary || drag && drag.id!==e.pointerId) return;
       look(e);
       if(!drag) return;
       const dx=e.clientX-drag.x;
-      if(Math.abs(dx)>5) ignore=true;
+      if(Math.hypot(dx,e.clientY-drag.y)>5) ignore=true;
       if(ignore){
-        target=drag.from+dx*PI*2/actor.clientWidth;
+        const next=drag.from+dx*PI*2/actor.clientWidth;
+        const dt=Math.max(.001,(e.timeStamp-drag.time)/1000);
+        const speed=IB.clamp((next-target)/dt,-7,7);
+        drag.speed+=(speed-drag.speed)*(1-Math.exp(-dt*26));
+        drag.time=e.timeStamp;
+        target=next;
         if(reduced.matches) refresh();
       }
     };
-    actor.onpointercancel=actor.onlostpointercapture=actor.onpointerup=()=>{drag=null;};
+    // Un giro rápido conserva un poco de impulso. Al detener el dedo
+    // antes de levantarlo se puede encuadrar una postura con precisión.
+    actor.onpointerup=e=>{
+      if(drag?.id!==e.pointerId) return;
+      if(ignore && !reduced.matches) target+=.065*drag.speed*Math.exp(-.026*(e.timeStamp-drag.time));
+      drag=null;
+    };
+    function cancelTurn(){
+      if(!drag) return;
+      const {id}=drag;
+      drag=null;
+      target=angle;
+      viewer.until=-1;
+      ignore=true;
+      if(actor.hasPointerCapture(id)) actor.releasePointerCapture(id);
+    }
+    actor.onpointercancel=actor.onlostpointercapture=e=>{
+      if(e.pointerId===drag?.id) cancelTurn();
+    };
     actor.onclick=e=>{ if(!ignore || !e.detail) gesture('pet'); ignore=false; };
     actor.onkeydown=e=>{
       if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
@@ -306,8 +332,10 @@
       };
     }
     function motionPreference(){
+      cancelTurn();
       spin=null;
       state.attention=null;
+      state.expression=null;
       Object.assign(state,{lookX:0,lookY:0,irisX:0,irisY:0,earAim:0,sway:0,tilt:0,listen:0,breath:0});
       rest=Number(sleeping);
       rise=-Infinity;
@@ -315,12 +343,19 @@
       highlight();
       refresh();
     }
+    window.addEventListener('blur',cancelTurn);
+    document.addEventListener('iberis:cancel-gesture',cancelTurn);
+    document.addEventListener('visibilitychange',cancelTurn);
     document.addEventListener('visibilitychange',refresh);
     reduced.addEventListener('change',motionPreference);
     IB.mini.events.addEventListener('change',illuminate);
     choose(animal);
     return ()=>{
+      cancelTurn();
       cancelAnimationFrame(frame);
+      window.removeEventListener('blur',cancelTurn);
+      document.removeEventListener('iberis:cancel-gesture',cancelTurn);
+      document.removeEventListener('visibilitychange',cancelTurn);
       document.removeEventListener('visibilitychange',refresh);
       reduced.removeEventListener('change',motionPreference);
       IB.mini.events.removeEventListener('change',illuminate);

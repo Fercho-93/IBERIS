@@ -84,7 +84,10 @@
     if (has('App')) {
       P.App.addListener('appStateChange', ({ isActive }) => {
         if (isActive) { IB.notify.cancel(); onResume(); }
-        else IB.notify.schedule(getCreature());
+        else {
+          document.dispatchEvent(new Event('iberis:cancel-gesture'));
+          IB.notify.schedule(getCreature());
+        }
       });
     }
     IB.notify.cancel();

@@ -151,7 +151,7 @@
       special.querySelector('b').textContent=ability.nombre;
       special.setAttribute('aria-label','Probar '+ability.nombre);
       const caption = box.querySelector('.album-caption');
-      caption.textContent = explore ? 'Toca el paisaje para indicar adónde ir. Cambia la luz para ver el entorno a distintas horas.' : coat === 'natural'
+      caption.textContent = explore ? 'Toca el suelo para guiarlo. Desliza el dedo por su frente, mejillas o cuerpo para acariciarlo.' : coat === 'natural'
         ? 'Desde el nivel 5, el atributo más entrenado cambia el color de la criatura.'
         : `Tono ${IB.COATS[coat].toLowerCase()} por tu entrenamiento de ${IB.STAT_NAMES[coat].toLowerCase()}.`;
       box.querySelector('.album-bond').innerHTML = companion ? bondInfo(companion) :

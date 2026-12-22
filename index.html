@@ -8,8 +8,8 @@
   <title>IBERIS · Criaturas de la fauna ibérica</title>
   <link rel="icon" href="img/icono.png">
   <link rel="apple-touch-icon" href="img/icono.png">
-  <link rel="stylesheet" href="css/style.css?v=0.22.0">
-  <link rel="stylesheet" href="css/ideas.css?v=0.22.0">
+  <link rel="stylesheet" href="css/style.css?v=0.23.0">
+  <link rel="stylesheet" href="css/ideas.css?v=0.23.0">
 </head>
 <body>
 <div id="app">
@@ -111,7 +111,7 @@
     </nav>
   </section>
 
-  <div id="overlay" class="overlay hidden">
+  <div id="overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Actividad de IBERIS">
     <div class="overlay-panel">
       <button id="overlay-close" class="close" aria-label="Salir">✕</button>
       <div id="overlay-box"></div>
@@ -120,60 +120,63 @@
   <div id="toast" class="toast" role="status"></div>
 </div>
 
-<script src="js/config.js?v=0.22.0"></script>
-<script src="js/data.js?v=0.22.0"></script>
-<script src="js/native.js?v=0.22.0"></script>
-<script src="js/companion.js?v=0.22.0"></script>
-<script src="js/state.js?v=0.22.0"></script>
-<script src="js/sprites.js?v=0.22.0"></script>
-<script src="js/poses.js?v=0.22.0"></script>
-<script src="js/locomotion.js?v=0.22.0"></script>
-<script src="js/movement.js?v=0.22.0"></script>
-<script src="js/vendor/gl-matrix-min.js?v=0.22.0"></script>
-<script src="js/animal-mesh.js?v=0.22.0"></script>
-<script src="js/mammals.js?v=0.22.0"></script>
-<script src="js/owl.js?v=0.22.0"></script>
-<script src="js/faces.js?v=0.22.0"></script>
-<script src="js/markings.js?v=0.22.0"></script>
-<script src="js/illustration.js?v=0.22.0"></script>
-<script src="js/wildlife.js?v=0.22.0"></script>
-<script src="js/terrain.js?v=0.22.0"></script>
-<script src="js/grass.js?v=0.22.0"></script>
-<script src="js/gpu-faces.js?v=0.22.0"></script>
-<script src="js/gpu-markings.js?v=0.22.0"></script>
-<script src="js/gpu-grass.js?v=0.22.0"></script>
-<script src="js/gpu-scene.js?v=0.22.0"></script>
-<script src="js/webgpu.js?v=0.22.0"></script>
-<script src="js/landmarks.js?v=0.22.0"></script>
-<script src="js/scenery.js?v=0.22.0"></script>
-<script src="js/wildflowers.js?v=0.22.0"></script>
-<script src="js/landscape.js?v=0.22.0"></script>
-<script src="js/habitat.js?v=0.22.0"></script>
-<script src="js/animation.js?v=0.22.0"></script>
-<script src="js/training.js?v=0.22.0"></script>
-<script src="js/engine.js?v=0.22.0"></script>
-<script src="js/battle.js?v=0.22.0"></script>
-<script src="js/vendor/socket.io.min.js?v=0.22.0"></script>
-<script src="js/online.js?v=0.22.0"></script>
-<script src="js/ideas.js?v=0.22.0"></script>
-<script src="js/ideas-lince.js?v=0.22.0"></script>
-<script src="js/ideas-buho.js?v=0.22.0"></script>
-<script src="js/ideas-toro.js?v=0.22.0"></script>
-<script src="js/papel-malla.js?v=0.22.0"></script>
-<script src="js/papel-lince.js?v=0.22.0"></script>
-<script src="js/papel-buho.js?v=0.22.0"></script>
-<script src="js/papel-toro.js?v=0.22.0"></script>
-<script src="js/papel.js?v=0.22.0"></script>
-<script src="js/papel-hogar.js?v=0.22.0"></script>
-<script src="js/brizna.js?v=0.22.0"></script>
-<script src="js/brizna-lince.js?v=0.22.0"></script>
-<script src="js/brizna-buho.js?v=0.22.0"></script>
-<script src="js/brizna-toro.js?v=0.22.0"></script>
-<script src="js/brizna-atencion.js?v=0.22.0"></script>
-<script src="js/brizna-movimiento.js?v=0.22.0"></script>
-<script src="js/brizna-juego.js?v=0.22.0"></script>
-<script src="js/estudio.js?v=0.22.0"></script>
-<script src="js/album.js?v=0.22.0"></script>
-<script src="js/main.js?v=0.22.0"></script>
+<script src="js/config.js?v=0.23.0"></script>
+<script src="js/data.js?v=0.23.0"></script>
+<script src="js/native.js?v=0.23.0"></script>
+<script src="js/companion.js?v=0.23.0"></script>
+<script src="js/state.js?v=0.23.0"></script>
+<script src="js/sprites.js?v=0.23.0"></script>
+<script src="js/poses.js?v=0.23.0"></script>
+<script src="js/locomotion.js?v=0.23.0"></script>
+<script src="js/movement.js?v=0.23.0"></script>
+<script src="js/vendor/gl-matrix-min.js?v=0.23.0"></script>
+<script src="js/animal-mesh.js?v=0.23.0"></script>
+<script src="js/mammals.js?v=0.23.0"></script>
+<script src="js/owl.js?v=0.23.0"></script>
+<script src="js/faces.js?v=0.23.0"></script>
+<script src="js/markings.js?v=0.23.0"></script>
+<script src="js/illustration.js?v=0.23.0"></script>
+<script src="js/wildlife.js?v=0.23.0"></script>
+<script src="js/terrain.js?v=0.23.0"></script>
+<script src="js/grass.js?v=0.23.0"></script>
+<script src="js/gpu-faces.js?v=0.23.0"></script>
+<script src="js/gpu-markings.js?v=0.23.0"></script>
+<script src="js/gpu-grass.js?v=0.23.0"></script>
+<script src="js/gpu-scene.js?v=0.23.0"></script>
+<script src="js/webgpu.js?v=0.23.0"></script>
+<script src="js/landmarks.js?v=0.23.0"></script>
+<script src="js/scenery.js?v=0.23.0"></script>
+<script src="js/wildflowers.js?v=0.23.0"></script>
+<script src="js/landscape.js?v=0.23.0"></script>
+<script src="js/habitat.js?v=0.23.0"></script>
+<script src="js/animation.js?v=0.23.0"></script>
+<script src="js/training.js?v=0.23.0"></script>
+<script src="js/reto-lince.js?v=0.23.0"></script>
+<script src="js/reto-buho.js?v=0.23.0"></script>
+<script src="js/reto-toro.js?v=0.23.0"></script>
+<script src="js/engine.js?v=0.23.0"></script>
+<script src="js/battle.js?v=0.23.0"></script>
+<script src="js/vendor/socket.io.min.js?v=0.23.0"></script>
+<script src="js/online.js?v=0.23.0"></script>
+<script src="js/ideas.js?v=0.23.0"></script>
+<script src="js/ideas-lince.js?v=0.23.0"></script>
+<script src="js/ideas-buho.js?v=0.23.0"></script>
+<script src="js/ideas-toro.js?v=0.23.0"></script>
+<script src="js/papel-malla.js?v=0.23.0"></script>
+<script src="js/papel-lince.js?v=0.23.0"></script>
+<script src="js/papel-buho.js?v=0.23.0"></script>
+<script src="js/papel-toro.js?v=0.23.0"></script>
+<script src="js/papel.js?v=0.23.0"></script>
+<script src="js/papel-hogar.js?v=0.23.0"></script>
+<script src="js/brizna.js?v=0.23.0"></script>
+<script src="js/brizna-lince.js?v=0.23.0"></script>
+<script src="js/brizna-buho.js?v=0.23.0"></script>
+<script src="js/brizna-toro.js?v=0.23.0"></script>
+<script src="js/brizna-atencion.js?v=0.23.0"></script>
+<script src="js/brizna-movimiento.js?v=0.23.0"></script>
+<script src="js/brizna-juego.js?v=0.23.0"></script>
+<script src="js/estudio.js?v=0.23.0"></script>
+<script src="js/album.js?v=0.23.0"></script>
+<script src="js/main.js?v=0.23.0"></script>
 </body>
 </html>

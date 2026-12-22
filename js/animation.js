@@ -473,7 +473,10 @@
 
   IB.lookAt = (holder, event) => {
     const actor = actors.get(holder.querySelector('.sprite'));
-    if (!actor || reduced.matches) return;
+    // Durante una caricia, el hábitat mide el contacto una vez por
+    // fotograma. Otro dedo no puede desviar la mirada de la criatura.
+    if (!actor || reduced.matches || event.isPrimary===false ||
+        actor.touching && event.type==='pointermove') return;
     const focus=actor.focus;
     const rect=(focus?holder.parentElement:holder).getBoundingClientRect();
     if (!rect.width || !rect.height) return;

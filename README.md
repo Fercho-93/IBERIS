@@ -15,6 +15,10 @@ Ascua, Selene y Brezal se inspiran en el lince, el búho y el toro. En **Estilos
 
 Los [criterios de arte y rendimiento](docs/pequenos-en-ios.md) explican cómo se han adaptado las superficies para pantallas pequeñas. Las variantes de **Bocetos vivos** seleccionadas en versiones anteriores se conservan en **Cuidar**.
 
+En la versión 0.23, prueba a acariciar la coronilla, la mejilla y el cuerpo de tu espíritu. Desliza despacio y después más rápido para ver cómo cambian los párpados y la postura. Al comer, Ascua mueve la barbilla, Selene abre el pico y Brezal mastica de lado. Al caminar, los brazos contrapesan cada apoyo. Al aterrizar, Selene adelanta una garra y amortigua el peso.
+
+La [guía de movimiento y entrenamiento en móvil](docs/movimiento-movil.md) recoge las referencias de biomecánica, la tecnología, los controles y las pruebas.
+
 ## El paisaje
 
 Toca el suelo para guiar al animal. Puedes acariciarlo con un toque o mantener el dedo sobre él y deslizarlo. Seguirá tu gesto con la mirada y se inclinará hacia tu mano. Cuando está contento o tranquilo, explora por su cuenta. Si está triste, enfermo o dormido, descansa. El monte, la dehesa y el bosque cambian de luz según la hora local del dispositivo.
@@ -49,7 +53,7 @@ Para probar desde el móvil en la misma red wifi, abre `http://IP-DE-TU-ORDENADO
 Sin servidor también puedes abrir `index.html` directamente: funciona todo menos el combate online.
 
 - **Cuidar:** toca a tu compañero para acariciarlo. También puedes darle de comer, jugar, lavarlo, dejarlo dormir y curarlo. Las necesidades bajan con el tiempo real.
-- **Entrenar:** el primer minijuego potencia el ataque especial de tu especie. El lince destaca en Precisión, el búho en Memoria y el toro en Fuerza. Los cuatro juegos siguen disponibles.
+- **Entrenar.** El reto exclusivo de cada especie mejora el atributo de su ataque especial. En **Rastro fugaz**, el lince entrena Agilidad siguiendo huellas. En **Constelaciones**, el búho entrena Mente recordando dibujos de estrellas. En **Empuje**, el toro entrena Fuerza dejando un tronco entre dos banderas. También puedes jugar a Memoria, Precisión, Lógica y Fuerza con cualquiera de las tres especies.
 - **Combatir:** online contra otras personas (rival aleatorio o sala privada con código) o práctica contra la máquina.
 
 ## App de iPhone
@@ -101,7 +105,8 @@ js/terrain.js         Luz compartida, apoyos, huellas y polvo
 js/grass.js           Hierba 3D instanciada, viento y recuperación de pisadas
 js/wildflowers.js     Flores, espigas y helechos de las orillas
 js/locomotion.js      Animación 2D de respaldo
-js/training.js        Minijuegos de entrenamiento
+js/training.js        Juegos comunes y recompensas de entrenamiento
+js/reto-*.js          Reto propio de cada especie
 js/battle.js          Interfaz de combate y combate contra la máquina
 js/online.js          Combate online (cliente)
 js/vendor/            Socket.io y gl-matrix (npm run vendor)

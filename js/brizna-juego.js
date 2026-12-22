@@ -116,6 +116,27 @@
     ctx.restore();
   }
 
+  // El dedo se mueve en pantalla. El lado de la oreja que recibe la
+  // caricia se invierte al ver al animal de espaldas. En la coronilla
+  // cede el cuello, en la mejilla ofrece la barbilla al cuidador.
+  function nuzzle(p) {
+    const {crown,cheek,body,side,dx,dy,speed}=p.contact;
+    const front=cos(p.yaw), awake=1-p.tuck;
+    const flex=awake*(p.species==='toro'?.71:p.species==='buho'?.87:1);
+    const head=crown+cheek;
+    p.lookY=signed(p.lookY+flex*(crown*(.88-p.lookY)-.38*cheek+.29*dy*head));
+    p.tilt-=flex*head*(.14*p.pet+front*(.16*side+.078*dx));
+    p.earAim=signed(p.earAim+awake*front*(.77*side*crown+.68*dx*head));
+    p.listen=Math.max(p.listen,.74*awake*speed*crown);
+    // El tronco acompaña la mano y la cadera compensa sin desplazar
+    // las plantas. De perfil, el mismo gesto se convierte en flexión.
+    const support=flex*(1-Math.max(p.rest,p.flight,p.walk));
+    const push=support*(body+.45*cheek+.22*crown)*(.56*side+.44*dx);
+    p.touchRoll=front*push;
+    p.touchPitch=sin(p.yaw)*push;
+    p.touchDrop=support*(.9*crown+.27*cheek+body*(.38+.62*dy));
+  }
+
   IB.drawMiniGame=(ctx,actor,s,style)=>{
     const parts=IB.miniAnchors[actor.species], env=s.environment, gait=s.gait;
     const span=env && !env.compact ? parts.span : 407;
@@ -132,9 +153,9 @@
         signed(1.48*Math.atan2(sin(delta),cos(delta))+1.57*s.eyeX+.12*s.lean),
       lookY:s.mini ? s.lookY : signed(s.pitch-.91*s.eyeY+.4*s.investigate+.05*(s.sniff||0)+.35*s.guard-.34*s.hit-.22*s.stretch-.23*s.prick),
       irisX:s.mini?s.irisX:undefined,irisY:s.mini?s.irisY:undefined,
-      sway:s.sway,earAim:s.earAim,brake:s.brake,
+      sway:s.sway,earAim:s.earAim,brake:s.brake,expression:s.expression,contact:s.contact,
       walk:gait?.walk??(s.owl?0:s.weight*(1-s.rest)),phase:s.phase,
-      steps:gait?.steps, load:gait?.load, stride:gait?.stride,
+      steps:gait?.steps, load:gait?.load, stride:gait?.stride, arm:gait?.arm,
       hipFold:s.hipFold,chestFold:s.chestFold,tuck:s.tuck,sit:s.sit,stretch:s.stretch,
       compression:s.compression,jump:s.jump,prick:s.prick,ruffle:s.ruffle,
       spread:s.spread,flight:flying?s.liftFraction||0:s.jump||0,
@@ -145,6 +166,14 @@
       env,slope:s.slope??.12,
       onPose:bones=>{ focus=project(s,pose,span,parts,bones); }
     };
+    if(pose.contact) nuzzle(pose);
+    // La arena usa el reloj del turno. Cerrar el mordisco y el picotazo
+    // cuando se aplica el daño, incluso si se omite un fotograma.
+    if(s.combat && action && !pose.expression){
+      const bite=kind==='basico' && !s.bull;
+      const jaw=bite ? sin(PI*cycle(s.actionTime/.25))**2 : (s.bull?.2:.58)*pose.pulse;
+      pose.expression={jaw};
+    }
     IB.miniAttack(pose);
     const canvas=ctx.canvas, ratio=canvas.width/832, scale=ratio*640/span;
     ctx.save();
