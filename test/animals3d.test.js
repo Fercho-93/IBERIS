@@ -35,10 +35,19 @@ for (const species of ['lince','toro','buho']) {
   for (const stage of ['cria','joven','adulto']) {
     test(species+' '+stage+' tiene una malla y un esqueleto válidos en movimiento', () => {
       const model=species==='buho' ? IB.owl3D(stage) : IB.mammal3D(species==='toro',stage);
-      const {vertices,indices,bones,matrices}=model;
+      const {vertices,indices,coarse,bones,matrices}=model;
       const count=vertices.length/13;
       assert.ok(Number.isInteger(count) && count>0);
       assert.ok(indices.length%3===0 && indices.every(i=>i<count));
+      assert.ok(coarse.length>0 && coarse.length<indices.length*.45 && coarse.length%3===0);
+      assert.ok(coarse.every(i=>i<count));
+      const materials=ids=>{
+        const all=new Set();
+        for(const i of ids) all.add(vertices[13*i+9]);
+        return all;
+      };
+      assert.deepEqual(materials(coarse),materials(indices));
+      assert.ok(indices.byteLength+coarse.byteLength<4*indices.length);
       assert.ok(vertices.every(Number.isFinite));
       assert.equal(new Set(bones.map(b=>b.name)).size,bones.length);
       assert.equal(bones.filter(b=>!b.parent).length,1);
@@ -80,6 +89,72 @@ for (const species of ['lince','toro','buho']) {
     });
   }
 }
+
+test('el mechón de la cola del toro descansa a ras de la hierba al dormir',()=>{
+  for(const age of ['cria','joven','adulto']) {
+    const model=IB.mammal3D(true,age);
+    const actor={species:'toro',mood:'dormido',pace:1,offset:.12,start:0,until:0};
+    const state=Object.assign(IB.newMotion(actor),{w:393,h:532,width:258,base:456,
+      slope:.185,ceiling:103,volume:true,stationary:true,heading:.76});
+    const bone=model.bones.find(b=>b.name==='punta');
+    const tips=[], {vertices}=model;
+    for(let i=0;i<vertices.length;i+=13) {
+      if(vertices[i+10]===bone.index) tips.push(vertices.subarray(i,i+3));
+    }
+    assert.ok(tips.length>0);
+    for(let i=0;i<=120;i++) {
+      IB.advanceMotion(state,actor,1/30,i*1000/30);
+      model.animate(state);
+      const height=Math.min(...tips.map(p=>bone.at(p)[1]));
+      assert.ok(height>=-1 && height<8,'Altura de la cola en reposo '+height);
+    }
+  }
+});
+
+test('la melena del lince se pliega sobre los hombros sin separarse del tórax',()=>{
+  const actor={species:'lince',mood:'normal',pace:1,offset:.12,start:0,until:0};
+  for(const age of ['joven','adulto']) {
+    const cat=IB.mammal3D(false,age);
+    const state=Object.assign(IB.newMotion(actor),{w:393,h:532,width:258,base:456,
+      slope:.185,ceiling:103,volume:true,stationary:true,heading:.76});
+    IB.advanceMotion(state,actor,0,0);
+    const tufts=cat.bones.filter(b=>b.name.startsWith('melena '));
+    assert.equal(tufts.length,2);
+    const drop=tuck=>{
+      cat.animate(Object.assign(state,{tuck,chestFold:tuck,hipFold:tuck}));
+      return tufts.map(b=>{
+        assert.equal(b.parent.name,'tórax');
+        assert.ok(glMatrix.vec3.distance(b.at(),b.parent.at(b.pivot))<.001);
+        const [x,y,z]=b.pivot;
+        return b.at([x,y,z-86])[1]-b.at()[1];
+      });
+    };
+    const up=drop(0), down=drop(1);
+    for(let i=0;i<2;i++) assert.ok(down[i]<up[i]-11);
+  }
+});
+
+test('las vibrisas acompañan al hocico y se repliegan en el descanso',()=>{
+  const cat=IB.mammal3D(false,'adulto');
+  const actor={species:'lince',mood:'normal',pace:1,offset:.12,start:0,until:0};
+  const state=Object.assign(IB.newMotion(actor),{w:393,h:532,width:258,base:456,
+    slope:.185,ceiling:103,volume:true,stationary:true,heading:.76});
+  IB.advanceMotion(state,actor,0,0);
+  const whiskers=cat.bones.filter(b=>b.name.startsWith('bigotes '));
+  assert.equal(whiskers.length,2);
+  for(const gesture of [{investigate:0},{investigate:1},{investigate:0,tuck:1}]) {
+    cat.animate(Object.assign(state,gesture));
+    for(const bone of whiskers) {
+      assert.equal(bone.parent.name,'cráneo');
+      assert.ok(glMatrix.vec3.distance(bone.at(),bone.parent.at(bone.pivot))<.001);
+      const local=glMatrix.mat4.invert(glMatrix.mat4.create(),bone.parent.skin);
+      glMatrix.mat4.multiply(local,local,bone.skin);
+      const yaw=Math.abs(local[8]);
+      if(gesture.investigate || gesture.tuck) assert.ok(yaw>.18);
+      else assert.ok(yaw<.01);
+    }
+  }
+});
 
 // El reloj del combate es el de la resolución del turno. Una pausa entre
 // fotogramas no puede dejar la mano o los cuernos a medio camino del impacto.

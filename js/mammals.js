@@ -2,12 +2,12 @@
   const {vec3:v,mat4:m,quat:q}=glMatrix;
   const {sin,cos,abs,PI}=Math;
   const sides=[-1,1];
-  const cream=[255,237,196], ink=[37,30,39], jade=[65,223,166];
+  const cream=[255,238,197], ink=[63,50,53], jade=[89,177,142];
 
   function lynx(mesh,head,age,coat) {
-    const {loft,bone,portrait,blend,smooth,mound}=mesh;
+    const {loft,bone,portrait,blend,smooth,mound,tube}=mesh;
     const [,y,z]=head.pivot;
-    const scale=.836-.112*age;
+    const scale=.81-.091*age;
     const pos=(a,b,c)=>[scale*a,y+scale*b,z+scale*c];
     const ruff=bone('patillas',head,pos(0,-29,-5));
     const skin=(_,p)=>[head,ruff,smooth(abs(p[0])/scale,81,134)*smooth(p[1]-y,0,-36)];
@@ -25,9 +25,32 @@
     (x,h,b)=>{
       // Tres mechones desde el pómulo. Se pliegan al girar y al dormir.
       const side=abs(x)/(Math.hypot(x,b)||1);
-      const tufts=.154*mound(h+.153,0,.092,1)+.288*mound(h+.39,0,.093,1)+.339*mound(h+.624,0,.106,1);
-      const reach=side**5*tufts*(.92+age*.32);
-      return [x+Math.sign(x)*reach,h-reach*(1.14+age*.317),b-reach*.688];
+      const tufts=.086*mound(h+.16,0,.105,1)+.215*mound(h+.412,0,.154,1)+.329*mound(h+.677,0,.143,1);
+      const reach=side**4*tufts*(.94+age*.35);
+      return [x+Math.sign(x)*reach,h-reach*(1.27+age*.34),b-reach*.44];
+    });
+    // Las vibrisas nacen en el hocico. Al olfatear se abren en abanico
+    // mientras la barba sigue la oscilación de la cabeza con un leve retraso.
+    const whiskers=sides.map(d=>{
+      const cheek=bone('bigotes '+d,head,pos(d*31,-46,117));
+      const row=(x,h,b,r)=>pos(x*d,h,b).concat(r*scale,r*scale);
+      for(let i=0;i<3;i++) {
+        const root=-42-i*5, drop=6-i*13;
+        tube([row(25,root,103,1.66),row(49,root+drop*.28,128,1.57),
+          row(84,root+drop*.77,133-i*4,1.24),row(131+age*16-i*6,root+drop-7-i*4,115-i*7,.16)],
+          [0,1,0],cheek,(_,u)=>blend([115,77,51],[255,242,195],smooth(u,.31,.89)),10,7,3);
+      }
+      // Pliegues inferiores de la gola. La raíz se pierde bajo el pómulo.
+      for(let i=0;i<3;i++) {
+        const tuft=(x,h,b,w,r)=>pos(d*x,h-i*5,b-i*19).concat(w*scale,r*scale);
+        const reach=age*19+i*13;
+        tube([tuft(56,-18,42,19,17),tuft(78,-46,51,27,19),
+          tuft(88+reach*.52,-66,46,22,12),tuft(90+reach*.71,-81,35,13,9),
+          tuft(86+reach*.89,-91-age*15,23,.2,.2)],[0,0,1],ruff,
+          (_,u,a)=>blend(cream,[230,178,109],.31*smooth(u,.32,.88)+.18*cos(a*PI*2)),0,15,4);
+      }
+      return s=>cheek.rotate(.04*sin(2.4*s.t)+.122*s.chew,d*(.06*s.pet-.25*s.investigate+.29*s.tuck),
+        d*(.032*sin(s.t*3.1)+.07*s.chew-.21*s.tuck));
     });
     const ears=sides.map(d=>{
       const ear=bone('oreja '+d,head,pos(d*69,54,-8));
@@ -41,7 +64,7 @@
         ear,(_,u,a)=>{
           const opening=sin(a*2*PI);
           const edge=blend(coat,ink,smooth(u,.12,.43));
-          const lining=blend([255,217,140],[187,80,40],smooth(u,.31,.674));
+          const lining=blend([251,207,147],[182,85,62],smooth(u,.31,.674));
           const pad=blend(cream,lining,smooth(opening,.66,.778));
           const face=blend(edge,pad,smooth(opening,.5,.61)*smooth(u,.806,.667));
           return blend(face,cream,smooth(opening,-.753,-.951)*smooth(u,.23,.336)*smooth(u,.572,.456));
@@ -50,13 +73,13 @@
           const ridge=x-(52+.37*h);
           return [p[0],p[1],p[2]-scale*(ridge*.223+17*mound(ridge,h-83,21,36)*smooth(p[2]-z,-2,7))];
         });
-      const length=age*54-15;
+      const length=age*38-14;
       const bristle=t=>[ear,brush,smooth(t,.55,2)];
-      loft('y',section([[99,119,-22,11,7],[104,137,-26,14,9],[113,161+length*.29,-34,10,7],
-        [121,186+length*.58,-45,5,4],[122,211+length,-61,0,0]]),bristle,
-        (_,u,a)=>blend(ink,jade,smooth(u,.27,.42)*smooth(u,.85,.66)*smooth(sin(a*2*PI),.64,.96)),0,20,6);
-      loft('y',section([[105,131,-28,8,6],[119,147+length*.28,-32,7,5],
-        [139+age*7,176+length*.66,-49,0,0]]),bristle,ink,0,12,4);
+      loft('y',section([[99,119,-22,11,7],[104,137,-26,12,9],[111,161+length*.29,-32,8,7],
+        [112,186+length*.58,-43,4,4],[107,211+length,-62,0,0]]),bristle,
+        (_,u,a)=>blend(ink,jade,smooth(u,.27,.42)*smooth(u,.85,.6)*smooth(sin(a*2*PI),.67,.96)),0,20,6);
+      loft('y',section([[105,131,-28,8,6],[118,147+length*.28,-32,6,5],
+        [127+age*7,181+length*.66,-50,0,0]]),bristle,ink,0,12,4);
       if(age) loft('y',section([[100,140,-27,8,6],[96,163,-36,6,5],
         [101,191+length*.42,-49,0,0]]),brush,ink,0,12,4);
       return s=>{
@@ -68,7 +91,8 @@
     });
     return s=>{
       ears.forEach(fn=>fn(s));
-      ruff.rotate(.06*s.shake+.046*s.weight*cos(s.phase*PI*2),0,-.045*s.pet);
+      whiskers.forEach(fn=>fn(s));
+      ruff.rotate(.06*s.shake+.046*s.weight*cos(s.phase*PI*2)+.018*sin(s.t*3.1),0,-.045*s.pet);
     };
   }
 
@@ -76,6 +100,7 @@
   // y los laterales siguen el hombro cuando se estira la columna.
   function lynxRuff(mesh,chest,neck,y,age) {
     const {loft,tube,smooth,blend}=mesh;
+    const mantle=[];
     const attach=(_,p)=>[chest,neck,smooth(p[1]-y,0,92)];
     const row=(dy,z,w,r)=>[0,y+dy,z,w,r];
     loft('y',[row(-55-9*age,119,.24,.24),row(-26,124,34,21),row(3,126,56,28),
@@ -85,31 +110,44 @@
       tube([row(22,59,94,17,17),row(41,36,102,31,23),row(40,8,105,19,15),
         row(29,-21,115,.2,.2)],[0,0,1],attach,cream,3,20,5);
       if(!age) continue;
-      // En la etapa joven se abre la melena. En la adulta, la segunda
-      // fila se prolonga hasta la cruz y se confunde con el dorso oscuro.
-      const plume=(i,reach)=>{
-        const x=34+i*29;
-        const above=89-i*43;
-        tube([row(x,56-i*23,91,16,16),row(x+6,above-9,65,31,26),
-          row(x+10*age,above+3,41,26,24),row(x+17*age,above+13,21-reach*.39,17,15),
-          row(x+26*age,above+19+reach*.56,13-reach,.1,.1)],[1,0,0],
-          (_,p)=>[chest,neck,.63*smooth(p[2],28,92)],
-          (_,u,a)=>{
-            const arc=cos(a*PI*2)+u*.47;
-            const vein=smooth(sin(a*PI*2)*d,.4,.7)*smooth(abs(arc),.41,.2);
-            const blade=blend(ink,jade,vein*smooth(u,.09,.37));
-            return blend(blade,ink,smooth(u,.72,.92));
-          },0,18,4);
-      };
-      plume(0,51*age);
-      if(age===1) plume(1,63);
+      // Mechones aplanados que nacen dentro del hombro. Las puntas se
+      // abren hacia los flancos para conservar la silueta vista de espaldas.
+      const crest=mesh.bone('melena '+d,chest,[d*43,y+52,65]);
+      mantle.push({crest,d});
+      function plume(lower) {
+        const short=1-age;
+        const rows=lower ? [
+          row(46,27,84,5,8),row(62,31,64,26,22),row(71,37,32,28,21),
+          row(78,36,0,20,14),row(85,26,-32,10,7),row(98,17,-56,.1,.1)
+        ] : [
+          row(24,44,86,6,9),row(38,68,64,31,25),row(46,82,35,30,24),
+          row(56,83,-1+16*short,21,14),row(70,74,-23+26*short,11,7),
+          row(92-10*short,57-11*short,-46+32*short,.1,.1)
+        ];
+        tube(rows,[1,0,0],u=>[chest,crest,smooth(u,0,2.4)],(_,u,a)=>{
+          const arc=cos(a*PI*2)-.08+.39*u;
+          const vein=smooth(sin(a*PI*2)*d,.3,.78)*smooth(abs(arc),.41,.2);
+          const base=blend([189,103,44],[117,65,41],smooth(u,.12,.43));
+          const blade=blend(base,jade,vein*smooth(u,.12,.37)*.68);
+          return blend(blade,ink,smooth(u+.04*sin(a*12*PI),.45,.88));
+        },0,22,4);
+      }
+      plume(false);
+      if(age===1) plume(true);
     }
+    return s=>{
+      const step=.064*s.weight*sin(s.phase*PI*2);
+      for(const {crest,d} of mantle) {
+        const lift=.034*s.breath+d*step+.122*s.jump+.091*s.prick-.19*s.tuck;
+        crest.rotate(lift,.08*d*s.tuck,d*(.07*s.shake+.046*s.stretch));
+      }
+    };
   }
 
   function bullHead(mesh,head,age,coat) {
     const {loft,bone,portrait,tube,blend,smooth,mound}=mesh;
     const [,y,z]=head.pivot;
-    const size=.875-.064*age;
+    const size=.851-.057*age;
     const pos=(a,b,c)=>[a*size,y+b*size,z+c*size];
     portrait(head,head.pivot,[120*size,119*size,95*size],12,[
       [-1,0,0,.487],[-.965,.342,.328,.476],[-.87,.569,.565,.427],
@@ -122,18 +160,24 @@
       -.111*mound(x-.524,h-.112,.238,.209)+.109*mound(x-.529,h-.105,.153,.127)
       +.091*mound(x-.527,h-.335,.24,.14));
 
-    // Cresta del testuz peinada hacia la cruz, por detrás de los cuernos.
+    // Los rizos nacen entre las astas. El remolino frontal cae sobre la
+    // frente y el resto del pelo se peina hacia la cruz.
     const hair=bone('testuz',head,pos(0,83,-4));
-    for(const d of [-1,1,0]) {
-      const row=(x,h,b,a,r)=>pos(x*d,h-abs(d)*13,b-abs(d)*16).concat(a*size,r*size);
-      const rise=age*29-abs(d)*12;
-      tube([row(37,76,37,18,16),row(38,95,24,32,26),row(42,111,-8,32,28),
-        row(53,122+rise*.53,-52,19,15),row(69,159+rise,-93,.1,.1)],[1,0,0],hair,
+    const russet=blend([189,91,47],[117,63,45],age);
+    for(let i=-2;i<=2;i++) {
+      const shift=i*26, gap=abs(i)*9;
+      const row=(x,h,b,a,r)=>pos(shift+x,h-gap,b-gap*.57).concat(a*size,r*size);
+      const rise=age*17-gap*.72;
+      tube([row(-6,83,31,15,16),row(1,111,12,29,25),row(8,124+rise,-15,28,25),
+        row(10,125+rise,-49,17,14),row(8,109+rise,-72,.1,.1)],[1,0,0],hair,
         (_,u,a)=>{
-          const amber=blend([189,55,22],[255,172,46],smooth(u,.5,.92));
-          const edge=smooth(cos(a*2*PI),.45,.89)*smooth(u,.26,.7);
-          return blend(ink,amber,Math.max(edge,smooth(u,.58,.67)));
-        },0,22,4);
+          const sheen=.18*sin(a*6*PI)+.37*smooth(u,.35,.76);
+          return blend(ink,russet,.42+sheen);
+        },0,17,4);
+      if(abs(i)<2) tube([row(4,88,-2,14,17),row(9,113+rise,23,24,25),
+        row(-2,111+rise*.59,52,22,22),row(-14,95,66,15,13),
+        row(-8,77+i*7,74,.1,.1)],[1,0,0],hair,
+        (_,u,a)=>blend(ink,russet,.53+.26*sin(a*6*PI)+.12*sin(PI*u)),0,20,4);
     }
     const ears=sides.map(d=>{
       const ear=bone('oreja '+d,head,pos(d*88,30,-15));
@@ -142,9 +186,9 @@
         row(157,19,-27,14,24),row(183,22,-27,8,13),row(196,28,-24,.2,.2)],
         ear,(_,u,a)=>{
           const rim=blend(coat,ink,smooth(u,.09,.75));
-          const inner=blend([145,54,30],[239,115,41],u);
+          const inner=blend([145,69,55],[216,146,91],u);
           const opening=cos(a*PI*2);
-          const pad=blend([232,142,55],inner,smooth(opening,.68,.82));
+          const pad=blend([231,162,100],inner,smooth(opening,.68,.82));
           return blend(rim,pad,smooth(opening,.56,.67)*smooth(u,.96,.8));
         },0,36,6,p=>{
           const x=p[0]*d/size;
@@ -186,11 +230,11 @@
       const row=(x,dy,z,w,r)=>[d*x,y+dy-abs(d)*25,z,w,r];
       const rise=age*45;
       tube([row(39,81,81,26,21),row(42,98+rise*.43,56,36,37),
-        row(43,117+rise*.54,16,30,32),row(47,119+rise*.57,-21,23,20),
-        row(55,137+rise*.88,-51-age*22,.16,.16)],[1,0,0],chest,(_,u,a)=>{
-          const amber=blend([143,52,29],[251,134,36],smooth(u,.38,.96));
-          const edge=smooth(cos(a*2*PI),.45,.89)*smooth(u,.33,.79);
-          return blend(ink,amber,Math.max(edge,smooth(u,.774,.896)));
+        row(43,115+rise*.54,16,33,32),row(47,113+rise*.57,-21,23,20),
+        row(51,86+rise*.69,-59-age*22,.16,.16)],[1,0,0],chest,(_,u,a)=>{
+          const amber=blend([103,56,40],[173,90,42],smooth(u,.38,.86));
+          const edge=smooth(cos(a*2*PI),.35,.93)*smooth(u,.32,.71);
+          return blend(ink,amber,.12+.5*edge+.09*sin(a*12*PI));
         },0,22,5);
     }
   }
@@ -205,12 +249,16 @@
     tube([[0,y-77,-205,6,6],[0,y-90,-208,14,15],[0,y-111,-217,21,19],
       [0,y-127,-233,13,13],[0,y-128,-249,.2,.2]],
       [1,0,0],tip,(_,u,a)=>{
-        const glow=blend([189,55,22],[255,172,46],smooth(u,.59,.9));
+        const glow=blend([156,73,43],[224,139,61],smooth(u,.56,.94));
         return blend(ink,glow,smooth(u+.17*sin(a*2*PI),.78-.24*age,.932-.24*age));
       },0,20,5);
     return (s,swing)=>{
-      tail.rotate(.064+.06*sin(s.t*2)-.18*s.hipFold,-.41*s.hipFold,s.hipFold*1.18+swing);
-      tip.rotate(.14*sin(s.t*3),0,s.hipFold*.45+.29*sin(s.t*3-.73)*(1-s.tuck));
+      // Al descender la grupa, la punta se abre de lado y el suelo frena
+      // su oscilación. La articulación superior sigue a la pelvis.
+      const down=s.hipFold, free=.034+.966*(1-down)**2;
+      tail.rotate(.064+.06*sin(s.t*2)*free-.163*down,-.51*down,
+        down*(.611-age*.057+.72*(1-down))+swing*free);
+      tip.rotate(.14*sin(s.t*3)*free,0,down*.55+.29*sin(s.t*3-.73)*free);
     };
   }
 
@@ -219,16 +267,16 @@
     const tail=bone('cola',hip,[0,y+23,-159]);
     const tip=bone('punta',tail,[0,y+35,-214]);
     tube([[0,y+18,-146,16,15],[0,y+25,-178,21,21],[0,y+33,-208,27,25],
-      [0,y+47,-226,25,24],[0,y+66,-239,15,14],[0,y+88,-243,.2,.2]],
+      [0,y+47,-226,25,24],[0,y+63,-235,18,16],[0,y+75,-237,.2,.2]],
       [1,0,0],t=>[tail,tip,smooth(t,1,3)],(_,u,a)=>{
-        const tip=blend(coat,ink,smooth(u,.323,.397));
-        const blaze=smooth(u,.45,.53)*smooth(u,.85,.58)*smooth(abs(sin(a*PI*2)),.84,.99);
-        return blend(tip,jade,blaze*age*.73);
+        const v=u+.033*sin(a*8*PI);
+        const pale=blend(coat,cream,smooth(v,.24,.42));
+        return blend(pale,ink,smooth(v,.39,.468));
       },0,24,5);
     return (s,swing)=>{
       const sit=s.sit*(1-s.hipFold);
-      tail.rotate(.25*swing-.73*s.hipFold-.97*sit,swing+.64*s.hipFold+.55*sit*s.dir,0);
-      tip.rotate(.37*sin(s.t*4)*(1-s.tuck*.93),swing*.9+.55*s.hipFold,0);
+      tail.rotate(.25*swing-1.56*s.hipFold-.97*sit,swing+.65*s.hipFold+.55*sit*s.dir,0);
+      tip.rotate(.37*sin(s.t*4)*(1-s.hipFold*.93),swing*.9+.55*s.hipFold,0);
     };
   }
 
@@ -260,6 +308,9 @@
       [x,1,p[2]+8,w*.67,w+1],[x,0,p[2]+8,.01,.01]
     ];
     loft('y',rows,t=>{
+      // La parte alta del hombro y del muslo se queda unida al tronco
+      // mientras se pliega la extremidad por debajo de la articulación.
+      if(t<2.8) return [socket,upper,smooth(t,.69,2.8)];
       const k=t<5?0:t<7?1:2;
       return [links[k],links[k+1],smooth(t,[2.8,5,7][k],[5,7,8][k])];
     },coat,bull?9:2,40,4,pos=>{
@@ -313,7 +364,7 @@
   IB.mammal3D=(bull,stage)=>{
     const mesh=IB.animalMesh(),{loft,bone,mix,smooth,blend}=mesh;
     const age={cria:0,joven:.55,adulto:1}[stage];
-    const coat=bull?blend([125,53,33],[51,44,55],age):blend([245,171,83],[214,111,36],age);
+    const coat=bull?blend([149,79,49],[69,58,63],age):blend([237,169,85],[215,134,57],age);
     const y=bull?166+age*35:169+age*35;
     const h=y+(bull?69-age*12:97), z=bull?115+age*7:113+age*14;
     const root=bone('raíz',null,[0,0,0]);
@@ -328,7 +379,7 @@
       [-53,10,62,61],[1,1,67,71],[51,6,74,85],[91,13,63,82],[121,28,45,64],[138,42,1,1]];
     loft('z',torso.map(([b,dy,w,r])=>[0,y+dy,b,w,r]),(_,p)=>[hip,chest,smooth(p[2],-94,67)],
       p=>{
-        const back=blend(coat,bull?[60,42,37]:[205,101,29],smooth(p[1]-y,25,95)*.87);
+        const back=blend(coat,bull?[81,48,41]:[172,85,39],smooth(p[1]-y,25,95)*.87);
         const bib=smooth(p[2],64,112)*smooth(abs(p[0]),65,24);
         return blend(back,bull?blend(coat,[235,152,91],.5):cream,Math.max(bib,smooth(p[1]-y,-23,-67)));
       },bull?6:1,48,5);
@@ -337,7 +388,7 @@
       t=>[chest,neck,smooth(t,.72,3.8)],
       p=>blend(coat,bull?blend(coat,[235,152,91],.5):cream,smooth(p[2],80,133)),0,36,5);
     if(bull) bullMane(mesh,chest,neck,y,age,coat);
-    else lynxRuff(mesh,chest,neck,y,age);
+    const mantle=bull?null:lynxRuff(mesh,chest,neck,y,age);
     const animateFace=(bull?bullHead:lynx)(mesh,head,age,coat);
     const legs=sides.flatMap(d=>[false,true].map(front=>leg(mesh,root,front,d,bull,y,coat)));
     const animateTail=(bull?bullTail:lynxTail)(mesh,hip,y,coat,age);
@@ -376,6 +427,7 @@
       s.face=head.at();
       if(s.special && bull) s.attackPoint=hip.at([0,y-19,-119]);
       animateFace(s);
+      mantle?.(s);
       legs.forEach((animate,i)=>animate(s,s.feet[i],i%2?low:high,sway));
       const swing=(.284*sin(s.t*2.27)+.117*sin(s.t*4.86)+s.pet*.304*sin(s.t*7)+s.hipFold*.07+
         (bull?.12:-.33)*s.drive)*energy;

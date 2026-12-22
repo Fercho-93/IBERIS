@@ -17,17 +17,26 @@
     uniform sampler2D leaves;
     uniform vec4 floorRect, actor;
     uniform vec4 weather; // hora de oro, noche, frondosidad, brisa
+    uniform vec4 firefly;
+    vec3 glowAt(vec3 pos,vec3 normal) {
+      if(firefly.w<=.001) return vec3(0.);
+      vec3 ray=firefly.xyz-pos;
+      float d=max(.001,length(ray));
+      float power=firefly.w*(1.-smoothstep(27.,192.,d));
+      float lit=.23+.77*max(0.,dot(normal,ray/d));
+      return vec3(.51,.32,.067)*lit*power;
+    }
     // Intersección del rayo con la copa. El moteado queda anclado al claro
     // cuando el animal lo atraviesa y se desplaza suavemente con las ramas.
     float canopy(vec3 pos) {
       if(weather.z==0.) return 1.;
       vec2 p=pos.xz-lightDir.xz*(pos.y+clearance)/lightDir.y;
-      vec2 uv=(actor.xy+p*actor.z*(1.+p.y*.00026)*vec2(1.,slope))/floorRect.z;
-      uv*=vec2(.107,.231);
-      uv+=vec2(.021*sin(weather.w+uv.y*13.),.005*cos(weather.w*1.52));
-      float penumbra=.53*texture(leaves,uv).r+.32*texture(leaves,uv*2.83).r
-        +.15*texture(leaves,uv*7.14+weather.w*.002).r;
-      return 1.-weather.z*(1.-smoothstep(.21,.57,penumbra));
+      vec2 screen=actor.xy+p*actor.z*(1.+p.y*.00026)*vec2(1.,slope);
+      vec2 uv=vec2(screen.x,2.1*(screen.y-floorRect.y-.53*floorRect.w))/floorRect.z;
+      uv+=vec2(.027*sin(weather.w+uv.y*4.),.013*cos(weather.w*1.52+uv.x*7.));
+      float foliage=.56*texture(leaves,uv).r+.27*texture(leaves,uv+vec2(.009,.013)).r
+        +.17*texture(leaves,uv.yx*1.6+vec2(.6,.026*sin(weather.w))).r;
+      return 1.-weather.z*foliage;
     }
   `;
   const vertex=`#version 300 es
@@ -43,7 +52,7 @@
     uniform float zoom;
     uniform float lineWidth;
     uniform bool depthPass, contour;
-    out vec3 n,rest,color,world,lightPos;
+    out vec3 n,rest,furNormal,color,world,lightPos;
     flat out float material;
     void main() {
       if(groundPass) {
@@ -62,6 +71,7 @@
       mat3 normals=mat3(cross(skin[1].xyz,skin[2].xyz),
         cross(skin[2].xyz,skin[0].xyz),cross(skin[0].xyz,skin[1].xyz));
       n=rotation*normals*normal;
+      furNormal=normal;
       rest=point;
       color=pigment;
       material=kind;
@@ -72,7 +82,8 @@
       // oculta el trazo dentro de la propia superficie y entre pieles unidas.
       if(contour) {
         vec3 axis=normalize(n);
-        camera.xy+=vec2(axis.x,axis.y-slope*axis.z)*lineWidth;
+        float weight=kind==10.?.02:lineWidth*(.96-.19*max(0.,axis.y));
+        camera.xy+=vec2(axis.x,axis.y-slope*axis.z)*weight;
         camera.z+=11.;
       }
       gl_Position=vec4(depthPass ? lightPos : camera/312.,1.);
@@ -80,7 +91,7 @@
   const fragment=`#version 300 es
     precision highp float;
     ${projection}
-    in vec3 n,rest,color,world,lightPos;
+    in vec3 n,rest,furNormal,color,world,lightPos;
     flat in float material;
     uniform highp sampler2DShadow shadowMap;
     ${canopy}
@@ -89,6 +100,10 @@
     uniform vec3 tint;
     uniform bool depthPass, contour;
     out vec4 pixel;
+    // Variaciones de carga y dirección de la pincelada. La posición de
+    // enlace hace que el trazo permanezca en la piel al girar y respirar.
+    uniform sampler2D brushes;
+    vec3 paint;
     ${IB.faceShader}
     ${IB.markingShader}
     // Sombras con borde suave y luz rebotada desde el suelo.
@@ -124,81 +139,141 @@
       float z=2.*depth/(1.+sqrt(max(.01,1.+.00104*depth)));
       vec3 soil=vec3(p.x/max(.1,1.+.00026*z),-clearance,z);
       float leaf=canopy(soil);
-      float shade=castShadow(soil)*(.41-.07*weather.x-.16*weather.y)/(1.+.00185*clearance);
-      float a=1.-(1.-shade)*(1.-.52*(1.-leaf));
+      float shade=castShadow(soil)*(.49-.075*weather.x-.21*weather.y)/(1.+.00185*clearance);
+      float a=1.-(1.-shade)*(1.-.54*(1.-leaf));
       a*=smoothstep(0.,.21,world.y);
       if(weather.z==0.) a*=1.-smoothstep(226.,307.,abs(p.x));
-      vec3 tintSoil=mix(vec3(.103,.087,.134),vec3(.025,.046,.128),weather.y);
+      vec3 tintSoil=mix(vec3(.166,.262,.312),vec3(.035,.058,.162),weather.y);
       return vec4(tintSoil*a,a);
     }
-    // Pinceladas cortas en la postura de enlace. El grano se mueve con
-    // la piel y se desvanece en los detalles de la mirada y en la distancia.
-    float grain() {
-      vec2 uv=vec2(rest.x*.351+sin(rest.y*.064)*.41,rest.y*.17+rest.z*.094);
-      float fibers=texture(leaves,uv/64.).r+texture(leaves,vec2(rest.z*.368,rest.y*.14-rest.x*.051)/64.).r-1.;
-      float wash=texture(leaves,rest.xy*.00094+rest.zy*.00051).r-.5;
-      float strength=material>=11.?.43:material==7.||material==5.?.12:1.;
-      return (fibers*.073+wash*.046)*strength*(1.-mist*4.4);
+    vec3 strokes() {
+      vec3 p=rest;
+      float tilt=material>=11. ? .21*sign(p.x) : -.16;
+      vec2 front=vec2(p.x+tilt*p.y,p.y+.27*p.z);
+      vec2 side=vec2(p.z-.44*p.y,p.y-.41*p.x);
+      vec2 scale=vec2(.0048,.0031);
+      vec3 a=texture(brushes,front*scale).rgb-.5;
+      vec3 b=texture(brushes,side*scale).rgb-.5;
+      float flank=smoothstep(.22,.88,abs(furNormal.x)+.33*abs(furNormal.y));
+      return mix(a,b,flank)*(1.-2.*mist);
     }
     void main() {
       if(depthPass){ pixel=vec4(1);return; }
       if(groundPass){ pixel=ground();return; }
       vec3 N=normalize(n), L=normalize(lightDir), V=normalize(vec3(0,slope,1));
       float clear=canopy(world);
-      vec3 haze=mix(vec3(.75,.741,.663),vec3(.25,.36,.53),weather.y);
+      vec3 haze=mix(vec3(.77,.807,.699),vec3(.22,.38,.54),weather.y);
       if(contour){
-        float glint=smoothstep(.03,.81,dot(N,L))*clear;
-        vec3 line=mix(vec3(.55,.404,.22),vec3(.37,.59,.82),weather.y);
-        vec3 ink=vec3(.111,.071,.104)+actor.w*line*glint;
+        float glint=smoothstep(.04,.8,dot(N,L))*clear;
+        vec3 line=mix(vec3(.70,.56,.27),vec3(.42,.58,.72),weather.y);
+        vec3 ink=mix(vec3(.205,.159,.177),vec3(.13,.21,.258),weather.y)+line*glint;
         pixel=vec4(mix(ink*tint,haze,mist),1.);return;
       }
+      paint=strokes();
+      vec3 fur=rest+paint.bgr*vec3(2.6,4.2,3.6);
       vec3 base=color;
       if(material==11.) base=lynx(color);
       if(material==12.) base=bull(color);
       if(material==13.) base=owl(color);
-      if(material==3.) base=bib(rest);
-      if(material==4.) base=plumage(color,rest);
+      if(material==3.) base=bib(fur);
+      if(material==4.) base=plumage(color,fur);
       if(material==5.) base=horn(color);
-      if(material==6. || material==9.) base=mantle(color,rest,material==9.);
-      if(material==8.) base=covert(color,rest);
-      if(material==1. || material==2.) base=mottling(color,rest,material==2.);
-      // Dos zonas de luz con transición corta y un rebote frío en sombra.
+      if(material==6. || material==9.) base=mantle(color,fur,material==9.);
+      if(material==8.) base=covert(color,fur);
+      if(material==1. || material==2.) base=mottling(color,fur,material==2.);
+      // Agrupar medios tonos, sombra fría y sol en tres valores pintados.
       float diffuse=dot(N,L), lit=visibility(diffuse)*clear;
       float bend=clamp(.5+.5*N.y,0.,1.);
-      float sunlight=smoothstep(.04,.18,diffuse)*smoothstep(.26,.65,lit);
-      sunlight=mix(sunlight,smoothstep(-.13,.53,diffuse)*lit,actor.w*.67);
-      float soft=smoothstep(-.55,.91,diffuse)*(.41+.59*lit);
-      vec3 ambient=mix(vec3(.632,.467,.485),vec3(.837,.802,.915),bend);
-      vec3 light=ambient+vec3(.17,.14,.08)*soft+vec3(.205,.198,.124)*sunlight;
-      float elevation=max(0.,world.y+clearance);
-      float contact=1.-smoothstep(1.,66.,elevation);
-      light+=bounce*(1.-bend)*exp(-elevation*.004);
-      light*=1.-(.24+actor.w*.14)*contact;
-      light*=mix(vec3(.894,.835,.883),vec3(1.),lit);
-      float edge=1.-clamp(dot(N,V),0.,1.);
-      float rim=smoothstep(.62,.95,edge)*smoothstep(-.29,.68,mix(N.y+.41*N.x,diffuse,actor.w))*clear;
-      float spec=pow(max(0.,dot(N,normalize(L+V))),16.)*lit;
-      float gloss=material==5. || material==7.? .25 : .068;
-      vec3 rgb=base*light+vec3(1.,.853,.637)*(rim*.47+gloss*(.47*spec+.53*smoothstep(.79,.89,spec)));
-      if(material>=11. && color.z>.3) {
-        float mask=(1.-smoothstep(.56,1.04,abs(color.x)))*smoothstep(.32,.85,color.z);
-        rgb=mix(rgb,base*(.53+.47*light),mask*.88);
-      }
-      // Luz ambiente, contraluz y reflejos difusos del prado sobre el pelo.
+      float d=diffuse+.16*paint.r+.085*paint.g;
+      float sunlight=mix(smoothstep(-.14,.11,d),smoothstep(-.52,.83,d),.38);
+      sunlight*=mix(smoothstep(.24,.68,lit),lit,.52);
+      float gold=smoothstep(.53,.87,d)*lit;
       vec3 sky=mix(vec3(1.,.876,.63),vec3(.49,.72,1.),weather.y);
-      float grazing=smoothstep(.38,.93,edge)*smoothstep(.18,.79,diffuse)*clear;
-      rgb+=actor.w*(sky*grazing*.18+bounce*(1.-bend)*.34*(1.-contact));
-      if(actor.w>0.) {
-        rgb*=mix(vec3(.845,.902,.98),vec3(1.),clear);
-        rgb+=(rgb+.18)*grain();
-        rgb+=bounce*contact*.106;
-        rgb+=sky*weather.y*rim*.23;
+      vec3 ambient=mix(vec3(.641,.533,.523),vec3(.765,.797,.907),bend);
+      vec3 light=mix(ambient,vec3(1.026,.96,.85),sunlight)+gold*vec3(.066,.075,.052);
+      float elevation=max(0.,world.y+clearance);
+      float contact=1.-smoothstep(1.,54.,elevation);
+      light+=bounce*(1.-bend)*exp(-elevation*.004);
+      light*=1.-.33*contact;
+      light*=mix(vec3(.85,.886,.955),vec3(1.),lit);
+      float edge=1.-clamp(dot(N,V),0.,1.);
+      float rim=smoothstep(.57,.91,edge+.09*paint.r)*smoothstep(-.29,.68,d)*clear;
+      float spec=pow(max(0.,dot(N,normalize(L+V))),16.)*lit;
+      float gloss=material==5. || material==7.? .167 : .027;
+      vec3 rgb=base*light+sky*(.052*gold+gloss*(.42*spec+.58*smoothstep(.75,.92,spec)));
+      rgb+=vec3(.039,.071,.114)*(.51+.49*bend)*(1.-sunlight);
+      float details=0.;
+      if(material>=11. && color.z>.3) {
+        details=(1.-smoothstep(.52,.98,abs(color.x)))*smoothstep(.32,.85,color.z);
+        rgb=mix(rgb,base*(.39+.61*light),details*.9);
       }
+      float pigment=(1.-details*.77)*(material==5.||material==7.?.38:1.);
+      rgb+=(.23+rgb)*dot(paint,vec3(.118,.132,.068))*pigment;
+      rgb+=sky*(.37+.12*weather.y)*rim;
+      rgb+=bounce*((1.-bend)*.26+.064)*(1.-contact*.55)*(1.-details);
+      rgb*=mix(vec3(.871,.931,.975),vec3(1.),clear);
       float gray=dot(rgb,vec3(.267,.641,.092));
-      rgb=mix(rgb,vec3(gray),actor.w*(.085+.15*weather.y));
-      pixel=vec4(mix(rgb*tint,haze,mist),1.);
+      rgb=mix(rgb,vec3(gray),.033+.139*weather.y);
+      vec3 glow=glowAt(world,N)*(.53+.81*base);
+      pixel=vec4(mix(rgb*tint+glow,haze,mist),1.);
     }`;
   IB.wildlifeShaders={vertex,fragment};
+
+  // Tres escalas de pincel en una tesela: manchas, mechones y rayas
+  // finas de pincel seco. Se prepara sólo al crear o recuperar el contexto.
+  IB.brushTexture=()=>{
+    const data=new Uint8Array(128*128*3);
+    data.fill(128);
+    let seed=6097;
+    const rand=()=>(seed=seed*16807%2147483647)/2147483647;
+    for(const [channel,count,width,height] of [[0,672,6,8],[1,2860,2.1,5.5],[2,6500,1.1,3.8]]) {
+      for(let i=0;i<count;i++) {
+        const x=rand()*128,y=rand()*128, amount=rand()*254;
+        const w=width*(.49+.76*rand()),h=height*(.45+.84*rand());
+        const tilt=rand()*.78-.39;
+        for(let v=Math.floor(y-h);v<=y+h;v++) {
+          const a=(v-y)/h;
+          if(Math.abs(a)>=1) continue;
+          const span=w*Math.sqrt(1-a*a)*(.9+.16*a);
+          const mid=x+tilt*a*h;
+          for(let u=Math.ceil(mid-span);u<mid+span;u++) {
+            const k=((v&127)*128+(u&127))*3+channel;
+            const edge=Math.min(1,(span-Math.abs(u-mid))*1.6);
+            data[k]+=(amount-data[k])*edge*(.57+rand()*.41);
+          }
+        }
+      }
+    }
+    return data;
+  };
+
+  // Copa vista desde arriba. Las copas solapadas se agrupan en los bordes
+  // dejando un claro central. Los óvalos se repiten al otro lado de la
+  // tesela para que no se vea un corte en el límite de la proyección.
+  IB.canopyTexture=()=>{
+    const data=new Uint8Array(256*256);
+    let seed=2179;
+    const rand=()=>(seed=seed*16807%2147483647)/2147483647;
+    for(let i=0;i<82;i++) {
+      const arc=rand()*Math.PI*2;
+      const x=128+(rand()-.5)*(i%4?460:256), y=rand()*256;
+      const size=i%4?1:.62;
+      for(let j=0;j<12;j++) {
+        const a=arc+rand()*2.2-1.1,dx=Math.cos(a),dy=Math.sin(a);
+        const cx=x+(rand()-.5)*43, cy=y+(rand()-.5)*38;
+        const r=(7+rand()*8)*size, width=r*(.33+.21*rand());
+        const dark=135+rand()*118;
+        for(let v=Math.floor(cy-r);v<=cy+r;v++) for(let u=Math.floor(cx-r);u<=cx+r;u++) {
+          const along=((u-cx)*dx+(v-cy)*dy)/r;
+          const across=((v-cy)*dx-(u-cx)*dy)/width;
+          const k=(v&255)*256+(u&255);
+          const coverage=Math.min(1,1.3-along*along-across*across);
+          data[k]=Math.max(data[k],coverage*dark);
+        }
+      }
+    }
+    return data;
+  };
 
   function link(gl,vertex,fragment) {
     const program=gl.createProgram();
@@ -227,7 +302,7 @@
     const groundPass=uniform('groundPass'), floorRect=uniform('floorRect'), actor=uniform('actor');
     const lightDir=uniform('lightDir'), weather=uniform('weather'), bounce=uniform('bounce'), mist=uniform('mist');
     const tint=uniform('tint'), expression=uniform('expression'), focus=uniform('focus');
-    const power=uniform('power'), contour=uniform('contour');
+    const power=uniform('power'), contour=uniform('contour'), firefly=uniform('firefly');
     const shadow=gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D,shadow);
     gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,768,768);
@@ -241,15 +316,19 @@
     gl.drawBuffers([gl.NONE]);
     gl.readBuffer(gl.NONE);
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) throw Error('Sombra 3D no disponible');
-    // Textura de ruido repetible de 4 KiB, sin descargas ni lecturas de píxeles.
+    // Los dos mapas son locales, sin descargas ni lecturas de píxeles.
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
-    let seed=127;
-    const noise=Uint8Array.from({length:64*64},()=>((seed=seed*16807%2147483647)>>>8)&255);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,64,64,0,gl.RED,gl.UNSIGNED_BYTE,noise);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,256,256,0,gl.RED,gl.UNSIGNED_BYTE,IB.canopyTexture());
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.uniform1i(uniform('leaves'),1);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,128,128,0,gl.RGB,gl.UNSIGNED_BYTE,IB.brushTexture());
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.uniform1i(uniform('brushes'),2);
     gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.DEPTH_TEST);
     const models=new Map();
@@ -263,7 +342,13 @@
         gl.bufferData(target,data,gl.STATIC_DRAW);
         return buf;
       }
-      const verts=buffer(gl.ARRAY_BUFFER,model.vertices), idx=buffer(gl.ELEMENT_ARRAY_BUFFER,model.indices);
+      const verts=buffer(gl.ARRAY_BUFFER,model.vertices);
+      const {indices,coarse}=model;
+      const idx=gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,idx);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices.byteLength+coarse.byteLength,gl.STATIC_DRAW);
+      gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,0,indices);
+      gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,indices.byteLength,coarse);
       let offset=0;
       [3,3,3,1,3].forEach((size,i)=>{
         gl.enableVertexAttribArray(i);
@@ -271,7 +356,8 @@
         offset+=size*4;
       });
       const {animate,matrices}=model;
-      const item={vao,animate,matrices,count:model.indices.length,dispose(){
+      const type=indices.BYTES_PER_ELEMENT===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
+      const item={vao,animate,matrices,type,count:indices.length,offset:indices.byteLength,reduced:coarse.length,dispose(){
         gl.deleteVertexArray(vao);
         gl.deleteBuffer(verts);
         gl.deleteBuffer(idx);
@@ -301,12 +387,17 @@
       gl.uniform1f(clearance,480*s.flight/s.size);
       gl.uniform1f(slope,s.slope||.105);
       const env=s.environment;
-      gl.uniform1f(line,env?1.54:2.65);
+      const simple=env?.low || env?.compact;
+      const count=simple?model.reduced:model.count;
+      const offset=simple?model.offset:0;
+      gl.uniform1f(line,env?1.32:1.75);
       gl.uniform4f(actor,s.x,s.ground,s.size/480,env?1:0);
+      if(env?.firefly) gl.uniform4fv(firefly,env.firefly.point);
+      else gl.uniform4f(firefly,0,0,0,0);
       if(env) {
         env.pads=IB.groundPads(s,true);
         gl.uniform3f(lightDir,env.sunX,1,env.sunZ);
-        gl.uniform4f(weather,env.warm,env.night,env.shade,s.t*.53);
+        gl.uniform4f(weather,env.warm,env.night,env.shade,env.travel*.76);
         gl.uniform4f(floorRect,0,env.top,s.w,s.h-env.top);
         gl.uniform3fv(tint,env.tint);
         gl.uniform3fv(bounce,env.bounce);
@@ -323,16 +414,20 @@
       gl.viewport(0,0,768,768);
       gl.uniform1i(pass,1);
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.drawElements(gl.TRIANGLES,model.count,gl.UNSIGNED_INT,0);
+      gl.drawElements(gl.TRIANGLES,count,model.type,offset);
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.bindTexture(gl.TEXTURE_2D,shadow);
-      const resolution=env?.compact?416:env?.low?480:canvas.width;
+      // Acotar también la superficie de intercambio. Reducir sólo el área
+      // de dibujo sigue obligando a algunos equipos a copiar 640 × 640.
+      const side=env?.low?448:640;
+      if(canvas.width!==side) canvas.width=canvas.height=side;
+      const resolution=env?.compact?416:side;
       gl.viewport(0,0,resolution,resolution);
       gl.uniform1i(pass,0);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      gl.drawElements(gl.TRIANGLES,model.count,gl.UNSIGNED_INT,0);
+      gl.drawElements(gl.TRIANGLES,count,model.type,offset);
       gl.uniform1i(contour,1);
-      gl.drawElements(gl.TRIANGLES,model.count,gl.UNSIGNED_INT,0);
+      gl.drawElements(gl.TRIANGLES,count,model.type,offset);
       gl.uniform1i(contour,0);
       if(env?.target && !env.compact) {
         vegetation??=IB.grassRenderer(gl,link,projection,canopy);
@@ -346,7 +441,7 @@
       if(env?.target) {
         // El suelo va al lienzo inferior. La silueta que se usa en las
         // caricias conserva la transparencia, incluso bajo las alas.
-        const density=env.compact?.34:env.low?1.17:1.76;
+        const density=env.compact?.34:env.low?1:1.76;
         const w=Math.min(canvas.width,Math.ceil(s.w*density));
         const h=Math.min(canvas.height,Math.ceil((s.h-env.top)*density));
         gl.bindVertexArray(null);
@@ -384,14 +479,23 @@
         canvas.width=canvas.height=640;
         gl=canvas.getContext('webgl2',{alpha:true,antialias:true});
         if (!gl) { disabled=true; return false; }
-        canvas.addEventListener('webglcontextlost',event=>event.preventDefault());
-        canvas.addEventListener('webglcontextrestored',()=>{ render=null; });
+        canvas.addEventListener('webglcontextlost',event=>{
+          event.preventDefault();
+          render=null;
+        });
+        canvas.addEventListener('webglcontextrestored',()=>{
+          render=null;
+          disabled=false;
+        });
       }
       if (gl.isContextLost()) return false;
       render ??= pipeline(canvas,gl);
       render(ctx,species,stage,s);
-      return true;
+      return !gl.isContextLost();
     } catch (error) {
+      // Si se interrumpe durante la compilación o al cargar otra especie,
+      // permitir que la restauración reconstruya también sus materiales.
+      if(gl?.isContextLost()) return false;
       console.warn('Se usará el dibujo articulado.',error);
       disabled=true;
       return false;

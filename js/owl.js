@@ -2,7 +2,7 @@
   const {sin,cos,abs,PI}=Math;
   const {quat:q}=glMatrix;
   const sides=[-1,1];
-  const walnut=[29,28,55],cream=[249,234,201],ice=[144,201,253];
+  const walnut=[43,50,73],cream=[255,233,188],ice=[142,188,198];
 
   // El eje local X recorre el ala desplegada. En reposo el hombro la lleva
   // al costado, el codo hacia la cola y la muñeca recoge las primarias.
@@ -34,10 +34,11 @@
         return pos(x,h,z).concat(w,w*.32);
       });
       tube(rows,[0,1,0],attach,(_,u,a)=>{
-        const t=u-.055*sin(a*2*PI);
+        const t=u-.055*sin(a*2*PI)+.028*cos(a*6*PI);
         let shade=blend(base,tip,smooth(t,.54,.91));
-        if(stripe) shade=blend(shade,ice,smooth(t,.591,.657)*smooth(t,.75,.698));
-        return shade;
+        if(stripe) shade=blend(shade,ice,.68*smooth(t,.545,.649)*smooth(t,.75,.698));
+        const shaft=smooth(abs(cos(a*2*PI)),.21,.04);
+        return blend(shade,cream,.19*shaft+.28*smooth(u,.874,.937));
       },0,14,3);
     }
     // El borde de las coberteras cubre las raíces de las primarias.
@@ -67,7 +68,7 @@
   function owlFace(mesh,head,age,coat) {
     const {bone,portrait,mound,blend,smooth,tube}=mesh;
     const [,y,z]=head.pivot;
-    const scale=.862-.097*age;
+    const scale=.839-.087*age;
     const pos=(a,b,c)=>[scale*a,y+scale*b,z+scale*c];
     portrait(head,head.pivot,[151*scale,126*scale,118*scale],13,[
       [-1,0,0,.096],[-.936,.368,.37,.09],[-.819,.612,.612,.046],[-.631,.778,.813,.02],
@@ -77,8 +78,8 @@
       +.117*mound(x-.42,h-.025,.22,.196)+.071*mound(x,h+.21,.16,.37)
       +.069*mound(x-.419,h-.293-.31*(x-.42),.521,.129),(x,h,b)=>{
         const side=abs(x)/(Math.hypot(x,b)||1);
-        const tuft=side**6*(.152*mound(h+.198,0,.078,1)+.222*mound(h+.424,0,.079,1));
-        return [x+Math.sign(x)*tuft,h-tuft*.62,b-tuft*.48];
+        const tuft=side**5*(.075*mound(h+.188,0,.118,1)+.109*mound(h+.408,0,.124,1));
+        return [x+Math.sign(x)*tuft,h-tuft*.64,b-tuft*.52];
       });
     const beak=bone('pico',head,pos(0,-29,116));
     const lower=bone('mandíbula',beak,pos(0,-45,122));
@@ -97,16 +98,17 @@
       const crest=bone('penacho '+d,head,pos(d*88,65,21));
       const tuft=(x,h,b,a,r)=>pos(x*d,h,b).concat(a*scale,r*scale);
       for(let i=0;i<(age===1?3:2);i++) {
-        const rise=38*age-43*i;
-        const span=age*39+i*8;
+        const rise=34*age-36*i;
+        const span=age*22+i*12;
         tube([tuft(52+7*i,54-15*i,36-11*i,27,26),tuft(87+10*i,72-21*i,28-23*i,33,38),
-          tuft(124+span*.43,93+rise*.69,3-21*i,32,28),
-          tuft(161+span*.77,109+rise*.88,-28-i*26,19,13),
-          tuft(192+span,154+rise,-79-i*31,.15,.15)],[0,0,1],crest,(_,u,a)=>{
+          tuft(120+span*.43,98+rise*.69,9-21*i,29,25),
+          tuft(143+span*.77,134+rise*.88,-16-i*26,15,12),
+          tuft(156+span,164+rise,-55-i*31,.15,.15)],[0,0,1],crest,(_,u,a)=>{
             const down=blend(coat,walnut,smooth(u,.14,.53));
-            const band=smooth(sin(a*PI*2),.52+u*.36,.76+u*.22)*smooth(u,.877,.705);
-            let hue=blend(down,i?ice:cream,band);
-            return blend(hue,ice,age*smooth(u,.689,.72)*smooth(u,.823,.792));
+            const edge=u+.036*sin(a*8*PI);
+            const band=smooth(sin(a*PI*2),.52+u*.36,.76+u*.22)*smooth(edge,.873,.69);
+            const gold=blend(cream,[198,112,54],smooth(u,.34,.71));
+            return blend(down,i?ice:gold,band);
           },0,22,5);
       }
       return s=>crest.rotate(-s.listen*.15,0,-d*(.023+.26*s.tuck+.16*s.pet+.144*s.listen));
@@ -153,7 +155,7 @@
     const neck=bone('cuello',body,[0,h-66,9]);
     const head=bone('cráneo',neck,[0,h,36]);
     const tail=bone('rectrices',body,[0,124,-77]);
-    const coat=blend([83,95,148],[53,59,105],age);
+    const coat=blend([95,123,150],[58,78,107],age);
     loft('y',[[0,53,-28,1,1],[0,64,-27,52,47],[0,81,-22,78,68],
       [0,119,-15,94,83],[0,y,1,106,99],[0,y+54,9,116,106],
       [0,h-30,18,89,79],[0,h+21,25,1,1]],t=>[body,neck,smooth(t,5,7)],
@@ -161,6 +163,15 @@
         const pale=smooth(p[2],-18,39)*smooth(abs(p[0]),106,76);
         return blend(coat,cream,pale);
       },4,48,5);
+    // Los remates de la gola nacen dentro del pecho y se superponen
+    // en escamas. Las puntas acompañan al esternón incluso en planeo.
+    for(let i=-3;i<=3;i++) {
+      const x=i*28, dy=abs(i)*6, z=107-i*i*3.56;
+      const row=(dx,h,b,w,r)=>[x+dx*i,y+h+dy,z+b,w,r];
+      tube([row(-2,71,-34,12,8),row(0,49,-12,24,14),row(1,29,1,22,10),
+        row(1,9,7,14,7),row(.1,-2,6,.2,.2)],[0,0,1],body,
+        (_,u)=>blend(walnut,coat,u),4,14,4);
+    }
     for(let i=-2;i<=2;i++) {
       const z=abs(i)*9;
       tube([[i*9,151,-47,22,10],[i*16,119,-93,25,11],[i*20,89,-146+z,24,10],

@@ -11,6 +11,7 @@
     const age=Number(sprite.style.getPropertyValue('--s'));
     const explore=home || stage.dataset.explore==='true';
     const banner=home && document.getElementById('companion');
+    const expand=!home && stage.querySelector('.scene-expand');
     let motion;
     const s=IB.newMotion(actor);
     s.stationary=!explore;
@@ -110,12 +111,13 @@
         s.bladeMemory=[];
         footVolume=s.volume;
       }
-      const ceiling=banner ? banner.offsetTop+banner.offsetHeight+3 : 0;
+      const bar=banner || (expand?.getAttribute('aria-expanded')==='true' && expand);
+      const ceiling=bar ? bar.offsetTop+bar.offsetHeight+3 : 0;
       Object.assign(s,{w,h,base,width,ceiling,slope:world.slope});
       s.light=stage.dataset.light || IB.daylight(new Date().getHours());
       IB.advanceHabitat(s,actor,elapsed,now);
       world.prepare(s);
-      const resolution=s.environment.low && s.volume?560:832;
+      const resolution=s.environment.low && s.volume?448:832;
       if(ctx.canvas.width!==resolution) ctx.canvas.width=ctx.canvas.height=resolution;
       s.volume=IB.drawAnimal3D(ctx,actor.species,sprite.dataset.stage,s);
       if(!s.volume && ctx.canvas.width!==832) ctx.canvas.width=ctx.canvas.height=832;

@@ -210,9 +210,10 @@ h1, h2, h3, .logo { font-family: var(--display); font-weight: 800; letter-spacin
 
 /* Inicio */
 .cover { margin: calc(-16px - env(safe-area-inset-top)) -16px 18px; padding: calc(40px + env(safe-area-inset-top)) 16px 72px; text-align: center;
-  background: linear-gradient(rgba(243,236,220,0) 60%, var(--bg)), url(../img/fondo-dehesa.webp) 50% 22% / cover; }
-.logo { font-size: 60px; margin: 0; color: #fffaf0; line-height: 1; text-shadow: 0 2px 14px rgba(28,52,82,.65); }
-.tagline { margin: 6px 0 0; color: #fffaf0; font-weight: 700; font-size: 18px; text-shadow: 0 1px 8px rgba(28,52,82,.9); }
+  background: linear-gradient(transparent 62%, var(--bg)), linear-gradient(#21374622, #18394c75 57%, #17333900 84%),
+    url(../img/valle-monte.webp) 50% 11% / cover; }
+.logo { font-size: 60px; margin: 0; color: #fffaf0; line-height: 1; text-shadow: 0 2px 2px #172a3d78, 0 2px 14px #1c3452ba; }
+.tagline { margin: 6px 0 0; color: #fffaf0; font-weight: 700; font-size: 18px; text-shadow: 0 1px 3px #162b37,0 1px 8px #1c3452; }
 #screen-start h2 { font-size: 24px; }
 .species-card { border-width: 2px; padding: 0 0 12px; overflow: hidden; }
 .species-card > :not(.portrait) { margin-left: 6px; margin-right: 6px; }
@@ -302,9 +303,7 @@ details.server summary { font-size: 14px; }
 .log-btn svg { display: block; width: 100%; }
 .result .sprite { width: 190px; margin: 14px auto; }
 
-.arena { position: relative; border-radius: 14px; overflow: hidden; background-size: cover; background-position: 50% 75%; padding: 8px 8px 21px; display: grid; gap: 0; }
-/* Los dos luchadores deben quedar entre los bordes de la repisa de roca. */
-.arena[data-biome=buho] { background-size: auto 354%; background-position: 50% 79%; }
+.arena { position: relative; border-radius: 14px; overflow: hidden; background-size: cover; background-position: 50% 71%; padding: 8px 8px 21px; display: grid; gap: 0; }
 .fighter, .fighter.player { background: none; padding: 0; align-items: flex-end; gap: 6px; }
 .fighter.player { margin-top: -47px; }
 .f-info { background: rgba(251,247,236,.94); border-radius: 10px; padding: 6px 10px; font-size: 16px; position: relative; z-index: 1; min-width: 0; }
@@ -442,6 +441,10 @@ details.server summary { font-size: 14px; }
   background: radial-gradient(ellipse farthest-corner at 50% 52%, #29243800 58%, #17162733 86%, #1513266e),
     linear-gradient(#39334300 80%, #17162156);
 }
+.habitat-firefly {
+  position: absolute; z-index: 2; pointer-events: none; left: -24px; top: -24px; width: 48px; height: 48px;
+  background: radial-gradient(circle closest-side, #fffde0 7%, #ffe56ad9 11%, #ffcf4966 26%, #ff962700);
+}
 .album-actor { position: relative; z-index: 1; pointer-events: none; }
 .album-scene[data-explore=false] { touch-action: pan-y; }
 .album-actor, .sprite-holder { transform-origin: 50% 100%; }
@@ -468,6 +471,40 @@ details.server summary { font-size: 14px; }
 @media (max-width: 375px) {
   .scene-controls button { font-size: 14px; padding: 6px 7px; }
 }
+.scene-expand {
+  position: absolute; z-index: 4; top: 6px; right: 6px; width: 40px; height: 40px;
+  display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
+  background: rgba(255,251,238,.91); color: var(--ink); box-shadow: 0 2px 6px #38281429;
+}
+.scene-expand .icon { width: 21px; height: 21px; }
+/* Las dos barras quedan fuera del recorrido de la criatura. */
+.landscape-view { padding: 0; background: #192f30; }
+.landscape-view .overlay-panel {
+  height: 100%; max-width: max(540px, 130dvh); padding: 0; border-radius: 0; overflow: hidden;
+}
+.landscape-view :is(.close, .album h2, .album-caption, .album-bond, .album-scene ~ .switcher),
+#overlay.landscape-view .album-special { display: none; }
+.landscape-view .album-scene { position: absolute; inset: 0; height: auto; margin: 0; border-radius: 0; }
+.landscape-view .scene-expand {
+  top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
+  width: 44px; height: 44px;
+}
+.landscape-view .switcher:first-of-type {
+  position: absolute; top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left));
+  right: calc(65px + env(safe-area-inset-right)); z-index: 4; max-width: 348px; min-height: 44px;
+  border-radius: 24px; padding: 3px; background: rgba(255,251,238,.91); box-shadow: 0 2px 6px #38281429;
+}
+.landscape-view .switcher:first-of-type button {
+  border-radius: 22px; color: var(--ink); min-height: 38px; padding: 2px 4px; font-size: clamp(14px,4.1vw,17px);
+}
+.landscape-view .switcher:first-of-type button:first-child { flex-grow: 1.4; }
+.landscape-view .switcher:first-of-type button[aria-pressed=true] { color: #fff; background: var(--accent-2); }
+.landscape-view .album-actor {
+  width: min(74%, 402px, max(120px, calc(100dvh - 161px - env(safe-area-inset-top) - env(safe-area-inset-bottom))));
+  margin-bottom: max(calc(80px + env(safe-area-inset-bottom)), 18dvh);
+}
+.landscape-view .scene-controls { bottom: calc(15px + env(safe-area-inset-bottom)); }
+.landscape-view .scene-controls button { min-height: 42px; padding-inline: 16px; font-size: 16px; }
 @media (prefers-reduced-motion: reduce) {
   .habitat-front, .habitat-base, .habitat-back, .album-light, .album-roam { display: none; }
 }

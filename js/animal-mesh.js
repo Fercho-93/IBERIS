@@ -69,7 +69,7 @@
   const mound=(x,y,w,h)=>exp(-((x/w)**2+(y/h)**2));
 
   IB.animalMesh=()=>{
-    const rig=skeleton(), data=[], indices=[];
+    const rig=skeleton(), data=[], indices=[], coarse=[];
     // Posición, normal, pigmento sRGB, material y pesos de piel.
     function vertex(p,n,col,id,joints) {
       const [a,b=a,w=0]=joints;
@@ -100,8 +100,21 @@
         const col=typeof color==='function' ? color(p,j/rings,i/steps) : color;
         const joints=typeof weights==='function' ? weights(j/subdiv,p) : [weights];
         vertex(p,n,col,id,joints);
-        if(j<rings) indices.push(start+k,start+next,start+k+steps,start+next,start+next+steps,start+k+steps);
       }
+      // Dos niveles de detalle sobre los mismos vértices y pesos. El segundo
+      // conserva los extremos y el cierre de cada anillo, incluso en las
+      // piezas con un número impar de segmentos.
+      function join(list,around,along) {
+        for(let j=0;j<rings;j+=along) {
+          const a=start+j*steps,b=start+Math.min(j+along,rings)*steps;
+          for(let i=0;i<steps;i+=around) {
+            const next=i+around<steps?i+around:0;
+            list.push(a+i,a+next,b+i,a+next,b+next,b+i);
+          }
+        }
+      }
+      join(indices,1,1);
+      join(coarse,steps>=16?2:1,subdiv>=3?2:1);
     }
     // Anillos perpendiculares a la curva para cuernos, colas y plumas.
     // La guía fija el lado ancho y evita que las secciones giren entre sí.
@@ -144,7 +157,9 @@
       });
     }
     function finish(animate) {
-      return {...rig,vertices:new Float32Array(data),indices:new Uint32Array(indices),animate};
+      const vertices=new Float32Array(data);
+      const Format=vertices.length/13<=65535?Uint16Array:Uint32Array;
+      return {...rig,vertices,indices:new Format(indices),coarse:new Format(coarse),animate};
     }
     return {...rig,loft,oval,tube,portrait,finish,mix,blend,smooth,mound};
   };

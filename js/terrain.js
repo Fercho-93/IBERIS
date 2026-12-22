@@ -4,6 +4,29 @@
   const {sin,abs,exp,PI}=Math;
   const unit=x=>Math.max(0,Math.min(1,x));
 
+  // La velocidad de la brisa y su integral comparten fase en el molino,
+  // las flores y la hierba. La posición no depende del ritmo de fotogramas.
+  IB.breeze=t=>({
+    wind:.72+.25*Math.cos(.57*t)+.18*Math.cos(1.34*t),
+    travel:.72*t+.25/.57*sin(.57*t)+.18/1.34*sin(1.34*t)
+  });
+
+  // La luciérnaga vuela junto a las flores más cercanas. Pasar su posición
+  // del claro al espacio del modelo mantiene la luz en su sitio al caminar,
+  // girar o volar. La altura del cuerpo se descuenta una sola vez.
+  IB.firefly=(s,night)=>{
+    const {w,t,width,base,size,slope}=s;
+    const x=w*(.5+.343*sin(t*.58-.49)+.042*sin(2.07*t));
+    const floor=base+width*(.091+.014*sin(1.78*t));
+    const altitude=width*(.342+.119*sin(1.36*t-.7)+.043*sin(2.8*t));
+    const y=floor-altitude;
+    const power=night*(.66+.23*sin(2.92*t)+.11*sin(5.41*t));
+    const d=(floor-s.ground)*480/(size*slope);
+    const z=2*d/(1+Math.sqrt(1+.00104*d));
+    const scale=size/480*(1+.00026*z);
+    return {x,y,floor,power,point:[(x-s.x)/scale,(s.ground-s.flight-y)/scale+slope*z,z,power]};
+  };
+
   IB.sceneLight=(s,last,sleeping=false)=>{
     const fade=last ? 1-exp(-s.dt*3.4) : 1;
     const change=(old,target)=>old+(Number(target)-old)*fade;
@@ -12,10 +35,10 @@
     const day=1-night-warm;
     const sunX=s.owl?-.35*day-.68*warm+.46*night:-.57*day-1.08*warm+.67*night;
     const sunZ=s.owl?-.208-.103*warm:.97+.12*warm-.14*night;
-    const bounce=s.bull?[.22,.142,.041]:s.owl?[.126,.165,.117]:[.163,.158,.058];
-    return {night,warm,day,sunX,sunZ,bounce,
-      shade:(s.owl?.68:s.bull?.36:.52)*(1-.58*night),
-      tint:[.992+warm*.095-night*.413,.994-warm*.085-night*.258,.978-warm*.22+night*.025],
+    const bounce=s.bull?[.236,.179,.063]:s.owl?[.149,.201,.102]:[.194,.197,.068];
+    return {night,warm,day,sunX,sunZ,bounce,...IB.breeze(s.t||0),
+      shade:(s.owl?.7:s.bull?.38:.47)*(1-.58*night),
+      tint:[.992+warm*.046-night*.48,.994-warm*.126-night*.323,.978-warm*.242-night*.036],
       mist:.022+s.depth*(.098+.057*night)+.075*s.flight/s.h,
       top:Math.max(0,Math.floor(s.base-.16*s.h-.21*s.width))};
   };
@@ -89,7 +112,7 @@
     const center=x-(owl?0:sin(yaw)*size*.038);
     const radius=owl?.36:.325+.222*abs(sin(yaw));
     ctx.globalAlpha=exp(-6*altitude);
-    glow(ctx,center,ground,size*radius,size*.096,'#251a17b9');
+    glow(ctx,center,ground,size*radius,size*.094,'#2c2d26b3');
     // El búho duerme erguido. Sólo los cuadrúpedos apoyan la grupa.
     const fold=owl?0:Math.max(rest,sit*.78);
     if(fold>.01) {

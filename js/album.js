@@ -16,7 +16,7 @@
       <p>${next}</p></section>`;
   }
 
-  IB.album = (box, c, explore = false) => {
+  IB.album = (box, c, explore = false, expanded = false) => {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     if (reduced.matches) explore = false;
     const lights = { dia: 'Día', dorado: 'Ocaso', noche: 'Noche' };
@@ -28,6 +28,7 @@
       <h2>Evoluciones</h2>
       ${switcher(Object.fromEntries(Object.entries(IB.SPECIES).map(([id, sp]) => [id, sp.nombre])), 'animal')}
       <div class="album-scene">
+        <button class="scene-expand" type="button"></button>
         <div class="album-actor"></div>
         <div class="scene-controls">
           <button class="album-roam">Explorar</button>
@@ -51,6 +52,26 @@
     };
 
     const scene = box.querySelector('.album-scene');
+    const overlay = box.closest('.overlay');
+    const expand = scene.querySelector('.scene-expand');
+    // Ampliar el mismo escenario conserva la postura, el giro y la luz.
+    // También funciona en las aplicaciones web de iOS sin la API Fullscreen.
+    function resize(large) {
+      expanded = large;
+      overlay.classList.toggle('landscape-view', large);
+      expand.innerHTML = IB.icon(large ? 'reducir' : 'ampliar');
+      expand.setAttribute('aria-label', large ? 'Volver a Evoluciones' : 'Ampliar paisaje');
+      expand.setAttribute('aria-expanded', large);
+    }
+    expand.onclick = () => resize(!expanded);
+    function escape(event) {
+      if (event.key === 'Escape' && expanded) {
+        resize(false);
+        expand.focus();
+      }
+    }
+    resize(expanded);
+    document.addEventListener('keydown', escape);
     scene.onpointermove = event => IB.lookAt(actor, event);
     const roam = box.querySelector('.album-roam');
     const lighting = box.querySelector('.album-light');
@@ -119,5 +140,9 @@
       draw();
     };
     draw();
+    return () => {
+      document.removeEventListener('keydown', escape);
+      overlay.classList.remove('landscape-view');
+    };
   };
 })();

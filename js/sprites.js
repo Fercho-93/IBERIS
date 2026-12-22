@@ -10,13 +10,15 @@
   };
 
   // Paisaje de cada especie
-  IB.scene = (especie) => `img/fondo-${IB.SPECIES[especie].paisaje}.webp`;
+  IB.scene = (especie) => `img/valle-${IB.SPECIES[especie].paisaje}.webp`;
 
   // Descarga por adelantado los estados de una criatura para que el cambio sea inmediato.
   IB.preloadArt = (especie, stage) => ['feliz', 'normal', 'triste', 'dormido', 'enfermo'].forEach((m) => { new Image().src = `img/${especie}-${stage}-${m}.webp`; });
 
   // Iconos de línea (24x24)
   const ICONS = {
+    ampliar: '<path d="M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6"/>',
+    reducir: '<path d="M4 10h6V4M14 4v6h6M20 14h-6v6M10 20v-6H4"/>',
     comer: '<path d="M4 13h16a8 8 0 0 1-5 7H9a8 8 0 0 1-5-7z"/><path d="M8 9c0-2 2-2 2-4M13 9c0-2 2-2 2-4"/>',
     jugar: '<circle cx="12" cy="12" r="8.5"/><path d="M5.5 6.5c4 3 4 8 0 11M18.5 6.5c-4 3-4 8 0 11"/>',
     lavar: '<path d="M12 3.5c4 5 6 7.500 6 10.500a6 6 0 0 1-12 0c0-3 2-5.500 6-10.500z"/><path d="M9.500 14.500a2.800 2.800 0 0 0 2.500 2.500"/>',

@@ -114,29 +114,58 @@
     }
   }
 
-  function drift(ctx,s,i) {
-    const {w,h,t,owl,bull}=s;
+  // Semillas, hojas o pétalos. Cada pieza cae hacia un punto fijo del
+  // terreno. Si el animal pasa por detrás, la pieza le cruza por delante.
+  function drift(back,front,s,i) {
+    const {w,h,t,owl,bull,base}=s;
     const {oval}=IB.sceneArt;
-    const f=(t/(12+i*4.3)+i*.37)%1;
-    const x=w*(.053+i*.28+f*.24)+26*sin(f*12+i);
-    const y=h*(.13+.73*f);
-    const air=s.spread*Math.max(0,1-abs(s.x-x)/s.size);
+    const {warm,night,travel}=s.environment;
+    const period=10.4+i*1.83;
+    const f=(t/period+i*.279+.172)%1;
+    const rise=unit(f/.78), fall=.87*rise+.13*rise*rise;
+    const end=base+(.058-.059*i)*h;
+    const z=1.08-.137*i;
+    const sway=sin(14*rise+i)*.047+cos(23*rise)*.009;
+    const dx=(.19+.108*z)*fall+.039*sin(travel*1.9+i)*sin(PI*rise);
+    const start=bull?.45+i*.14:.036+i*.133;
+    const x=w*(start+sway+dx);
+    const y=end*fall+.061*h*(1-fall)+5*sin(26*rise)*sin(PI*rise);
+    const wave=s.spread*unit(1-abs(s.x-x)/s.size);
+    const step=s.weight*unit(1-abs(s.x-x)/(.5*s.size))*unit(1-abs(end-s.ground)/(.16*s.size));
+    const air=wave*unit(1-abs(y-s.ground+s.flight)/s.size)+step*fall;
+    const ctx=end>s.ground?front:back;
+    const opacity=(1-.54*night)*unit(f*9)*unit((1-f)*9);
+    const v=x+air*(x-s.x)*.46, u=y-air*(12+7*sin(t*4.1));
+    if(fall>.66) {
+      back.globalAlpha=.31*opacity*unit((fall-.66)*3.);
+      oval(back,v-(end-u)*s.environment.sunX,end,5*z,1.3*z,'#3b4634');
+      back.globalAlpha=1;
+    }
     ctx.save();
-    ctx.translate(x+air*(x-s.x)*.34,y-air*15);
-    ctx.rotate(1.34*sin(t*2.21+i));
-    ctx.globalAlpha=(.64-.48*s.environment.night)*Math.min(1,f*9,(1-f)*12);
+    ctx.translate(v,u);
+    ctx.rotate((1-.87*rise**5)*sin(t*2.39+i)*1.76-i*.29);
+    const turn=.24+.76*abs(cos(t*2.14+i));
+    ctx.scale(z,z*(rise===1?.4:turn));
+    ctx.globalAlpha=opacity;
     if(bull) {
-      oval(ctx,0,0,.81,4.9,'#edc576',.53);
-      oval(ctx,3,-4,.56,6,'#ffeaba',.63);
-    } else {
-      ctx.scale(1,.21+.79*abs(cos(t*2.14+i)));
+      oval(ctx,0,0,1.2,5.2,night>.5?'#9fa0a8':'#e7bd53',.53);
+      oval(ctx,3,-4,.71,6,night>.5?'#c6c1bd':'#ffeaba',.63);
+    } else if(owl) {
       ctx.beginPath();ctx.moveTo(-5.4,0);
       ctx.quadraticCurveTo(-.41,-5.4,6.4,.31);
       ctx.quadraticCurveTo(1.21,4.76,-5.4,0);
-      ctx.fillStyle=owl?'#beb859':'#a7a339';
+      ctx.fillStyle=night>.5?'#8f9365':'#b9bc51';
       ctx.fill();
       ctx.beginPath();ctx.moveTo(-7.3,.16);ctx.lineTo(5,0);
       ctx.lineWidth=.64;ctx.strokeStyle='#ffdc7f';ctx.stroke();
+    } else {
+      ctx.beginPath();ctx.moveTo(-5,.61);
+      ctx.quadraticCurveTo(1.3,-5.8,5.1,-1.7);
+      ctx.lineTo(4.44,-.13);ctx.lineTo(5.5,.4);
+      ctx.quadraticCurveTo(3.21,4.47,-5,.61);
+      ctx.fillStyle=night>.5?'#9cafd1':warm>.5?'#ffd3ac':'#ffdfd3';
+      ctx.fill();
+      oval(ctx,-.7,1.23,3.8,.85,night>.5?'#81689a':'#efa0a2',.11);
     }
     ctx.restore();
   }
@@ -157,7 +186,9 @@
     // reloj de vegetación ni eventos de exploración en esa modalidad.
     const plate=layer(stage,still?'still':'base');
     const back=still?plate:layer(stage,'back'), front=still?plate:layer(stage,'front');
+    let spark;
     const destroy=()=>{
+      spark?.remove();
       plate?.canvas.remove();
       if(!still) { back?.canvas.remove(); front?.canvas.remove(); }
     };
@@ -175,7 +206,6 @@
     function prepare(s) {
       const {w,h}=s;
       const dpr=Math.min(window.devicePixelRatio || 1,2);
-      resizeLayer(plate,w,h,dpr);
       if(!still) {
         // Adaptar sólo los efectos si hay varios fotogramas lentos. Un
         // cambio de pestaña (dt=0) o una pausa aislada no baja la calidad.
@@ -189,9 +219,11 @@
           ctx.clearRect(0,0,w,h);
         }
       }
+      resizeLayer(plate,w,h,low?1:dpr);
       const env=s.environment=IB.sceneLight(s,still?null:last,stage.classList.contains('night'));
       env.target=back;
       env.low=low;
+      if(!still && env.night>.01) env.firefly=IB.firefly(s,env.night);
       last=env;
       if(still) dimensions={w,h};
       const key=[w,h,dpr,s.base].join('/');
@@ -207,10 +239,29 @@
       soil(back,front,s);
       const perches=flowers(front,s);
       if(!still) {
-        drift(back,s,0);
-        drift(back,s,1);
+        const count=s.bull?2:s.owl?3:5;
+        for(let i=0;i<count;i++) drift(back,front,s,i);
         visitor(back,front,s,perches);
         motes(back,front,s,flecks);
+        const fly=s.environment.firefly;
+        if(fly) {
+          // Un punto en primer plano incluso si el dispositivo compone
+          // la pradera en una única capa detrás del animal.
+          if(!spark) {
+            spark=document.createElement('span');
+            spark.className='habitat-firefly';
+            spark.setAttribute('aria-hidden','true');
+            stage.append(spark);
+          }
+          spark.style.transform='translate('+fly.x+'px,'+fly.y+'px)';
+          spark.style.opacity=fly.power;
+          back.globalAlpha=fly.power*unit(1.25-(fly.floor-fly.y)*2.7/s.width);
+          IB.sceneArt.glow(back,fly.x,fly.floor,s.width*.189,s.width*.038,'#ffb32a9a');
+          back.globalAlpha=1;
+        } else if(spark) {
+          spark.remove();
+          spark=null;
+        }
       }
       if(!s.volume && s.environment.night>.01) {
         front.globalAlpha=s.environment.night*.28;

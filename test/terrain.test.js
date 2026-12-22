@@ -19,18 +19,69 @@ function state(species='lince') {
   return {s,actor};
 }
 
-test('la cámara mantiene todo el recorrido dentro del prado o de la repisa',()=>{
+test('la cámara deja el recorrido en la hierba a cualquier distancia y tamaño de pantalla',()=>{
   for(const [w,h,base] of [[320,230,198],[393,532,456],[430,664,588],[337,305,246],
-    [270,216,157],[500,860,784],[700,340,295]]) {
-    for(const owl of [true,false]) {
-      const {top,left,fullWidth,fullHeight}=IB.scenicView({w,h,base,owl});
+    [270,216,157],[500,860,784],[700,340,295],[393,803,658],[430,932,764],[320,736,603]]) {
+    for(const species of ['lince','toro','buho']) {
+      const {top,left,fullWidth,fullHeight,meadow}=IB.scenicView({w,h,base,
+        owl:species==='buho',bull:species==='toro'});
       assert.ok(left<=-12 && left+fullWidth>=w+12);
-      assert.ok(top<=0 && top+fullHeight>=h);
-      const far=(base-.16*h-top)/fullHeight;
-      const close=(base-top)/fullHeight;
-      assert.ok(far>=(owl?.697:.582)-1e-6);
-      assert.ok(close<=(owl?.82:.81));
+      assert.ok(top<=0 && top+fullHeight+meadow>=h);
+      near(fullHeight/fullWidth,1.5);
+      const horizon=top+.47*fullHeight;
+      const foreground=top+.79*fullHeight+meadow;
+      assert.ok(base-.16*h>=horizon+10);
+      assert.ok(base<=foreground+1e-6);
+      if(h>=w) {
+        // Quedan en cuadro hasta el extremo de la vela y el agua del salto.
+        const [start,end]=species==='toro'?[.143,.321]:species==='buho'?[.749,.91]:[.176,.879];
+        assert.ok(left+start*fullWidth>=8 && left+end*fullWidth<=w-8);
+      }
     }
+  }
+});
+
+test('la velocidad compartida por los tallos y las aspas es la derivada de su recorrido',()=>{
+  const dt=1e-4;
+  for(let t=0;t<310;t+=.237) {
+    const flow=IB.breeze(t);
+    assert.ok(flow.wind>0 && flow.wind<=1.16);
+    near(flow.wind,(IB.breeze(t+dt).travel-IB.breeze(t-dt).travel)/(2*dt));
+  }
+});
+
+test('el reflejo de la luciérnaga coincide con su posición incluso durante un vuelo',()=>{
+  const {s}=state('buho');
+  for(let t=0;t<27;t+=.37) {
+    s.t=t;
+    const ref=IB.firefly(s,1);
+    for(const depth of [0,.5,1]) {
+      s.size=s.width*(1-.41*depth);
+      s.x=91+177*depth;
+      s.ground=s.base-depth*.16*s.h;
+      s.flight=s.size*.4*Math.abs(Math.sin(t));
+      const {x,y,floor,point:[px,py,z,power]}=IB.firefly(s,.7);
+      const scale=s.size/480*(1+z*.00026);
+      near(s.x+px*scale,x);
+      near(s.ground-s.flight-(py-s.slope*z)*scale,y);
+      near(s.ground+s.slope*z*scale,floor);
+      near(x,ref.x);
+      near(y,ref.y);
+      near(power,.7*ref.power);
+      assert.ok(power>0 && power<=.7 && x>0 && x<s.w && y<floor);
+    }
+  }
+});
+
+test('el pincel del pelaje se reconstruye al recuperar el contexto sin variar de dibujo',()=>{
+  const brush=IB.brushTexture();
+  assert.equal(brush.length,128*128*3);
+  assert.deepEqual(brush,IB.brushTexture());
+  for(let channel=0;channel<3;channel++) {
+    const values=brush.filter((v,k)=>k%3===channel);
+    const avg=values.reduce((sum,v)=>sum+v,0)/values.length;
+    assert.ok(avg>110 && avg<145);
+    assert.ok(Math.max(...values)-Math.min(...values)>160);
   }
 });
 

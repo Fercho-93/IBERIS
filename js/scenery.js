@@ -19,23 +19,23 @@
     return g;
   }
 
-  // La meseta del búho empieza al 69 % de su paisaje. Incluso al fondo
-  // del recorrido debe quedar piedra bajo las garras en pantallas altas.
-  IB.scenicView=s=>{
-    const {w,h,base,owl}=s;
-    const floor=owl?.817:.784;
-    const fullHeight=Math.max((w+28)*1280/720,(base+6)/floor,h*1.04,
-      .16*h/(floor-(owl?.697:.582)));
-    const fullWidth=fullHeight*720/1280;
-    const anchor=Math.min(floor,(owl?.716:.577)+.302*h/fullHeight);
-    const top=IB.clamp(base-fullHeight*anchor,h-fullHeight-1,0);
-    return {left:(w-fullWidth)/2,top,fullWidth,fullHeight};
+  // El marco del álbum es casi cuadrado y los móviles pueden superar 2:1.
+  // El horizonte y las flores conservan su proporción. En el formato largo
+  // sólo varía la extensión de la hierba baja entre ambos, sin estirar árboles,
+  // edificios ni piedras. Los accesorios lejanos siguen la cámara superior.
+  IB.scenicView=({w,h,base,owl,bull})=>{
+    const fullWidth=Math.max(w+26,Math.min(w*1.18,h*2/3));
+    const fullHeight=fullWidth*1.5;
+    const top=Math.min(0,base-.16*h-.497*fullHeight);
+    const left=IB.clamp((w-fullWidth)*(bull?.39:owl?.68:.58),w-fullWidth+12,-12);
+    const meadow=Math.max(0,h-fullHeight-top,base-top-fullHeight*.79);
+    return {left,top,fullWidth,fullHeight,meadow};
   };
 
   function focus(img,s,dpr) {
     const view=IB.scenicView(s);
-    const {w,h,base,owl}=s;
-    const {left,top,fullWidth,fullHeight}=view;
+    const {w,h}=s;
+    const {left,top,fullWidth,fullHeight,meadow}=view;
     const margin=12, iw=w+2*margin;
     // Un muestreo a baja resolución da el mismo desenfoque óptico en
     // WebKit y en Chromium, sin depender de filtros CSS por fotograma.
@@ -43,44 +43,50 @@
       const ctx=surface(iw*scale,h*scale);
       ctx.scale(ctx.canvas.width/iw,ctx.canvas.height/h);
       ctx.imageSmoothingQuality='high';
-      ctx.drawImage(img,left+margin,top,fullWidth,fullHeight);
+      if(meadow>0) {
+        const a=.47,b=.78,sw=img.naturalWidth,sh=img.naturalHeight;
+        // Las bandas se solapan un píxel para evitar costuras al redondear.
+        ctx.drawImage(img,left+margin,top+meadow,fullWidth,fullHeight);
+        ctx.drawImage(img,0,sh*a,sw,sh*(b-a),left+margin,top+a*fullHeight,
+          fullWidth,(b-a)*fullHeight+meadow+1);
+        ctx.drawImage(img,0,0,sw,sh*a,left+margin,top,fullWidth,a*fullHeight+1);
+      } else ctx.drawImage(img,left+margin,top,fullWidth,fullHeight);
       return ctx;
     }
-    const hills=sample(.62);
+    const hills=sample(Math.min(1.37,dpr));
     const field=sample(Math.min(dpr,2));
-    const fade=gradient(field,h,[
-      [0,'#0001'],[Math.max(0,base/h-.38),'#0001'],
-      [Math.max(0,base/h-.235),'#0008'],[base/h-.156,'#000']]);
-    // Despejar el centro del valle, manteniendo las copas cercanas enfocadas.
+    // La transición pasa por la banda de hierba, por debajo de las tres
+    // orillas. Así el agua y las aspas nunca se ven dobles al caminar.
+    const at=v=>unit((top+fullHeight*v)/h);
     field.globalCompositeOperation='destination-in';
-    field.fillStyle=fade;
+    field.fillStyle=gradient(field,h,[[at(.423),'#0000'],[at(.478),'#000']]);
     field.fillRect(0,0,iw,h);
-    field.globalCompositeOperation='destination-over';
-    const sides=field.createLinearGradient(0,0,iw,0);
-    sides.addColorStop(0,'#000f');
-    sides.addColorStop(owl?.31:.265,'#0000');
-    sides.addColorStop(owl?.73:.79,'#0000');
-    sides.addColorStop(1,'#000a');
-    const edge=sample(1);
-    edge.globalCompositeOperation='destination-in';
-    edge.fillStyle=sides;
-    edge.fillRect(0,0,iw,h);
-    field.drawImage(edge.canvas,0,0,iw,h);
     return {hills:hills.canvas,field:field.canvas,view,margin};
   }
 
-  function atmosphere(ctx,w,h) {
+  function atmosphere(ctx,s) {
+    const {w,h,owl,bull}=s;
     const shade=ctx.createRadialGradient(w*.52,h*.56,0,w*.5,h*.52,Math.hypot(w*.53,h*.55));
     shade.addColorStop(0,'#2d2b3600');
     shade.addColorStop(.58,'#29243800');
     shade.addColorStop(.86,'#17162733');
     shade.addColorStop(1,'#1513266e');
+    // El último sol recorta la sierra. Su altura depende de la pintura,
+    // no del centro de la pantalla ni del panel de controles.
+    const view=IB.scenicView(s);
+    const ridge=view.top+view.fullHeight*(owl?.136:bull?.242:.191);
+    const sky=ctx.createLinearGradient(0,ridge-view.fullHeight*.18,0,ridge+view.fullHeight*.24);
+    sky.addColorStop(0,'#77458655');
+    sky.addColorStop(.24,'#ff778054');
+    sky.addColorStop(.4,'#ffbe6fa6');
+    sky.addColorStop(.62,'#cd716839');
+    sky.addColorStop(1,'#a16a9300');
     return {
-      shade,
-      dusk:gradient(ctx,h,[[0,'#ae7792'],[.46,'#ffb772'],[.79,'#f1bc8a'],[1,'#b67c84']]),
-      blue:gradient(ctx,h,[[0,'#213864'],[.32,'#335292'],[.73,'#476db2'],[1,'#324878']]),
-      haze:gradient(ctx,h,[[0,'#0e214964'],[.51,'#1b38564a'],[1,'#07193576']]),
-      sunset:gradient(ctx,h,[[0,'#cc637137'],[.49,'#ff994629'],[1,'#48264530']]),
+      shade,sky,ridge,
+      dusk:gradient(ctx,h,[[0,'#bc93b9'],[.39,'#ffb689'],[.76,'#ffc471'],[1,'#ba8095']]),
+      blue:gradient(ctx,h,[[0,'#1a3175'],[.31,'#334f9d'],[.73,'#477bc5'],[1,'#2b4484']]),
+      haze:gradient(ctx,h,[[0,'#10174046'],[.51,'#184f7252'],[1,'#0a1a4274']]),
+      sunset:gradient(ctx,h,[[0,'#99437b2d'],[.49,'#ea744527'],[1,'#43204f4e']]),
       foreground:gradient(ctx,h,[[0,'#36364e00'],[.8,'#39334300'],[1,'#17162156']])
     };
   }
@@ -107,12 +113,12 @@
     const {w,h,t,bull}=s;
     const u=((t+2.7)%26)/15;
     if(u>1 || u<=0) return;
-    const flightY=view.top+view.fullHeight*(bull?.301:.254);
+    const flightY=view.top+view.fullHeight*(bull?.198:.139);
     if(flightY<0) return;
     for(let i=0;i<5;i++) {
       const x=w*(.94-u*.64)+abs(i-2)*12+pan;
       const y=flightY+sin(t*.72+i*.32)*7+i*4.8;
-      if(x<w*.37 || x>w*.93 || y>h*.55) continue;
+      if(x<w*.37 || x>w*.93 || y>h*.55 || bull && x>w*.649) continue;
       const wing=sin(9.4*t+i*.83)*2.1-.65;
       ctx.globalAlpha=.72*unit((x/w-.37)*10)*unit((.93-x/w)*11)*(1-s.environment.night);
       ctx.strokeStyle='#393744';
@@ -126,26 +132,24 @@
     ctx.globalAlpha=1;
   }
 
-  function water(ctx,s,view,pan) {
-    if(!view || !s.bull) return;
-    const {t}=s;
-    const {left,top,fullWidth:w,fullHeight:h}=view;
-    for(let i=0;i<25;i++) {
-      const x=left+w*(.561+(i*29%37)*.008)+pan;
-      const y=top+h*(.512+(i*11%21)*.00096)+.7*sin(t*1.46+i);
-      ctx.globalAlpha=(.14+.46*Math.max(0,sin(t*1.85+i*23))**6)*(1-.68*s.environment.night);
-      oval(ctx,x,y,1.3+1.2*sin(t*2+i*14),.52,'#fffaca');
-    }
-    ctx.globalAlpha=1;
-  }
-
   function stars(ctx,s,view,pan) {
-    if(!view || s.owl) return;
+    if(!view) return;
     const {left,top,fullWidth:w,fullHeight:h}=view;
-    for(let i=0;i<92;i++) {
+    const mx=left+pan+w*(s.owl?.733:s.bull?.36:.734);
+    const my=top+h*(s.owl?.091:s.bull?.176:.117);
+    const size=.024*w;
+    if(my>size) {
+      ctx.globalAlpha=s.environment.night;
+      glow(ctx,mx,my,size*4.8,size*4.8,'#b7eeff9c');
+      oval(ctx,mx,my,size,size,'#fff5ce');
+      ctx.globalAlpha*=.43;
+      oval(ctx,mx+size*.39,my-size*.27,size*.23,size*.17,'#e7d8b2');
+      oval(ctx,mx-size*.41,my+size*.48,size*.28,size*.13,'#d7dbc5');
+    }
+    if(!s.owl) for(let i=0;i<92;i++) {
       const u=(i*41%97)/96,v=((i*i*73+19*i+7)%113)/113;
-      if(u<.36 && v>.46) continue;
-      const y=top+h*(s.bull?.329:.277)*v;
+      if(s.bull ? u>.51 || u>.135 && (u<.308 || v<.75) : u<.42 || u>.89 || u<.66 && v<.67) continue;
+      const y=top+h*(s.bull?.216:.162)*v;
       if(y<0) continue;
       ctx.globalAlpha=s.environment.night*(.53+.31*sin(s.t*1.3+i));
       oval(ctx,left+w*u+pan,y,i%7?.64:1,i%7?.64:1,'#f0fcff');
@@ -191,14 +195,19 @@
       }
       if(night>.01) {
         ctx.globalAlpha=night;
-        glow(ctx,.74*w,.12*h,.67*w,.71*h,'#91c7ff60');
-        glow(ctx,.52*w,s.base-.08*h,.52*w,.24*h,'#538cf437');
+        glow(ctx,(s.bull?.36:.74)*w,colors.ridge-.037*h,.6*w,.48*h,'#75adf786');
+        glow(ctx,.52*w,s.base-.09*h,.61*w,.29*h,'#71baf846');
+        if(owl) glow(ctx,.83*w,colors.ridge+h*.22,.28*w,.24*h,'#5bf1e345');
         ctx.globalAlpha=1;
       }
       if(warm>.01) {
         ctx.globalAlpha=warm;
-        glow(ctx,.23*w,.18*h,w*.88,h*.73,'#ffad4ca5');
-        glow(ctx,.25*w,.16*h,w*.47,h*.39,'#fff0a55c');
+        ctx.fillStyle=colors.sky;
+        ctx.fillRect(0,0,w,h);
+        const x=s.bull?.386*w:owl?.29*w:.47*w;
+        glow(ctx,x,colors.ridge,w*.63,h*.41,'#ff9b477c');
+        glow(ctx,x,colors.ridge-h*.022,w*.28,h*.17,'#fff3a49b');
+        glow(ctx,w*.15,h*.41,w*.36,h*.51,'#ff8b4146');
         ctx.globalAlpha=1;
       }
       ctx.globalAlpha=day;
@@ -214,14 +223,14 @@
       const {night,warm,day}=env;
       if(resize || !colors) {
         cache=last=null;
-        colors=atmosphere(plate,w,h);
+        colors=atmosphere(plate,s);
       }
       if(!cache && img.complete && img.naturalWidth) {
         cache=focus(img,s,dpr);
         plate.canvas.dataset.painted='';
         last=null;
       }
-      const motion=IB.clamp((s.u-.5)*27+sin(s.orbit||0)*6,-10,10);
+      const motion=IB.clamp((s.u-.5)*18+sin(s.orbit||0)*4,-8,8);
       pan+=(motion-pan)*(1-exp(-s.dt*2.7));
       // No repetir la composición de alta resolución por un parpadeo o
       // una pisada. El agua, los pájaros y los haces de luz siguen animados.
@@ -233,7 +242,7 @@
       }
       if(env.low) ctx.drawImage(plate.canvas,0,0,w,h);
       swifts(ctx,s,cache?.view,last.pan);
-      water(ctx,s,cache?.view,last.pan);
+      IB.landmarks(ctx,s,cache?.view,last.pan);
       if(night>.01) stars(ctx,s,cache?.view,last.pan);
       if(day+warm>.01) {
         ctx.save();

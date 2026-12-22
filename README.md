@@ -3,7 +3,7 @@
 Juego de mascotas virtuales basadas en la fauna ibérica: **cuida** a tu criatura, **entrénala** con minijuegos y
 **combate en tiempo real** contra las criaturas de otras personas. Objetivo: app móvil para Google Play y App Store.
 
-[Jugar en GitHub Pages](https://fercho-93.github.io/IBERIS/) · [Ver todas las evoluciones](https://fercho-93.github.io/IBERIS/#evoluciones) · [Explorar los hábitats](https://fercho-93.github.io/IBERIS/#habitat)
+[Jugar en GitHub Pages](https://fercho-93.github.io/IBERIS/) · [Ver todas las evoluciones](https://fercho-93.github.io/IBERIS/#evoluciones) · [Explorar los hábitats](https://fercho-93.github.io/IBERIS/#habitat) · [Ver el paisaje a pantalla completa](https://fercho-93.github.io/IBERIS/#paisaje)
 
 La criatura pasa a joven en el nivel 5 y a adulta en el 10. El atributo que más entrenes influye en el color de su pelaje o plumaje.
 Toca la barra de vínculo para ver su carácter, su actividad favorita y las tres etapas. El álbum permite probar posturas sin alterar la partida.
@@ -15,7 +15,9 @@ Toca el suelo para guiar al animal. Puedes acariciarlo con un toque o mantener e
 
 Al cruzar el claro, la criatura atraviesa zonas de sol y sombra. Las briznas se doblan bajo sus patas y tardan unos instantes en levantarse. El lince sigue a una mariposa entre las flores, el toro levanta polvo en la hierba seca y el búho remueve la hojarasca al aterrizar.
 
-En **Evoluciones → Explorar** puedes guiar a cada especie a cualquier edad, probar **Dormir** y **Despertar** y alternar entre día, ocaso y noche sin cambiar tu partida. Con la opción de accesibilidad de reducir movimiento, el juego muestra una postura fija del mismo modelo.
+En **Evoluciones → Explorar** puedes guiar a cada especie a cualquier edad, probar **Dormir** y **Despertar** y alternar entre día, ocaso y noche sin cambiar tu partida. Toca el icono de las cuatro esquinas para ampliar el paisaje o volver al álbum. Con la opción de accesibilidad de reducir movimiento, el juego muestra una postura fija del mismo modelo.
+
+El paisaje combina planos pintados con animales y hierba en 3D. La brisa mueve los pétalos del almendro, las espigas de la dehesa y las aspas del molino. En el bosque, el agua cae entre las rocas y forma espuma al llegar al arroyo. De noche se encienden las ventanas del pueblo y una luciérnaga ilumina al animal cuando pasa cerca.
 
 En **Evoluciones**, antes de activar **Explorar**, desliza horizontalmente sobre el animal para verlo desde cualquier ángulo. Tócalo para probar una caricia sin gastar energía ni cambiar el vínculo. Pulsa **Probar** junto al nombre de la técnica para ver la animación del ataque especial. Puedes hacerlo a cualquier nivel y desde cualquier ángulo, sin gastar energía ni iniciar un combate. Esta opción requiere WebGL 2 y movimiento activado.
 
@@ -68,14 +70,14 @@ js/data.js            Especies, tipos y utilidades (compartido con el servidor)
 js/engine.js          Motor de combate (compartido con el servidor)
 js/state.js           Estado, paso del tiempo, guardado y rivales de la máquina
 js/sprites.js         Ilustraciones de las criaturas, paisajes e iconos
-img/                  Ilustraciones (especie-etapa-estado.webp) y paisajes (fondo-*.webp)
+img/                  Ilustraciones (especie-etapa-estado.webp) y paisajes (valle-*.webp)
 css/fonts/            Tipografías Alegreya y Alegreya Sans (licencia libre OFL)
 js/album.js           Vista previa de especies, etapas y posturas
 js/companion.js       Carácter, vínculo y tonos del pelaje o plumaje
 js/poses.js           Articulaciones de cada ilustración
 js/animation.js       Reloj de animación, gestos y efectos
 js/movement.js        Giros, apoyos, saltos, vuelo y descanso
-js/animal-mesh.js     Mallas, huesos y pesos de los vértices
+js/animal-mesh.js     Mallas con dos niveles de detalle, huesos y pesos de los vértices
 js/mammals.js         Anatomía y cinemática inversa del lince y el toro
 js/owl.js             Esqueleto, plumaje y vuelo del búho
 js/faces.js           Mirada, párpados, expresiones y marcas sobre la cara 3D
@@ -84,6 +86,7 @@ js/wildlife.js        Renderizado WebGL 2 y proyección de sombras sobre el suel
 js/habitat.js         Cámara, caricias, órdenes de movimiento y órbita del álbum
 js/landscape.js       Composición del hábitat, insectos y partículas
 js/scenery.js         Planos del paisaje, profundidad y luz ambiental
+js/landmarks.js       Molino, pueblo, cascada y reflejos en el agua
 js/terrain.js         Luz compartida, apoyos, huellas y polvo
 js/grass.js           Hierba 3D instanciada, viento y recuperación de pisadas
 js/wildflowers.js     Flores, espigas y helechos de las orillas

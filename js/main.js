@@ -321,6 +321,7 @@
     else { C = null; renderStart(); }
     if (location.hash === '#evoluciones') album();
     if (location.hash === '#habitat') openOverlay(box => IB.album(box, C, true));
+    if (location.hash === '#paisaje') openOverlay(box => IB.album(box, C, true, true));
   }
 
   document.addEventListener('DOMContentLoaded', init);
