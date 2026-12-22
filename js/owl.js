@@ -140,6 +140,7 @@
       const u=s.spread*(1-.96*s.guard);
       ankle.rotate(1.279*u,0,0,[0,38*u+31*sin(u*PI),-33*u]);
       toes.rotate(1.055*u);
+      if(s.environment) (s.talons??=[])[d===-1?0:1]=toes.at([x,0,23]);
     };
   }
 

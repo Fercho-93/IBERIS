@@ -235,7 +235,8 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .stage, .stage.night { position: absolute; inset: 0 0 -20px; height: auto; margin: 0; border-radius: 0; background-color: #a9b98a; background-size: cover; background-position: 50% 60%; background-repeat: no-repeat; }
 .stage::after, .stage.night::after { inset: 0; height: auto; border-radius: 0; background: linear-gradient(#1b2450, #2c3560 60%, #26304a); mix-blend-mode: multiply; opacity: 0; transition: opacity 1.2s; z-index: 2; pointer-events: none; }
 .stage.night::after { opacity: .48; }
-.sprite-holder { bottom: 68px; width: 180px; width: min(74cqw, 300px, calc(100cqh - 178px - env(safe-area-inset-top))); }
+.stage.night[data-renderer]::after, .stage.night:has(.habitat-still)::after { opacity: 0; }
+.sprite-holder { bottom: 76px; width: 180px; width: min(74cqw, 300px, calc(100cqh - 186px - env(safe-area-inset-top))); }
 .top { position: relative; z-index: 3; align-items: center; margin: calc(10px + env(safe-area-inset-top)) 12px 0; padding: 8px 14px; background: rgba(251,247,236,.93); border-radius: var(--radius); }
 .top h1 { font-size: 25px; line-height: 1.05; }
 .top p { font-size: 14px; }
@@ -301,9 +302,11 @@ details.server summary { font-size: 14px; }
 .log-btn svg { display: block; width: 100%; }
 .result .sprite { width: 190px; margin: 14px auto; }
 
-.arena { position: relative; border-radius: 14px; overflow: hidden; background-size: cover; background-position: 50% 88%; padding: 8px; display: grid; gap: 0; }
+.arena { position: relative; border-radius: 14px; overflow: hidden; background-size: cover; background-position: 50% 75%; padding: 8px 8px 21px; display: grid; gap: 0; }
+/* Los dos luchadores deben quedar entre los bordes de la repisa de roca. */
+.arena[data-biome=buho] { background-size: auto 354%; background-position: 50% 79%; }
 .fighter, .fighter.player { background: none; padding: 0; align-items: flex-end; gap: 6px; }
-.fighter.player { margin-top: -34px; }
+.fighter.player { margin-top: -47px; }
 .f-info { background: rgba(251,247,236,.94); border-radius: 10px; padding: 6px 10px; font-size: 16px; position: relative; z-index: 1; min-width: 0; }
 .fighter.enemy .f-info { align-self: flex-start; }
 .f-info .lv, .f-info small { font-size: 13px; }
@@ -417,7 +420,7 @@ details.server summary { font-size: 14px; }
   .album-scene[data-renderer=webgl][data-explore=false] ~ .album-bond .ability-label { display: none; }
   .album-scene:has([data-motion=special]) ~ .album-special { background: #e6dbc5; }
 }
-.album-actor { width: min(74%, clamp(148px, calc(38dvh - 72px), 262px)); margin-bottom: 50px; }
+.album-actor { width: min(74%, clamp(140px, calc(38dvh - 81px), 260px)); margin-bottom: 59px; }
 .album-pose { position: absolute; bottom: 7px; padding: 6px 16px; font-size: 16px; }
 .album-caption, .album-bond p { font-size: 15px; line-height: 1.2; margin: 10px 4px; }
 .album-caption { color: var(--muted); }
@@ -431,12 +434,19 @@ details.server summary { font-size: 14px; }
 .affinity p { margin: 8px 0 0; }
 
 /* El plano delantero deja pasar las caricias y los toques en el suelo. */
-.habitat-back, .habitat-front { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
-.habitat-front { z-index: 2; }
+.habitat-base, .habitat-back, .habitat-front, .habitat-still { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+/* Evitar que el navegador repinte la ilustración debajo de su propia copia. */
+:is(.stage,.album-scene):has(> canvas[data-painted]) { background-image: none !important; }
+.habitat-front {
+  z-index: 2;
+  background: radial-gradient(ellipse farthest-corner at 50% 52%, #29243800 58%, #17162733 86%, #1513266e),
+    linear-gradient(#39334300 80%, #17162156);
+}
 .album-actor { position: relative; z-index: 1; pointer-events: none; }
 .album-scene[data-explore=false] { touch-action: pan-y; }
 .album-actor, .sprite-holder { transform-origin: 50% 100%; }
-[data-motion] .sprite::before { display: none; }
+[data-motion] .sprite::before, .sprite:has([data-shadow])::before,
+:is(.stage,.album-scene):has(.habitat-still) .sprite::before { display: none; }
 /* El salto y el descanso del hábitat se resuelven en el esqueleto. */
 #sprite-holder[data-motion] .sprite canvas, .album-scene[data-renderer=webgl] .sprite canvas { animation: none; }
 .album-scene[data-renderer=webgl][data-explore=false] { cursor: grab; }
@@ -459,5 +469,5 @@ details.server summary { font-size: 14px; }
   .scene-controls button { font-size: 14px; padding: 6px 7px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .habitat-front, .habitat-back, .album-light, .album-roam { display: none; }
+  .habitat-front, .habitat-base, .habitat-back, .album-light, .album-roam { display: none; }
 }

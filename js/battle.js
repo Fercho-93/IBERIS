@@ -17,7 +17,7 @@
     const sp = IB.SPECIES[shown[me].especie];
     const spLabel = `${IB.STAT_NAMES[sp.especial.stat]} · poder 18 · ${IB.TYPES[sp.tipo].nombre}`;
 
-    box.innerHTML = `<div class="battle"><div class="arena" style="background-image:url(${IB.scene(shown[me].especie)})">${fighter(shown[opp], 'enemy')}${fighter(shown[me], 'player')}</div>
+    box.innerHTML = `<div class="battle"><div class="arena" data-biome="${IB.esc(shown[me].especie)}" style="background-image:url(${IB.scene(shown[me].especie)})">${fighter(shown[opp], 'enemy')}${fighter(shown[me], 'player')}</div>
       <div class="b-turn"><span class="b-status"></span><span class="b-timer"></span></div>
       <div class="b-log" aria-live="polite"></div>
       <div class="b-moves">

@@ -39,6 +39,31 @@
       speed: (.82+Math.random()*.36)*actor.pace };
   }
 
+  // Inversa de la cámara del hábitat. Un apoyo fijo en la pantalla debe
+  // conservar su posición también al cambiar la escala con la distancia.
+  IB.plantFoot = (s, foot) => {
+    const scale=s.size/480;
+    const d=(foot.y-s.ground)/(scale*s.slope);
+    foot.depth=2*d/(1+Math.sqrt(Math.max(.01,1+.00104*d)));
+    foot.lateral=(foot.x-s.x)/(scale*(1+.00026*foot.depth));
+  };
+
+  // Mantener la cadencia aun si el compositor tarda más que un paso. Al
+  // volver de segundo plano se descarta la pausa, sin adelantar la escena.
+  IB.advanceHabitat=(s,actor,elapsed,now)=>{
+    const gap=elapsed>=.25;
+    const dt=gap && (!s.previousGap || elapsed>=1)?0:Math.min(.16,elapsed);
+    s.previousGap=gap;
+    if(dt<=.05) return IB.advanceMotion(s,actor,dt,now);
+    const count=Math.ceil(dt/.05), step=dt/count, contacts=[];
+    for(let i=1;i<=count;i++) {
+      IB.advanceMotion(s,actor,step,now-(count-i)*step*1000);
+      contacts.push(...s.contacts);
+    }
+    s.dt=dt;
+    s.contacts=contacts;
+  };
+
   // El apoyo se guarda en el plano del suelo, antes de proyectar con la
   // cámara. Al girar el tronco la huella sigue en el mismo sitio. El
   // siguiente paso apunta a donde estará el hombro al terminar el balanceo.
@@ -57,8 +82,11 @@
       const foot=s.feet[i] ??= { lateral:tx,depth:tz,lift:0,front,sign };
       const turn=abs(s.velocity.yaw);
       const planted=foot.step||foot;
-      planted.lateral-=dx;
-      planted.depth-=dz;
+      if(s.slope && s.volume && planted.x!==undefined) IB.plantFoot(s,planted);
+      else {
+        planted.lateral-=dx;
+        planted.depth-=dz;
+      }
       const error=Math.hypot(tx-foot.lateral,tz-foot.depth);
       const adjusting=weight<.12 || fold>.01 || turn>1.3;
       const phase=(s.phase+[0,.75,.5,.25][i])%1;
@@ -66,7 +94,7 @@
       const partner=s.feet[i^2];
       if (!foot.step && due && (!partner?.step || turn>1.8 && partner.step.elapsed>partner.step.duration*.65)) {
         const duration=adjusting ? (turn>1.4?.115:.16) : IB.clamp(.4/s.cadence,.117,.31);
-        foot.step={lateral:foot.lateral,depth:foot.depth,elapsed:0,duration,
+        foot.step={lateral:foot.lateral,depth:foot.depth,x:foot.x,y:foot.y,elapsed:0,duration,
           lift:adjusting?10:bull?21:27, reach:adjusting?0:bull?32:38};
       }
       if(foot.step) {
@@ -88,11 +116,12 @@
       }
       const perspective=1+foot.depth*.00026;
       foot.localX=foot.lateral*perspective;
-      foot.localY=foot.depth*perspective*.105-foot.lift-jump*(front?40:25);
+      const offset=foot.depth*perspective*(s.volume && s.slope || .105);
+      foot.localY=offset-foot.lift-jump*(front?40:25);
       if(foot.x===undefined || foot.step || planted!==foot) {
         foot.x=x+foot.localX*scale;
-        foot.y=ground+foot.depth*perspective*.105*scale;
-        if(!foot.step && !s.flight && !adjusting) s.contacts.push({x:foot.x,y:foot.y});
+        foot.y=ground+offset*scale;
+        if(!foot.step && !s.flight && !adjusting) s.contacts.push({x:foot.x,y:foot.y,index:i});
       }
     }
   }
@@ -265,7 +294,8 @@
 
     pauseMotion(s,actor,dt,asleep,weak);
     const oldU = s.u, oldDepth = s.depth;
-    const depthScale=s.volume ? 1.65 : 1;
+    const terrain=s.slope && s.volume && !owl;
+    const depthScale=terrain ? 1/s.slope : s.volume ? 1.65 : 1;
     let yaw = s.yaw;
     const goal = s.goal;
     const extent=s.volume ? (bull?.609:owl?.615:.574) : .54;
@@ -276,7 +306,7 @@
       const distance = Math.hypot(dx,dy);
       yaw = nearest(Math.atan2(dx,s.volume ? -dy : abs(dy)*.8+1),s.yaw);
       const aligned = smooth(1-abs(s.yaw-yaw)/1.07);
-      const max = width*(bull ? .43 : .65)*(goal.speed || actor.pace);
+      const max = width*(terrain?1-.41*s.depth:1)*(bull ? .43 : .65)*(goal.speed || actor.pace);
       // Frenar con la distancia restante y esperar a tener los apoyos orientados.
       const speed = aligned*Math.min(max,Math.sqrt(4*max*distance));
       if (distance<1.5) {

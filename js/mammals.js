@@ -305,6 +305,7 @@
       for(let i=0;i<3;i++) foot.skin[12+i]+=target[i];
       claws?.rotate(0,0,0,[0,0,0],[1,1,.1+.9*swipe]);
       f.anchor=target;
+      if(s.environment) f.pad=foot.at([x,0,p[2]+9]);
       if(s.special && front && lead && !bull) s.attackPoint=foot.at([x,21,p[2]+38]);
     };
   }

@@ -77,7 +77,7 @@
     }
     const events=['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'];
     events.forEach(name=>stage.addEventListener(name,gesture));
-    let last,lastPress;
+    let last,lastPress,footVolume;
 
     function point(event) {
       const touch=lastPress;
@@ -103,14 +103,22 @@
       const w=stage.clientWidth,h=stage.clientHeight,width=holder.offsetWidth*age;
       if (!width || !h || !w) return false;
       const base=holder.offsetTop+holder.offsetHeight;
-      const dt=last && now-last<250 ? Math.min(.075,(now-last)/1000) : 0;
+      const elapsed=last===undefined?0:Math.max(0,(now-last)/1000);
       last=now;
-      if (s.w!==w || s.h!==h || s.width!==width) s.feet=[];
+      if(s.w!==w || s.h!==h || s.width!==width || s.base!==base || s.volume!==footVolume) {
+        s.feet=[];
+        s.bladeMemory=[];
+        footVolume=s.volume;
+      }
       const ceiling=banner ? banner.offsetTop+banner.offsetHeight+3 : 0;
-      Object.assign(s,{w,h,base,width,ceiling});
+      Object.assign(s,{w,h,base,width,ceiling,slope:world.slope});
       s.light=stage.dataset.light || IB.daylight(new Date().getHours());
-      IB.advanceMotion(s,actor,dt,now);
+      IB.advanceHabitat(s,actor,elapsed,now);
+      world.prepare(s);
+      const resolution=s.environment.low && s.volume?560:832;
+      if(ctx.canvas.width!==resolution) ctx.canvas.width=ctx.canvas.height=resolution;
       s.volume=IB.drawAnimal3D(ctx,actor.species,sprite.dataset.stage,s);
+      if(!s.volume && ctx.canvas.width!==832) ctx.canvas.width=ctx.canvas.height=832;
       raster=ctx.canvas;
       actor.focus=s.volume && s.face ? {...IB.projectAnimal(s,s.face),size:s.size} : null;
       const renderer=s.volume?'webgl':'canvas';
@@ -122,10 +130,11 @@
         holder.style.transform=offset+'translate('+(s.x-w/2)+'px,'+(s.ground-base-s.flight)+'px) scale('+scale+')';
         if (holder.dataset.motion!==s.mode) holder.dataset.motion=s.mode;
         if (!s.volume) motion.draw(ctx,s);
-        ctx.setTransform(1,0,0,1,96,96);
+        const ratio=ctx.canvas.width/832;
+        ctx.setTransform(ratio,0,0,ratio,96*ratio,96*ratio);
         effects(ctx,actor.action,s.actionTime,actor.species,s);
       } else {
-        Object.assign(s,{dt,x:w/2,ground:base,size:width,dir:1,flight:0});
+        Object.assign(s,{x:w/2,ground:base,size:width,dir:1,flight:0});
         idle(ctx,actor,now);
       }
       world.frame(s);

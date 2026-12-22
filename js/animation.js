@@ -289,7 +289,7 @@
 
   // Para las fichas y la preferencia de movimiento reducido se dibuja
   // una pose del mismo modelo una sola vez. La ilustración queda de reserva.
-  function portrait(sprite,ctx) {
+  function portrait(sprite,ctx,scene) {
     if(!ctx) return false;
     const {species,mood,stage}=sprite.dataset;
     const fighter=!!sprite.closest('.fighter');
@@ -299,8 +299,21 @@
       stationary:true, heading, yaw:heading, head:fighter?heading-.164:.11,
       w:960, h:640, base:560, width:480, ceiling:0
     });
+    if(scene) {
+      const holder=sprite.parentElement, field=holder.parentElement;
+      Object.assign(s,{w:field.clientWidth,h:field.clientHeight,slope:scene.slope,
+        width:holder.offsetWidth*Number(sprite.style.getPropertyValue('--s')),
+        base:holder.offsetTop+holder.offsetHeight,
+        light:field.dataset.light || IB.daylight(new Date().getHours())});
+      if(!s.w || !s.h || !s.width) return false;
+    }
     IB.advanceMotion(s,actor,0,0);
-    if(!IB.drawAnimal3D(ctx,species,stage,s)) return false;
+    if(scene) scene.prepare(s);
+    else IB.smallScene(s,sprite,ctx);
+    s.volume=IB.drawAnimal3D(ctx,species,stage,s);
+    if(s.volume && s.environment?.compact) ctx.canvas.dataset.shadow='';
+    scene?.frame(s);
+    if(!s.volume) return false;
     ctx.canvas.style.translate='';
     ctx.canvas.dataset.still=mood;
     ctx.canvas.setAttribute('aria-hidden','true');
@@ -321,7 +334,7 @@
     if (!ctx) return;
     ctx.canvas.setAttribute('aria-hidden', 'true');
     const home = !!sprite.closest('#sprite-holder');
-    let last = -Infinity, habitat, stillMood;
+    let last = -Infinity, habitat, stillMood, stillScene;
     const scenic = home || !!sprite.closest('.album-scene');
     const fps = home || sprite.closest('[data-explore=true]') ? 60 : 30;
     const heading=actor.combat?headingFor(actor.species):.75;
@@ -332,11 +345,14 @@
     function model(now,dt) {
       if (!preview) return false;
       IB.advanceMotion(preview,actor,dt,now);
+      if(!preview.environment) IB.smallScene(preview,sprite,ctx);
       if (!IB.drawAnimal3D(ctx,actor.species,sprite.dataset.stage,preview)) {
         ctx.canvas.style.translate='';
+        delete ctx.canvas.dataset.shadow;
         delete ctx.canvas.dataset.fighter;
         return false;
       }
+      if(preview.environment && !ctx.canvas.hasAttribute('data-shadow')) ctx.canvas.dataset.shadow='';
       ctx.setTransform(1,0,0,1,96,96);
       if (actor.combat) {
         if(!ctx.canvas.hasAttribute('data-fighter')) ctx.canvas.dataset.fighter='';
@@ -350,13 +366,18 @@
       if (actor.parts) draw(ctx, actor, now);
     }
     function frame(now) {
+      if(stillScene && (!sprite.isConnected || !reduced.matches)) {
+        stillScene.destroy();
+        stillScene=null;
+      }
       if (!sprite.isConnected || reduced.matches) {
         habitat?.destroy();
         habitat = null;
         if (!sprite.isConnected) return;
-        if(stillMood!==actor.mood) {
+        if(scenic) stillScene??=IB.landscape(sprite.parentElement.parentElement,actor.species,true);
+        if(stillMood!==actor.mood || stillScene?.changed()) {
           stillMood=actor.mood;
-          if(!portrait(sprite,ctx)) ctx.canvas.remove();
+          if(!portrait(sprite,ctx,stillScene)) ctx.canvas.remove();
         }
       }
       // No repintar la mascota detrás de los minijuegos ni del combate.
