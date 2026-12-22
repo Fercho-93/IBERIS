@@ -38,10 +38,10 @@ IB.faceShader = `
   // Los párpados definen el ojo almendrado. La pupila se desplaza detrás
   // de ambos y las comisuras permanecen fijas durante el parpadeo.
   vec3 eye(vec3 coat,vec2 p,vec2 center,vec2 radius,vec3 irisColor) {
-    bool cat=material==11., bird=material==13.;
+    bool bird=material==13.;
     vec2 q=vec2(abs(p.x)-center.x,p.y-center.y)/radius;
     float side=q.x, blink=expression.x, joy=expression.y, sad=expression.z;
-    float slope=(cat?.235:bird?.14:.093)+focus.z*.092-.157*joy-.33*sad+.39*power;
+    float slope=(bird?.14:.093)+focus.z*.092-.157*joy-.33*sad+.39*power;
     float arc=clamp(1.-side*side,0.,1.);
     float shape=mix(arc,sqrt(arc),bird?.92:.57);
     float seam=(.39*joy-.27)*arc+.11*side-.06-.16*sad*side;
@@ -56,14 +56,12 @@ IB.faceShader = `
     float lid=ink(length(vec2(max(0.,abs(q.x)-.94),q.y-seam))-.119);
     float closure=smoothstep(.72,1.,blink);
     coat=mix(coat,kohl,.27*haze(q,vec2(.02,.39),vec2(1.17,.89)));
-    if(!cat) {
-      float fold=ink(abs(q.y-seam+.23)-.086+.105*side*side);
-      coat=mix(coat,irisColor,fold*blink*.73);
-    }
+    float fold=ink(abs(q.y-seam+.23)-.086+.105*side*side);
+    coat=mix(coat,irisColor,fold*blink*.73);
     coat=mix(coat,kohl,mix(max(border,corner),lid,closure));
 
     vec2 gaze=q;
-    gaze.x=(side+.046)*sign(p.x)*(cat?1.29:bird?1.16:1.28);
+    gaze.x=(side+.046)*sign(p.x)*(bird?1.16:1.28);
     gaze-=focus.xy*vec2(1.1,.95);
     float radial=length(gaze);
     float reflection=smoothstep(-.63,.93,-gaze.y+.12);
@@ -71,8 +69,8 @@ IB.faceShader = `
     iris+=vec3(.164,.093,.027)*smoothstep(.61,.79,radial);
     iris=mix(iris,kohl,smoothstep(.82,.969,radial));
     iris=mix(iris,vec3(.953,.885,.675),smoothstep(.97,1.045,radial));
-    float width=cat?.438-.107*power:bird?.572:.575;
-    float pupil=length((gaze-vec2(0.,.04))/vec2(width+.09*weather.y,cat?.727:bird?.584:.535));
+    float width=bird?.572:.575;
+    float pupil=length((gaze-vec2(0.,.04))/vec2(width+.09*weather.y,bird?.584:.535));
     iris=mix(iris,kohl*.73,ink(pupil-1.));
     float shade=1.-.39*smoothstep(.08,.44,q.y-lift);
     iris*=shade;
@@ -105,69 +103,146 @@ IB.faceShader = `
     return ink(a.x+.58*a.y+.42*a.y*a.y-1.);
   }
 
+  // Hoja de limbo curvo. La misma pincelada se repite en la frente y
+  // en la paleta. Los extremos se cierran aunque se acorte la nervadura.
+  float sprout(vec2 p,vec2 a,vec2 b,float width,float curve) {
+    vec2 axis=b-a,q=p-a;
+    vec2 uv=vec2(dot(q,axis),dot(q,vec2(-axis.y,axis.x)))/length(axis);
+    float t=uv.x/length(axis);
+    float body=4.*t*(1.-t);
+    return ink(abs(uv.y-curve*body)-width*body);
+  }
+
+  // Los bordes de las pintas se rompen a favor del pelo. Se usa el color
+  // del pincel ligado al cráneo, que se conserva al girar y al parpadear.
+  float whiskerSpot(vec2 p,vec2 center,vec2 r,float tilt) {
+    vec2 v=(p-center)/r;
+    v.x+=tilt*v.y+.17*v.y*v.y;
+    return ink(length(v)-.93+.18*paint.g+.18*paint.b);
+  }
+  const vec3 chocolate=vec3(.203,.129,.124);
+  const vec3 parchment=vec3(1.,.945,.84);
+
+  // Iris dorado, pupila de punta fina y doble trazo sobre el lagrimal.
+  // Los párpados se encuentran sobre la misma curva al cerrar el ojo.
+  vec3 lynxEye(vec3 fur,vec2 p) {
+    float joy=expression.y,sad=expression.z,blink=expression.x;
+    vec2 radius=vec2(.266,.203)*(1.-.058*focus.z);
+    vec2 center=vec2(.415,.014+.02*focus.z);
+    vec2 q=(vec2(abs(p.x),p.y)-center)/radius;
+    float x=q.x;
+    float slope=.49+.131*focus.z-.23*joy-.59*sad+.31*power;
+    float span=clamp(1.-x*x,0.,1.);
+    float arch=mix(span,sqrt(span),.3);
+    float seam=(.45*joy-.246)*span+.14*x-.22*sad*x-.04;
+    float mid=mix(x*slope,seam,blink);
+    float upper=mid+(1.-blink)*(.924-.175*power+.043*sad)*arch;
+    float lower=mid-(1.-blink)*(.881-.16*joy)*arch;
+    vec3 liner=vec3(.129,.076,.073);
+    float edge=max(abs(x)-1.,max(q.y-upper,lower-q.y));
+    float lashes=.078+.133*smoothstep(-.44,.45,q.y-mid);
+    float outline=ink(edge-lashes);
+    float wing=blade(q,vec2(.57,.646+.57*slope),vec2(1.398,.265+slope),.127,.001);
+    float tear=blade(q,vec2(-.84,-.352-.84*slope),vec2(-1.045,-.753-slope),.114,.002);
+    float closed=smoothstep(.71,1.,blink);
+    float lid=ink(abs(q.y-seam)-.139+.095*x*x)*ink(abs(x)-1.09);
+    float contour=max(outline,max(wing,tear)*(1.-blink));
+    fur=mix(fur,espresso,haze(q,vec2(.0,.42),vec2(1.15,.84))*.29);
+    fur=mix(fur,liner,mix(contour,lid,closed));
+
+    vec2 g=vec2((x+.036)*sign(p.x)*1.285,q.y)-focus.xy*vec2(1.28,.97);
+    float radial=length(g);
+    float light=smoothstep(-.55,.873,-g.y+.1);
+    vec3 iris=mix(vec3(.678,.293,.059),vec3(1.21,.917,.137),light);
+    iris+=vec3(.18,.139,.04)*haze(g,vec2(-.33,-.51),vec2(.67,.25));
+    float sunburst=sin(36.*atan(g.y,g.x)+sin(radial*8.));
+    iris+=vec3(.056,.067,.028)*sunburst*smoothstep(.37,.84,radial);
+    iris=mix(iris,vec3(.446,.177,.034),smoothstep(.72,.925,radial)*.8);
+    iris=mix(iris,liner,smoothstep(.893,.986,radial));
+    iris=mix(iris,parchment,ink(1.065-radial));
+    vec2 pupil=g-vec2(0.,.16);
+    float pupilWidth=.332+.108*weather.y+.037*joy-.095*power;
+    float shape=length(pupil/vec2(pupilWidth,.716))+.12*abs(pupil.x/pupilWidth);
+    iris=mix(iris,liner,ink(shape-1.));
+    iris*=1.-.38*smoothstep(.027,.47,q.y-mid);
+    iris+=vec3(.039,.032,.029)*haze(g,vec2(-.21,.52),vec2(.61,.46));
+    float gleam=oval(g,vec2(-.248,.327),vec2(.147,.14));
+    iris=mix(iris,vec3(1.2,1.15,1.074),gleam);
+    iris+=vec3(.268,.199,.101)*haze(g,vec2(.07,-.623),vec2(.28,.11));
+    return mix(fur,iris,ink(edge+.027)*(1.-closed));
+  }
+
   vec3 lynx(vec3 face) {
     vec2 p=face.xy, a=vec2(abs(p.x),p.y), tuft=furrow(a);
     float age=focus.z;
-    vec3 tawny=mix(vec3(.945,.687,.341),vec3(.887,.543,.225),age);
-    vec3 coat=mix(tawny,vec3(.715,.347,.154),.87*smoothstep(.03,.94,a.y));
-    vec3 dark=vec3(.259,.177,.169);
-    float front=smoothstep(.01,.38,face.z);
-    // Patillas con una orla de color miel y pinceladas hacia el mentón.
-    float cheek=-.229+.063*tuft.x-.163*sin(3.35*tuft.x);
-    coat=mix(coat,vec3(1.,.823,.485),.87*ink(tuft.y-cheek-.12));
-    coat=mix(coat,vanilla,ink(tuft.y-cheek));
-    float blush=haze(a,vec2(.68,-.294),vec2(.231,.187));
-    coat=mix(coat,vec3(.902,.523,.278),blush*.33);
-    vec2 side=vec2(tuft.x,tuft.y+.46*pow(max(0.,tuft.x-.59),2.));
-    float stripe=blade(side,vec2(.661,-.112),vec2(1.13,-.218),.021,.064);
-    stripe=max(stripe,blade(side,vec2(.809,-.325),vec2(1.13,-.457),.034,.046));
-    stripe=max(stripe,oval(side,vec2(.694,-.31),vec2(.039,.032)));
-    coat=mix(coat,dark,stripe*smoothstep(-.36,.41,face.z));
-    vec2 brow=vec2(tuft.x-.042*sin(6.6*tuft.y),tuft.y);
-    float crown=blade(brow,vec2(.221,.98),vec2(.103,.524),.071,.006);
-    crown=max(crown,blade(brow,vec2(.506,.873),vec2(.268,.488),.078,.009));
-    crown=max(crown,blade(brow,vec2(.726,.661),vec2(.567,.431),.071,.014));
-    coat=mix(coat,dark,crown*smoothstep(-.13,.37,face.z));
+    vec3 tawny=mix(vec3(.932,.637,.319),vec3(.864,.509,.209),age);
+    vec3 coat=mix(tawny,vec3(.707,.336,.167),.71*smoothstep(-.25,.95,a.y));
+    float front=smoothstep(.011,.39,face.z);
+    float cheek=-.42+.208*tuft.x-.16*sin(3.35*tuft.x);
+    coat=mix(coat,vec3(1.,.809,.546),.83*ink(tuft.y-cheek-.157));
+    coat=mix(coat,parchment,ink(tuft.y-cheek));
+    // Pintas alrededor de la corona y tras las sienes.
+    float spots=whiskerSpot(tuft,vec2(.124,.912),vec2(.043,.061),.31);
+    spots=max(spots,whiskerSpot(tuft,vec2(.228,.817),vec2(.071,.064),.72));
+    spots=max(spots,whiskerSpot(tuft,vec2(.374,.727),vec2(.046,.054),.51));
+    spots=max(spots,whiskerSpot(tuft,vec2(.435,.612),vec2(.03,.036),.3));
+    spots=max(spots,whiskerSpot(tuft,vec2(.558,.552),vec2(.057,.044),.7));
+    spots=max(spots,whiskerSpot(tuft,vec2(.696,.438),vec2(.084,.048),.64));
+    spots=max(spots,whiskerSpot(tuft,vec2(.766,.247),vec2(.045,.037),.56));
+    spots=max(spots,whiskerSpot(tuft,vec2(.885,.159),vec2(.057,.053),.6));
+    spots=max(spots,whiskerSpot(tuft,vec2(.789,.004),vec2(.064,.046),.75));
+    spots=max(spots,whiskerSpot(tuft,vec2(.929,-.049),vec2(.082,.053),1.));
+    spots=max(spots,whiskerSpot(tuft,vec2(.831,-.187),vec2(.066,.06),.75));
+    spots=max(spots,whiskerSpot(tuft,vec2(.679,-.213),vec2(.031,.039),.53));
+    spots=max(spots,whiskerSpot(tuft,vec2(.57,-.291),vec2(.047,.036),.61));
+    spots=max(spots,whiskerSpot(tuft,vec2(.71,-.357),vec2(.069,.05),.86));
+    spots=max(spots,whiskerSpot(tuft,vec2(.892,-.356),vec2(.076,.056),.79));
+    coat=mix(coat,chocolate,.955*spots*smoothstep(-.7,.1,face.z));
     if(face.z<=.01) return coat;
 
-    // Una hoja de jade y dos brotes que aparecen al crecer.
-    vec2 jewel=vec2(a.x,a.y-.12*a.x);
-    float halo=leaf(jewel,vec2(0.,.584),vec2(.127,.29));
-    float heart=leaf(jewel,vec2(0.,.57),vec2(.087,.208+.023*age));
-    float sprig=blade(a,vec2(.152,.575),vec2(.057,.398),.028,.002);
-    vec3 jade=mix(vec3(.051,.416,.344),vec3(.648,.924,.625),smoothstep(.39,.685,p.y));
-    coat=mix(coat,dark,halo*front);
-    coat=mix(coat,jade+power*.4,max(heart,sprig*age)*front);
-    float glow=blade(p,vec2(-.037,.591),vec2(-.004,.688),.013,.002);
-    coat+=vec3(.28,.29,.19)*glow*front;
-    float arc=.288+.271*(a.x-.46)-.61*pow(abs(a.x-.478),2.)+expression.z*(.298-.514*a.x);
-    float browLight=ink(abs(tuft.y-arc)-.079+.73*pow(abs(tuft.x-.454),2.));
-    coat=mix(coat,vanilla,browLight*front);
-    float mask=blade(tuft,vec2(.435,.054),vec2(.948,.284),.105,.056);
-    mask=max(mask,blade(tuft,vec2(.544,-.045),vec2(.98,.096),.045,.011));
-    float tear=blade(tuft,vec2(.276,-.035),vec2(.426,-.323),.043,.009);
-    coat=mix(coat,dark,max(mask,tear)*front);
-    float lining=blade(a,vec2(.395,-.149),vec2(.694,-.027),.031,.001);
-    coat=mix(coat,vanilla,lining*front);
-    float bridge=haze(a,vec2(0.,-.133),vec2(.205,.325));
-    coat=mix(coat,vec3(1.,.784,.391),.52*bridge);
-    vec2 center=vec2(.413,.054+.041*age);
-    coat=eye(coat,p,center,vec2(.216,.165)*(1.-.079*age),vec3(.264,.844,.597));
-    float muzzle=oval(tuft,vec2(.14,-.477),vec2(.296,.239));
-    coat=mix(coat,vec3(1.,.968,.855),.788*muzzle);
-    float pores=oval(a,vec2(.289,-.428),vec2(.023,.021));
-    pores=max(pores,oval(a,vec2(.37,-.473),vec2(.021,.02)));
-    pores=max(pores,oval(a,vec2(.298,-.523),vec2(.019,.017)));
-    coat=mix(coat,dark,pores*.82);
-    coat=mouth(coat,vec2(a.x,a.y+.548),.268,.021);
-    coat=mix(coat,dark,line(a,vec2(0.,-.415),vec2(0.,-.549),.014));
-    vec2 nose=vec2(a.x,a.y+.324);
-    float nasal=max(nose.y-.064+.77*nose.x*nose.x,.97*nose.x-.87*nose.y-.097);
-    nasal=max(nasal,length(vec2(nose.x*.72,nose.y))-.119);
-    vec3 leather=mix(espresso,vec3(.439,.25,.219),smoothstep(-.054,.058,nose.y));
-    coat=mix(coat,leather,ink(nasal));
-    float highlight=blade(p,vec2(-.09,-.291),vec2(.048,-.284),.012,.003);
-    return mix(coat,vec3(.915,.681,.512),highlight);
+    // Tres hojas oscuras y un centro de ámbar.
+    float middle=sprout(p,vec2(0.,.311),vec2(0.,.876),.103,0.);
+    float pair=sprout(a,vec2(.012,.335),vec2(.337,.671),.072,.022);
+    float seed=sprout(p,vec2(0.,.385),vec2(0.,.779),.066,0.);
+    vec3 gold=mix(vec3(1.,.864,.277),vec3(1.,.657,.137),smoothstep(.41,.736,a.y));
+    coat=mix(coat,chocolate,max(middle,pair)*front);
+    coat=mix(coat,gold+power*.49,seed*front);
+    float speck=whiskerSpot(tuft,vec2(.061,.24),vec2(.027,.041),.34);
+    speck=max(speck,whiskerSpot(tuft,vec2(.203,.387),vec2(.036,.041),-.21));
+    speck=max(speck,whiskerSpot(tuft,vec2(.349,.465),vec2(.027,.034),.22));
+    coat=mix(coat,chocolate,.94*speck*front);
+    // Ceja blanca en punta y contorno crema bajo el párpado inferior.
+    vec2 brow=vec2(tuft.x,tuft.y+(.58*expression.z-.21*power)*(a.x-.45));
+    float arch=sprout(brow,vec2(.126,-.035),vec2(.749,.263),.141,.089);
+    float lining=sprout(brow,vec2(.157,-.269),vec2(.693,.068),.12,-.092);
+    coat=mix(coat,parchment,max(arch,lining)*front);
+    float dark=sprout(brow,vec2(.156,.051),vec2(.273,.372),.034,.021);
+    dark=max(dark,sprout(brow,vec2(.433,.32),vec2(.68,.364),.025,.031));
+    coat=mix(coat,chocolate,dark*front);
+    coat=mix(coat,vec3(.992,.684,.337),.61*haze(a,vec2(0.,-.227),vec2(.149,.253)));
+    coat=lynxEye(coat,p);
+
+    // Morro crema, folículos y trufa con dos ollares oscuros.
+    float pad=oval(tuft,vec2(.165,-.539),vec2(.251,.181));
+    coat=mix(coat,vec3(1.,.959,.86),.83*pad);
+    float holes=oval(a,vec2(.246,-.488),vec2(.018,.016));
+    holes=max(holes,oval(a,vec2(.298,-.457),vec2(.022,.016)));
+    holes=max(holes,oval(a,vec2(.368,-.49),vec2(.018,.014)));
+    holes=max(holes,oval(a,vec2(.252,-.557),vec2(.022,.017)));
+    holes=max(holes,oval(a,vec2(.327,-.533),vec2(.023,.016)));
+    holes=max(holes,oval(a,vec2(.296,-.597),vec2(.017,.014)));
+    coat=mix(coat,chocolate,holes);
+    coat=mouth(coat,vec2(a.x,a.y+.586),.315,.036);
+    coat=mix(coat,chocolate,line(a,vec2(0.,-.462),vec2(0.,-.592),.012));
+    vec2 snout=vec2(a.x,a.y+.425);
+    float nose=max(snout.y-.077+1.12*snout.x*snout.x,.844*snout.x-.82*snout.y-.089);
+    nose=max(nose,length(vec2(snout.x*.746,snout.y))-.119);
+    float nostril=oval(vec2(snout.x,snout.y-.58*snout.x),vec2(.107,-.057),vec2(.039,.023));
+    float shine=haze(p,vec2(-.045,-.381),vec2(.071,.024));
+    vec3 truffle=mix(vec3(.303,.143,.119),vec3(.633,.336,.231),smoothstep(-.046,.072,snout.y));
+    truffle+=vec3(.296,.22,.141)*shine;
+    coat=mix(coat,chocolate,ink(nose-.012));
+    return mix(coat,truffle,ink(nose)*(1.-nostril));
   }
 
   vec3 bull(vec3 face) {

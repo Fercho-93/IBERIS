@@ -247,3 +247,77 @@ test('la demostración del álbum espera a que el animal se levante o aterrice',
     }
   }
 });
+
+test('el lince saluda sobre tres apoyos y vuelve a apoyar la mano antes de salir',()=>{
+  for(const fps of [20,30,60]) {
+    const {s,advance}=scene('lince',fps);
+    Object.assign(s,{volume:true,slope:.185,feet:[]});
+    advance(Math.round(.73*fps));
+    assert.ok(s.greet>.98);
+    const hand=s.feet.find(f=>f.greet>.98);
+    assert.ok(hand.front && hand.sign===s.dir && hand.lift>60);
+    assert.equal(s.feet.filter(f=>f.lift===0).length,3);
+    const x=s.x;
+    s.goal={u:.33,depth:.48};
+    advance();
+    assert.equal(s.x,x);
+    assert.ok(s.greet>0 && s.greet<1);
+    advance(fps*3);
+    assert.ok(s.greet<.001 && !s.goal);
+    assert.ok(Math.abs(s.u-.33)*s.w<1.5);
+  }
+  for(const mood of ['enfermo','triste','dormido']) {
+    const {s,advance}=scene('lince',30,mood);
+    s.volume=true;
+    advance(24);
+    assert.equal(s.greet,0);
+  }
+});
+
+test('la marcha del lince alterna cuatro huellas sin repetir una pata ni arrastrarla',()=>{
+  for(const fps of [20,30,60]) for(const pace of [.86,1.24]) {
+    const {s,actor,advance}=scene('lince',fps);
+    actor.pace=pace;
+    Object.assign(s,{w:3200,width:276,volume:true,slope:.185,feet:[],u:.15,
+      yaw:Math.PI/2,head:Math.PI/2,goal:{u:.87,depth:0}});
+    const contacts=[];
+    let separation=0;
+    for(let i=0;i<fps*3;i++) {
+      const previous=s.feet.map(f=>({...f}));
+      advance();
+      if(s.phase<1.1) continue;
+      assert.ok(s.feet.filter(f=>f.lift>.01).length<=2);
+      separation=Math.max(separation,Math.abs(s.shoulders-s.hips));
+      for(const [k,f] of s.feet.entries()) if(!previous[k].step && !f.step) {
+        assert.equal(previous[k].x,f.x);
+        assert.equal(previous[k].y,f.y);
+      }
+      for(const {index} of s.contacts) {
+        if(contacts.length) assert.equal(index,(contacts.at(-1)+1)%4);
+        contacts.push(index);
+      }
+    }
+    assert.ok(contacts.length>=9 && separation>.08);
+  }
+});
+
+test('solo acecha una mariposa que se acerca de frente y cede ante el tacto y el sueño',()=>{
+  const {s,actor,advance,act}=scene('lince');
+  Object.assign(s,{volume:true,slope:.185,feet:[]});
+  s.butterfly={x:s.x+s.size*.56,y:s.ground-s.size*.31};
+  advance(71);
+  assert.equal(s.stalk,0);
+  s.butterfly.x=s.x-s.size*.56;
+  advance(28);
+  assert.ok(s.stalk>.9);
+  actor.touching=true;
+  actor.horizontal=.2;
+  actor.gaze=0;
+  advance(24);
+  assert.ok(s.pet>.98 && s.stalk<.03);
+  actor.touching=false;
+  act('dormir','dormido');
+  advance(50);
+  assert.ok(s.greet+s.pet+s.stalk<.001);
+  assert.equal(s.tuck,1);
+});

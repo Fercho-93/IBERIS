@@ -116,6 +116,56 @@
       join(indices,1,1);
       join(coarse,steps>=16?2:1,subdiv>=3?2:1);
     }
+    // Dos pasadas de Catmull-Clark. Las caras de la primera pasada
+    // reutilizan las posiciones finales cuando baja el nivel de detalle.
+    // La cuarta coordenada interpola el recorrido de cada cadena de huesos.
+    function subdivision(points,faces,weights,color,id,detail) {
+      function refine(points,faces) {
+        const size=points.length;
+        const out=points.map(()=>[0,0,0,0]), count=new Uint8Array(size);
+        const edges=new Map(), quads=[];
+        for(const face of faces) {
+          const center=[0,0,0,0], middle=out.push(center)-1;
+          const n=face.length;
+          for(const a of face) for(let k=0;k<4;k++) center[k]+=points[a][k]/n;
+          const ring=face.map((a,i)=>{
+            const b=face[(i+1)%n], key=Math.min(a,b)*size+Math.max(a,b);
+            let e=edges.get(key);
+            if(e===undefined) {
+              e=out.push([0,0,0,0])-1;
+              edges.set(key,e);
+            }
+            count[a]++;
+            for(let k=0;k<4;k++) {
+              out[e][k]+=.25*(points[a][k]+center[k]);
+              out[a][k]+=center[k]+points[a][k]+points[b][k];
+            }
+            return e;
+          });
+          face.forEach((a,i)=>quads.push([a,ring[i],middle,ring[(i+n-1)%n]]));
+        }
+        for(let i=0;i<size;i++) {
+          const n=count[i];
+          for(let k=0;k<4;k++) out[i][k]=out[i][k]/(n*n)+points[i][k]*(1-3/n);
+        }
+        return [out,quads];
+      }
+      const low=refine(points,faces);
+      const [surface,quads]=refine(...low);
+      const start=data.length/13, normals=surface.map(()=>[0,0,0]);
+      if(detail) surface.forEach(detail);
+      for(const face of quads) {
+        const [a,b,c,d]=face;
+        const n=v.cross([],sub(surface[c],surface[a]),sub(surface[d],surface[b]));
+        for(const i of face) v.add(normals[i],normals[i],n);
+      }
+      surface.forEach((p,i)=>vertex(p.slice(0,3),unit(normals[i]),color(p),id,weights(p)));
+      function join(list,faces) {
+        for(const [a,b,c,d] of faces) list.push(start+a,start+b,start+c,start+a,start+c,start+d);
+      }
+      join(indices,quads);
+      join(coarse,low[1]);
+    }
     // Anillos perpendiculares a la curva para cuernos, colas y plumas.
     // La guía fija el lado ancho y evita que las secciones giren entre sí.
     function tube(rows,guide,weights,color,id=0,steps=16,subdiv=4) {
@@ -161,6 +211,6 @@
       const Format=vertices.length/13<=65535?Uint16Array:Uint32Array;
       return {...rig,vertices,indices:new Format(indices),coarse:new Format(coarse),animate};
     }
-    return {...rig,loft,oval,tube,portrait,finish,mix,blend,smooth,mound};
+    return {...rig,loft,subdivision,oval,tube,portrait,finish,mix,blend,smooth,mound};
   };
 })();

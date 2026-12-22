@@ -228,7 +228,7 @@
     const point=IB.projectAnimal(s,s.attackPoint);
     const x=size*.5+(point.x-s.x)*size/s.size;
     const y=size-(s.ground-s.flight-point.y)*size/s.size;
-    const tint=s.owl?'#78b7ff':s.bull?'#ff8b28':'#18e7aa';
+    const tint=s.owl?'#78b7ff':s.bull?'#ff8b28':'#ffc448';
     const angle=s.yaw+(s.orbit||0);
     const facing=Math.sin(angle);
     const side=s.bull?facing:point.x-s.x;
@@ -287,6 +287,18 @@
     ctx.restore();
   };
 
+  function displayMotion(actor,still=false) {
+    const s=IB.newMotion(actor);
+    const heading=actor.combat ? headingFor(actor.species) :
+      s.lynx ? s.yaw : still ? (s.owl?.48:.73) : .75;
+    const welcome=still && !actor.combat && s.lynx && ['normal','feliz'].includes(actor.mood);
+    return Object.assign(s,{
+      stationary:true, heading, yaw:heading, volume:true,
+      head:actor.combat ? heading-.164 : still && !s.lynx ? .11 : s.head,
+      greet:welcome?1:0, w:960, h:640, base:560, width:480, ceiling:0
+    });
+  }
+
   // Para las fichas y la preferencia de movimiento reducido se dibuja
   // una pose del mismo modelo una sola vez. La ilustración queda de reserva.
   function portrait(sprite,ctx,scene) {
@@ -294,11 +306,7 @@
     const {species,mood,stage}=sprite.dataset;
     const fighter=!!sprite.closest('.fighter');
     const actor={species,mood,pace:1,offset:1,start:0,until:0,combat:fighter};
-    const heading=fighter?headingFor(species):species==='buho'?.48:.73;
-    const s=Object.assign(IB.newMotion(actor),{
-      stationary:true, heading, yaw:heading, head:fighter?heading-.164:.11,
-      w:960, h:640, base:560, width:480, ceiling:0
-    });
+    const s=displayMotion(actor,true);
     if(scene) {
       const holder=sprite.parentElement, field=holder.parentElement;
       Object.assign(s,{w:field.clientWidth,h:field.clientHeight,slope:scene.slope,
@@ -337,11 +345,7 @@
     let last = -Infinity, habitat, stillMood, stillScene;
     const scenic = home || !!sprite.closest('.album-scene');
     const fps = home || sprite.closest('[data-explore=true]') ? 60 : 30;
-    const heading=actor.combat?headingFor(actor.species):.75;
-    const preview = !scenic && Object.assign(IB.newMotion(actor), {
-      stationary:true, heading, yaw:heading, head:actor.combat?heading-.164:.137,
-      w:960, h:640, base:560, width:480, ceiling:0
-    });
+    const preview = !scenic && displayMotion(actor);
     function model(now,dt) {
       if (!preview) return false;
       IB.advanceMotion(preview,actor,dt,now);

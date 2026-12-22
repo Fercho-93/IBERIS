@@ -66,6 +66,11 @@
       mat3 rotation=mat3(c,0.,-s, 0.,1.,0., s,0.,c);
       world=rotation*(skin*vec4(point,1.)).xyz*zoom;
       world.y=max(-clearance,world.y);
+      // La pasada desde el sol solo necesita la posición de la piel.
+      if(depthPass) {
+        gl_Position=vec4(fromSun(world),1.);
+        return;
+      }
       // Inversa traspuesta salvo el determinante, que desaparece al
       // normalizar. Conserva el relieve al flexionar una articulación.
       mat3 normals=mat3(cross(skin[1].xyz,skin[2].xyz),
@@ -86,7 +91,7 @@
         camera.xy+=vec2(axis.x,axis.y-slope*axis.z)*weight;
         camera.z+=11.;
       }
-      gl_Position=vec4(depthPass ? lightPos : camera/312.,1.);
+      gl_Position=vec4(camera/312.,1.);
     }`;
   const fragment=`#version 300 es
     precision highp float;
@@ -180,7 +185,7 @@
       if(material==5.) base=horn(color);
       if(material==6. || material==9.) base=mantle(color,fur,material==9.);
       if(material==8.) base=covert(color,fur);
-      if(material==1. || material==2.) base=mottling(color,fur,material==2.);
+      if(material==1.) base=mottling(color,fur);
       // Agrupar medios tonos, sombra fría y sol en tres valores pintados.
       float diffuse=dot(N,L), lit=visibility(diffuse)*clear;
       float bend=clamp(.5+.5*N.y,0.,1.);

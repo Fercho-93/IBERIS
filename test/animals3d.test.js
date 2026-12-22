@@ -221,3 +221,60 @@ test('la cornamenta adulta y el mechón de la cola caben durante un giro y una s
   }
   assert.equal(s.rest,1);
 });
+
+test('el dorso y las patas del lince forman una sola piel cerrada en ambos niveles de detalle',()=>{
+  const {vertices,bones,indices,coarse}=IB.mammal3D(false,'adulto');
+  const count=vertices.length/13;
+  for(const faces of [indices,coarse]) {
+    const edges=new Set(), links=new Set(), used=new Set();
+    let triangles=0;
+    for(let i=0;i<faces.length;i+=3) {
+      if(vertices[faces[i]*13+9]!==1) continue;
+      triangles++;
+      for(let j=0;j<3;j++) {
+        const a=faces[i+j], b=faces[i+(j+1)%3];
+        assert.equal(vertices[b*13+9],1);
+        assert.notEqual(a,b);
+        const key=a*count+b;
+        assert.ok(!edges.has(key));
+        edges.add(key);
+        used.add(a);
+        links.add(bones[vertices[a*13+10]].name);
+        links.add(bones[vertices[a*13+11]].name);
+      }
+    }
+    // Dos triángulos por arista, con sentidos opuestos y sin costuras.
+    for(const edge of edges) assert.ok(edges.has((edge%count)*count+Math.floor(edge/count)));
+    assert.equal(used.size-edges.size/2+triangles,2);
+    for(const name of ['pelvis','lomo','tórax','pie delantera 1','pie delantera -1',
+      'pie trasera 1','pie trasera -1']) assert.ok(links.has(name));
+  }
+});
+
+test('la cola, las patas y las patillas del lince respetan el plano de descanso',()=>{
+  for(const age of ['cria','joven','adulto']) {
+    const actor={species:'lince',mood:'dormido',pace:1,offset:.12,start:0,until:0};
+    const s=Object.assign(IB.newMotion(actor),{w:393,h:532,width:258,base:456,
+      slope:.185,ceiling:103,volume:true,next:100});
+    const model=IB.mammal3D(false,age);
+    const {vertices:v,matrices:m}=model;
+    const back=model.bones.find(b=>b.name==='lomo');
+    let lowest=Infinity, highest=0;
+    for(let frame=0;frame<145;frame++) {
+      IB.advanceMotion(s,actor,1/30,frame*1000/30);
+      model.animate(s);
+      const h=back.at()[1];
+      lowest=Math.min(h,lowest);
+      highest=Math.max(h,highest);
+      if(frame%6) continue;
+      let min=Infinity;
+      for(let k=0;k<v.length;k+=13) {
+        const height=i=>v[k]*m[i+1]+v[k+1]*m[i+5]+v[k+2]*m[i+9]+m[i+13];
+        const w=v[k+12];
+        min=Math.min(min,(1-w)*height(16*v[k+10])+w*height(16*v[k+11]));
+      }
+      assert.ok(min>=-1 && min<1,age+' · altura mínima '+min);
+    }
+    assert.ok(highest-lowest>4);
+  }
+});

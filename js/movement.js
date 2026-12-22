@@ -6,6 +6,7 @@
   const smooth = x => { x = clamp(x); return x*x*(3-2*x); };
   const pulse = x => x<=0 || x>=1 ? 0 : sin(PI*x) ** 2;
   const mix = (a,b,f) => a+(b-a)*f;
+  const stride=184, footPhases=[0,.75,.5,.25];
   const nearest = (angle,reference) => reference + Math.atan2(sin(angle-reference),cos(angle-reference));
 
   // Solución exacta del muelle con amortiguación crítica para un objetivo fijo.
@@ -18,14 +19,16 @@
 
   IB.newMotion = actor => {
     const owl = actor.species === 'buho', bull = actor.species === 'toro';
-    const combat=!!actor.combat;
+    const combat=!!actor.combat, lynx=actor.species==='lince';
+    const presenting=lynx && !combat;
     const down = Number(actor.mood==='dormido' || !combat && actor.mood==='enfermo');
-    return { owl, bull, combat, t: 0, u: .5, depth: 0, yaw: owl?.37:.76, head: .137, pitch: 0,
+    return { owl, bull, lynx, combat, t:0, u:.5, depth:0, yaw:presenting?-1:owl?.37:.76, head:presenting?0:.137, pitch:0,
       eyeX:0,eyeY:0,tilt:0,stroke:0,lean:0,
-      idle:0,seat:0,sit:0,paw:0,ruffle:0,joy:actor.mood==='feliz'?.51:0,
+      idle:0,seat:0,sit:0,paw:0,greet:0,stalk:0,ruffle:0,joy:actor.mood==='feliz'?.51:0,
       concern:actor.mood==='triste'||actor.mood==='enfermo'?1:0,
       sick:actor.mood==='enfermo'?1:0,
       velocity: {}, phase: 0, weight: 0, rest: down, hipFold: down, chestFold: down,
+      foreLoad:0, hindLoad:0, shoulders:0, hips:0, turn:0,
       tuck: down, investigate: 0, jump: 0, spread: 0, flap: 0, feet: [], contacts: [],
       next: 2.73, round: 0, actionTime: 10, hold: 0, inspect: 0, nap: 0, playTime: 10 };
   };
@@ -70,13 +73,19 @@
   function feet(s, dt, dx, dz) {
     const { yaw, bull, x, ground, size, weight, hipFold, chestFold, jump } = s;
     const scale=size/480, side=sin(yaw), forward=cos(yaw);
+    // Apoyos alternos, con el corvejón más retrasado que la cadera.
+    const feline=s.lynx && s.volume;
+    const stance=feline && !s.combat ? (1-weight)*(1-Math.max(s.sit,hipFold,chestFold))*clamp(abs(side)*1.41) : 0;
     s.contacts=[];
     for (let i=0;i<4;i++) {
       const front=i%2===1, sign=i<2?-1:1;
       const fold=front?Math.max(chestFold,s.stretch*(bull?.27:.49)):hipFold;
       const gather=s.sit*(1-hipFold);
       const stagger=s.ready*(front ? -sign*23 : sign*14);
-      const along=(front ? 84+fold*(bull?37:68)-gather*24 : -101+fold*42+gather*82)+sign*5+stagger;
+      const pose=stance*(front ? 18-sign*side*15 : 6+sign*side*32);
+      const joint=front ? 84+fold*(bull?37:68)-gather*24 :
+        -101+fold*42+gather*82-(feline?23*(1-Math.max(hipFold,s.sit)):0);
+      const along=joint+sign*5+stagger+pose;
       const across=sign*((front?45:50)+s.ready*9);
       const tx=along*side+across*forward, tz=along*forward-across*side;
       const foot=s.feet[i] ??= { lateral:tx,depth:tz,lift:0,front,sign };
@@ -88,14 +97,19 @@
         planted.depth-=dz;
       }
       const error=Math.hypot(tx-foot.lateral,tz-foot.depth);
-      const adjusting=weight<.12 || fold>.01 || turn>1.3;
-      const phase=(s.phase+[0,.75,.5,.25][i])%1;
-      const due=adjusting ? error>8 : error>49 || phase>.59 && error>13;
+      const adjusting=weight<.12 || fold>.01 || turn>1.3 || feline && s.cadence<.21;
+      // El lince pisa en cuatro tiempos. Una huella adelantada no vuelve
+      // a despegar durante la misma zancada, ni a 20 ni a 60 fotogramas/s.
+      const cycle=s.phase+footPhases[i], phase=cycle%1;
+      const due=adjusting ? error>8 : feline ? phase>=.6 && foot.cycle!==Math.floor(cycle) :
+        error>49 || phase>.59 && error>13;
       const partner=s.feet[i^2];
       if (!foot.step && due && (!partner?.step || turn>1.8 && partner.step.elapsed>partner.step.duration*.65)) {
-        const duration=adjusting ? (turn>1.4?.115:.16) : IB.clamp(.4/s.cadence,.117,.31);
+        const swing=feline ? 1-phase+dt*s.cadence : .4;
+        const duration=adjusting ? (turn>1.4?.115:.16) : IB.clamp(swing/s.cadence,.117,.31);
+        if(feline && !adjusting) foot.cycle=Math.floor(cycle);
         foot.step={lateral:foot.lateral,depth:foot.depth,x:foot.x,y:foot.y,elapsed:0,duration,
-          lift:adjusting?10:bull?21:27, reach:adjusting?0:bull?32:38};
+          lift:adjusting?10:bull?21:27, reach:adjusting?0:feline?stride*.31:bull?32:38};
       }
       if(foot.step) {
         const step=foot.step;
@@ -105,14 +119,15 @@
         foot.depth=mix(step.depth,tz+reach*forward,smooth(f));
         const swing=IB.footfall(.6+.4*f,0,step.lift);
         foot.lift=-swing.y;
-        foot.curl=swing.curl;
+        foot.curl=swing.curl*(feline?smooth(foot.lift/12):1);
         if(f===1) foot.step=null;
       }
       const gesture=front && sign===-s.dir ? s.paw : 0;
       foot.gesture=gesture;
+      foot.greet=front && sign===s.dir && !foot.step ? s.greet : 0;
       if(!foot.step) {
-        foot.lift=gesture*(bull?23:60);
-        foot.curl=gesture*(bull?-.38:.45);
+        foot.lift=gesture*(bull?23:60)+foot.greet*67;
+        foot.curl=gesture*(bull?-.38:.45)+foot.greet*1.12;
       }
       const perspective=1+foot.depth*.00026;
       foot.localX=foot.lateral*perspective;
@@ -126,6 +141,21 @@
     }
   }
 
+  // El peso y la torsión de los dos pares de apoyos se transmiten por
+  // separado. El muelle evita tirones cuando se interrumpe una zancada.
+  function balance(s,dt) {
+    const side=sin(s.yaw), forward=cos(s.yaw);
+    const [backL,frontL,backR,frontR]=s.feet;
+    const reach=foot=>foot.lateral*side+foot.depth*forward;
+    const twist=(l,r)=>IB.clamp((reach(l)-reach(r))*.002,-.16,.16)*s.weight;
+    const load=(l,r)=>IB.clamp((l.lift-r.lift)/25,-1,1);
+    follow(s,'foreLoad',load(frontL,frontR),21,dt);
+    follow(s,'hindLoad',load(backL,backR),19,dt);
+    follow(s,'shoulders',twist(frontL,frontR),21,dt);
+    follow(s,'hips',twist(backL,backR),19,dt);
+    follow(s,'turn',IB.clamp(s.velocity.yaw*.21,-1,1),12,dt);
+  }
+
   // Actividad entre paseos. El gesto se interrumpe al recibir una orden,
   // pero el peso vuelve al apoyo antes de que arranque el siguiente paso.
   function pauseMotion(s,actor,dt,asleep,weak) {
@@ -135,7 +165,23 @@
     s.idle=idle ? s.idle+dt : cuddle ? s.idle : 0;
     const time=s.idle*actor.pace;
     const cycle=time%10.8;
+    // Al reconocer al cuidador enseña una mano y ladea la cabeza. Esperar
+    // a que termine de olfatear y tenga tres apoyos estables al girarse.
+    const alert=s.lynx && s.volume && idle && !weak && !s.sit && s.investigate<.035;
+    const welcome=s.t-s.idle<.1 || time>10.8 || actor.action==='despertar';
+    const ready=alert && welcome &&
+      abs(s.velocity.yaw || 0)<.42 && abs(sin(s.yaw))>.49 && cos(s.yaw)>.25;
+    const greet=ready ? smooth((cycle-.06)/.43)*smooth((1.45-cycle)/.45) : 0;
+    follow(s,'greet',greet,22,dt);
     const restHere=weak || s.stationary || s.round>0 && s.round%3===0;
+    // Acechar solo cuando la mariposa vuela baja y por delante del hocico.
+    let stalk=0;
+    if(alert && !restHere && s.butterfly && s.idle>1.66 && abs(s.velocity.yaw)<.35) {
+      const ahead=(s.butterfly.x-s.x)*sin(s.yaw)/s.size;
+      const altitude=(s.ground-s.butterfly.y)/s.size;
+      stalk=smooth((ahead-.08)/.22)*smooth((1.1-ahead)/.36)*smooth((.89-altitude)/.39);
+    }
+    follow(s,'stalk',stalk,8,dt);
     const seated=!s.bull && !s.owl && restHere && cycle>1.39 && cycle<8.23;
     const change=dt/(seated?.87:.61);
     // Si ya está sentado, mantener la pelvis abajo hasta que el peso
@@ -160,12 +206,15 @@
     const glance=pulse((beat-.56)/1.82)-.87*pulse((beat-5.31)/2.33);
     const interest=pulse((beat-2.91)/1.46);
     const track=s.butterfly && !weak && !attentive && !s.stationary ?
-      pause*pulse(((time+.62)%7.6)/3.08) : 0;
+      pause*Math.max(s.stalk,pulse(((time+.62)%7.6)/3.08)) : 0;
     let look=.094*sin(time*.89)+glance*(owl?.86:weak?.28:.49);
     let gaze=.13*cos(time*1.13)-.27*interest+.23*glance;
     if(attentive) {
       look=actor.horizontal;
       gaze=actor.gaze;
+    } else if(s.greet>.001) {
+      look=mix(look,0,s.greet);
+      gaze=mix(gaze,-.06,s.greet);
     } else if(track) {
       look=mix(look,Math.atan2(s.butterfly.x-s.x,s.size*.35),track);
       const height=(s.butterfly.y-s.ground)/s.size*2+1.19;
@@ -299,7 +348,7 @@
     let yaw = s.yaw;
     const goal = s.goal;
     const extent=s.volume ? (bull?.609:owl?.615:.574) : .54;
-    if (goal && !s.rest && !s.air && !play && s.sit<.06) {
+    if (goal && !s.rest && !s.air && !play && s.sit<.06 && s.greet<.06) {
       const margin = Math.min(.49,(width*(1-.41*goal.depth)*extent+4)/w);
       goal.u = IB.clamp(goal.u,margin,1-margin);
       const dx = (goal.u-s.u)*w, dy = (goal.depth-s.depth)*h*.16*depthScale;
@@ -321,14 +370,15 @@
         s.u += (goal.u-s.u)*f;
         s.depth += (goal.depth-s.depth)*f;
       }
-    } else if (!s.air && !s.rest && !play && t>s.inspect+1.5) {
-      const direction=s.u>.54 ? -1 : 1;
+    } else if (!goal && !s.air && !s.rest && !play && t>s.inspect+1.5) {
+      const direction=s.u>.54 || s.lynx && s.u>=.46 && sin(s.yaw)<0 ? -1 : 1;
       const aim=now<actor.until ? .31*actor.horizontal : 0;
-      yaw=nearest(direction*((owl?.34:.663)+.084*sin(t*.81))+aim,s.yaw);
+      yaw=nearest(direction*((owl?.34:s.lynx?.92:.663)+.084*sin(t*.81))+aim,s.yaw);
     }
     if (s.stationary) yaw=s.heading;
-    const maxTurn=owl?2.16:bull?1.39:1.55;
-    follow(s,'yaw',s.yaw+IB.clamp(yaw-s.yaw,-maxTurn,maxTurn),bull ? 6.4 : 8.5,dt);
+    const feline=s.lynx && s.volume && !s.combat;
+    const maxTurn=owl?2.16:bull?1.39:feline?1.16:1.55;
+    follow(s,'yaw',s.yaw+IB.clamp(yaw-s.yaw,-maxTurn,maxTurn),bull ? 6.4 : feline?7.34:8.5,dt);
     let flight = 0, spread = 0;
     if (s.air) {
       const air = s.air, f = clamp((t-air.start)/air.duration);
@@ -357,7 +407,7 @@
     s.flight = Math.min(s.flight,Math.max(0,s.ground-s.ceiling-s.size*(owl ? 1.01-.335*s.spread : 1.005)));
     const dx=(s.u-oldU)*w*480/s.size;
     const dz=(oldDepth-s.depth)*h*.16*depthScale*480/s.size;
-    const cycles=Math.hypot(dx,dz)/(bull?132:155);
+    const cycles=Math.hypot(dx,dz)/(bull?132:s.lynx && s.volume?stride:155);
     s.phase += cycles;
     s.cadence = cycles/Math.max(.001,dt);
     follow(s,'weight',clamp(s.cadence*.83),18,dt);
@@ -372,6 +422,7 @@
     follow(s,'joy',s.happy?.51:0,7,dt);
     follow(s,'concern',weak?1:0,7,dt);
     if (!owl) feet(s,dt,dx,dz);
+    if (s.lynx && s.volume) balance(s,dt);
     s.mode = demo && a<.76 ? 'special' : s.air ? 'flight' : s.rest===1 ? 'sleep' : s.rest ? down ? 'lie' : 'rise' :
       s.jump ? 'jump' : s.moving ? 'walk' : s.investigate>.05 ? 'inspect' :
       abs(s.velocity.yaw)>.5 ? 'turn' : s.sit>.93 ? 'sit' : 'rest';

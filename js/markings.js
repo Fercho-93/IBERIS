@@ -2,91 +2,97 @@
 // con la malla, incluidos los cambios de dirección entre el pecho y el ala.
 IB.markingShader = `
   const vec3 charcoal=vec3(.216,.178,.187);
-  const vec3 mint=vec3(.288,.689,.528);
-
-  // Motas de formas distintas. En el flanco algunas se abren en roseta.
-  float fleck(vec2 p,vec2 origin,vec2 radius) {
-    vec2 d=(p-origin)/radius;
-    d.x+=.21*d.y*d.y*sign(origin.x);
-    float spot=ink(length(d)-.88);
-    float gap=ink(length(d-vec2(.24,-.26))-.43);
-    return spot*(1.-gap*.76*smoothstep(8.,13.,radius.x)*(.5+.5*focus.z));
-  }
-
+  // Pelaje del lince en las coordenadas del animal sin deformar. Las
+  // tres edades conservan sus motas al respirar o flexionar las patas.
+  float lynxHeight() { return 170.+29.*focus.z; }
   vec3 bib(vec3 p) {
-    float x=abs(p.x), y=p.y-169.-35.*focus.z;
-    float height=y-.53*x+.12*x*sin(.16*x);
-    vec3 ivory=mix(vec3(.935,.753,.484),vanilla,smoothstep(-63.,-21.,height));
-    vec3 collar=mix(charcoal,ivory,ink(-height-35.));
-    float stem=leaf(vec2(x,y),vec2(0.,-23.),vec2(7.,15.));
-    float vein=blade(vec2(x,y),vec2(12.,-19.),vec2(22.,-2.),2.3,.21);
-    return mix(collar,mint+.35*power,max(stem,vein)*focus.z);
+    float x=abs(p.x), y=p.y-lynxHeight();
+    float depth=clamp((p.z-109.)*.019,0.,1.);
+    float across=x+.24*y+.2*x*sin(y*.038);
+    float ripple=sin(across*.29+.031*y)+.41*sin(across*.48+.013*y);
+    float layer=y-.49*x+7.5*ripple;
+    vec3 cream=mix(vec3(.902,.635,.408),parchment,.33+.63*depth);
+    cream*=.9+.1*smoothstep(-7.,11.,layer);
+    cream=mix(cream,parchment,.38*ink(layer+17.));
+    return cream+.031*ripple+.05*paint.g;
   }
 
-  vec3 mottling(vec3 base,vec3 p,bool leg) {
+  // Los centros de las motas alternan entre filas. Cada una tiene sus
+  // propios ejes y un borde de pelos cortos orientados en la misma dirección.
+  float mottles(vec2 texel) {
+    texel+=.126*sin(texel.yx*1.48+texel*.4);
+    texel.x+=.51*mod(floor(texel.y),2.);
+    vec2 pos=floor(texel);
+    vec3 hash=fract(pos.xyx*vec3(.1831,.1477,.1862));
+    hash+=dot(hash,hash.yzx+17.39);
+    vec3 seed=fract((hash.xxy+hash.yzz)*hash.zyx);
+    vec2 delta=fract(texel)-.5-(seed.xy-.5)*.381;
+    delta.x+=delta.y*(seed.z*.606-.256);
+    delta.y+=.24*abs(delta.x)-.034;
+    float size=.59+seed.z*.487;
+    float d=length(delta*vec2(4.11,3.82))+.135*paint.g+.089*paint.b;
+    d+=.083*cos(delta.x*33.+1.8*seed.x)*delta.y*4.;
+    return ink(d-size);
+  }
+
+  // Ramita de tinta en el hombro. La piel mantiene el dibujo al pasar
+  // del tórax al brazo. Con cada etapa se abre una hoja más.
+  float branch(vec2 p) {
+    float twig=blade(p,vec2(-12.-9.*focus.z,-27.-16.*focus.z),vec2(-3.,-12.),.62,1.41);
+    twig=max(twig,blade(p,vec2(-3.,-12.),vec2(13.,12.),1.53,.81));
+    float stem=sprout(p,vec2(9.,6.),vec2(26.,29.),5.49,1.66);
+    stem=max(stem,sprout(p,vec2(-1.,-9.),vec2(32.,6.),5.64,2.52));
+    stem=max(stem,sprout(p,vec2(1.,-8.),vec2(1.,23.),6.05,3.42));
+    stem=max(stem,sprout(p,vec2(-12.,-28.),vec2(18.,-15.),5.01,2.61)*step(.3,focus.z));
+    stem=max(stem,sprout(p,vec2(-13.,-29.),vec2(-17.,-1.),4.88,2.2)*step(.8,focus.z));
+    return max(stem,twig);
+  }
+  // Una misma coordenada recorre el espinazo, los flancos y los muslos.
+  // Al bajar del vientre se abre sobre el contorno de cada extremidad.
+  vec3 mottling(vec3 base,vec3 p) {
     float age=focus.z;
-    vec2 side=vec2(p.z,p.y-169.-35.*age);
-    float across=abs(p.x);
-    float mark=0.;
-    if(leg) {
-      bool fore=p.z>0.;
-      float along=side.x+(fore?-72.:92.);
-      vec2 a=vec2(along+.225*side.y,side.y);
-      mark=fleck(a,vec2(-13.,-15.),vec2(9.,13.));
-      mark=max(mark,fleck(a,vec2(13.,-23.),vec2(7.,9.)));
-      mark=max(mark,fleck(a,vec2(-5.,-45.),vec2(6.,8.)));
-      mark=max(mark,fleck(a,vec2(15.,-56.),vec2(4.,6.)));
-      mark=max(mark,fleck(a,vec2(-9.,-72.),vec2(5.,7.)));
-      mark*=smoothstep(54.,68.,across);
-      // El pelo se oscurece en la muñeca y vuelve a aclarar en los dedos.
-      float u=p.y-(fore?64.:59.)-age*9.+.17*along;
-      u-=16.*smoothstep(58.,72.,across)+5.*sin(.093*along);
-      float toe=p.z-(fore?84.:-101.);
-      float offset=abs(across-(fore?45.:50.));
-      float groove=abs(offset-10.)-.136*max(0.,25.-p.y);
-      vec3 paw=mix(vec3(.451,.289,.199),charcoal,smoothstep(15.,56.,p.y));
-      float socks=p.y-.22*toe+offset*.13+3.*cos(offset*.35);
-      paw=mix(paw,vanilla,ink(socks-22.));
-      paw=mix(paw,charcoal,ink(groove)*smoothstep(27.,36.,toe));
-      base=mix(base,vec3(.725,.373,.161),.73*(1.-smoothstep(-2.,28.,u)));
-      base=mix(base,paw,ink(u));
-      if(p.y<4.) {
-        vec2 sole=vec2(offset,toe);
-        float pad=oval(sole,vec2(0.,2.),vec2(14.,11.));
-        pad=max(pad,oval(sole,vec2(0.,23.),vec2(4.5,6.)));
-        pad=max(pad,oval(sole,vec2(12.,20.),vec2(4.5,5.5)));
+    float height=lynxHeight();
+    float y=p.y-height, x=abs(p.x);
+    bool fore=p.z>0.;
+    float offset=x-(fore?45.:50.);
+    float flex=clamp(-y/height,0.,1.);
+    float knee=smoothstep(.04,.37,flex)*(1.-smoothstep(.37,.693,flex));
+    float hock=smoothstep(.37,.69,flex)*(1.-smoothstep(.69,.85,flex));
+    float axis=fore?72.-8.*knee+12.*smoothstep(.43,.88,flex) : -124.+27.*knee-16.*hock;
+    float limb=smoothstep(.165,.447,flex);
+    float arc=atan(p.z-axis,offset+4.)*mix(39.,27.,smoothstep(.29,.64,flex));
+    float lengthwise=mix(p.z,axis+arc,limb);
+    float crosswise=atan(x,max(.01,y-7.))*67.-min(0.,y-7.);
+    vec2 weave=vec2(lengthwise-.194*crosswise,crosswise+.126*lengthwise);
+    float spots=mottles(weave/vec2(33.,30.));
+    spots*=smoothstep(41.,55.,p.y)*(1.-smoothstep(134.,153.,p.z));
+    spots*=mix(1.,smoothstep(17.,36.,x),smoothstep(.04,.31,flex));
+    vec2 shoulder=vec2(85.-rest.z,rest.y-height+4.);
+    float reserve=1.-smoothstep(.95,1.09,length((shoulder-vec2(3.,-6.))/vec2(41.,44.+7.*age)));
+    float mark=branch(shoulder)*smoothstep(38.,55.,x);
+    vec3 inkColor=mix(vec3(.321,.177,.12),chocolate,.23+.58*age);
+    base=mix(base,inkColor,.952*spots*(1.-reserve));
+    base=mix(base,mix(chocolate,vec3(1.,.718,.16),.87*power),mark);
+    if(y<0.) {
+      vec3 down=mix(vec3(1.,.782,.512),parchment,smoothstep(.03,.62,flex));
+      base=mix(base,down,(1.-smoothstep(17.,44.,x))*.54*limb);
+      // La marca crema sigue el relieve de los dedos hasta la planta.
+      float toe=rest.z-(fore?84.:-124.);
+      float u=abs(rest.x)-(fore?45.:50.);
+      float seam=abs(abs(u)-12.-.071*(toe-30.));
+      float edging=rest.y-.185*toe+abs(u)*.139-1.42*cos(u*.264)+paint.g;
+      vec3 paw=mix(vec3(.98,.724,.434),parchment,smoothstep(-26.,18.,toe));
+      paw=mix(paw,chocolate,ink(seam-1.11)*smoothstep(17.,36.,toe));
+      base=mix(base,paw,ink(edging-28.));
+      if(rest.y<4.) {
+        vec2 sole=vec2(abs(u),toe);
+        float pad=oval(sole,vec2(0.,2.),vec2(16.,12.));
+        pad=max(pad,oval(sole,vec2(0.,29.),vec2(7.,8.)));
+        pad=max(pad,oval(sole,vec2(19.,23.),vec2(6.,7.)));
         base=mix(base,vec3(.501,.269,.244),pad);
       }
-    } else {
-      vec2 a=vec2(side.x+.33*side.y,side.y);
-      mark=fleck(a,vec2(-128.,38.),vec2(11.,14.));
-      mark=max(mark,fleck(a,vec2(-104.,59.),vec2(8.,10.)));
-      mark=max(mark,fleck(a,vec2(-88.,34.),vec2(14.,16.)));
-      mark=max(mark,fleck(a,vec2(-62.,11.),vec2(7.,9.)));
-      mark=max(mark,fleck(a,vec2(-52.,39.),vec2(8.,10.)));
-      mark=max(mark,fleck(a,vec2(-24.,49.),vec2(7.,10.)));
-      mark=max(mark,fleck(a,vec2(-14.,13.),vec2(13.,16.)));
-      mark=max(mark,fleck(a,vec2(-39.,-13.),vec2(8.,9.)));
-      mark=max(mark,fleck(a,vec2(-3.,-17.),vec2(6.,8.)));
-      mark=max(mark,fleck(a,vec2(21.,32.),vec2(8.,12.)));
-      mark=max(mark,fleck(a,vec2(14.,61.),vec2(7.,8.)));
-      mark=max(mark,fleck(a,vec2(42.,48.),vec2(9.,12.)));
-      vec2 back=vec2(across,p.z);
-      float streak=ink(across-9.-age*7.+.038*abs(p.z)+4.*sin(.122*p.z));
-      streak=max(streak,leaf(back,vec2(0.,-92.),vec2(32.,26.)));
-      streak=max(streak,leaf(back,vec2(0.,-28.),vec2(24.,25.)));
-      mark=max(mark,streak*smoothstep(35.,65.,side.y));
-      mark=max(mark,leaf(vec2(across,side.y),vec2(23.,17.),vec2(10.,14.))*(1.-smoothstep(-170.,-158.,side.x)));
     }
-    // El dibujo de la escápula continúa de la espalda al brazo.
-    vec2 shoulder=side-vec2(.17*side.y-6.*sin(.065*side.y),0.);
-    float fold=blade(shoulder,vec2(57.,18.),vec2(71.,99.),1.,17.);
-    fold=max(fold,blade(shoulder,vec2(69.,2.),vec2(98.,84.),.5,10.));
-    float flash=blade(shoulder,vec2(61.,38.),vec2(72.,92.),.2,6.)*age*smoothstep(15.,69.,across);
-    vec3 spots=mix(vec3(.421,.222,.144),charcoal,age*.86);
-    base=mix(base,spots,.97*mark);
-    base=mix(base,spots,fold);
-    return mix(base,mint+power*.4,flash);
+    return base;
   }
 
   const vec3 bronze=vec3(.767,.382,.154);
