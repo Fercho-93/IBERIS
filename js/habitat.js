@@ -10,35 +10,94 @@
     if (!world) return null;
     const age=Number(sprite.style.getPropertyValue('--s'));
     const explore=home || stage.dataset.explore==='true';
-    const motion=explore && IB.locomotion(actor.species,sprite.dataset.stage);
+    const banner=home && document.getElementById('companion');
+    let motion;
     const s=IB.newMotion(actor);
     s.stationary=!explore;
     s.heading=s.yaw;
-    let drag;
-    function orbit(event) {
-      if (event.type==='pointerdown') {
-        if (explore || !s.volume || event.target!==stage) return;
-        drag={id:event.pointerId,x:event.clientX,angle:s.orbit||0};
-        stage.setPointerCapture(event.pointerId);
-      } else if (drag && drag.id===event.pointerId) {
-        if (event.type==='pointermove') s.orbit=drag.angle+(event.clientX-drag.x)*Math.PI*2/s.w;
-        else drag=null;
+    let press, raster;
+    const probe=document.createElement('canvas');
+    probe.width=probe.height=5;
+    const hit=probe.getContext('2d',{willReadFrequently:true});
+
+    // El lienzo incluye un margen transparente para los giros y saltos.
+    // Muestrear sólo al tocar para distinguir una caricia de una orden de ir.
+    function touches(event) {
+      if(!s.volume || !hit || !raster) return holder.contains(event.target);
+      const rect=raster.getBoundingClientRect();
+      if(!rect.width) return false;
+      const scale=raster.width/rect.width;
+      const x=(event.clientX-rect.left)*scale, y=(event.clientY-rect.top)*scale;
+      const r=scale*6;
+      hit.clearRect(0,0,5,5);
+      hit.drawImage(raster,x-r,y-r,2*r,2*r,0,0,5,5);
+      const pixels=hit.getImageData(0,0,5,5).data;
+      return pixels.some((channel,i)=>i%4===3 && channel>64);
+    }
+
+    function gesture(event) {
+      if(event.type==='pointerdown') {
+        if(!event.isPrimary || event.button!==0 ||
+           event.target!==stage && !holder.contains(event.target)) return;
+        lastPress=null;
+        const pet=touches(event) && actor.mood!=='dormido';
+        press={id:event.pointerId,x:event.clientX,y:event.clientY,angle:s.orbit||0,pet};
+        if(!explore && s.volume) {
+          stage.setPointerCapture(event.pointerId);
+          s.orbiting=true;
+        } else if(pet) {
+          if(home) holder.setPointerCapture(event.pointerId);
+          IB.lookAt(holder,event);
+          actor.touching=true;
+          s.nap=s.inspect=0;
+        }
+      } else if(press && press.id===event.pointerId) {
+        if(event.type==='pointermove') {
+          const dx=event.clientX-press.x, dy=event.clientY-press.y;
+          if(Math.hypot(dx,dy)>6) press.dragged=true;
+          if(s.orbiting) s.orbit=press.angle+dx*Math.PI*2/s.w;
+          return;
+        }
+        actor.touching=false;
+        if(s.orbiting) actor.until=0;
+        s.orbiting=false;
+        if(event.type==='pointerup') {
+          // Algunos navegadores suprimen el clic tras un deslizamiento.
+          // Un gesto completo debe entrar una sola vez en el cuidado normal.
+          if(press.pet && home && press.dragged) {
+            holder.click();
+            press.consumed=true;
+          } else if(press.pet && !home && (!press.dragged || explore)) {
+            IB.animateSprite(holder,'pet');
+          }
+          lastPress=press;
+        }
+        press=null;
       }
     }
     const events=['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'];
-    events.forEach(name=>stage.addEventListener(name,orbit));
-    let last;
+    events.forEach(name=>stage.addEventListener(name,gesture));
+    let last,lastPress;
 
     function point(event) {
-      if (!explore || !sprite.isConnected || event.target!==stage || !s.w ||
-          !['normal','feliz'].includes(actor.mood)) return;
+      const touch=lastPress;
+      lastPress=null;
+      if(!explore || !sprite.isConnected || !s.w || !event.detail ||
+         event.target!==stage && !holder.contains(event.target)) return;
+      if(touch?.consumed) {
+        event.stopPropagation();
+        return;
+      }
+      if(touch?.pet || !touch && touches(event)) return;
+      if(holder.contains(event.target)) event.stopPropagation();
+      if(!['normal','feliz'].includes(actor.mood)) return;
       const rect=stage.getBoundingClientRect();
       const x=event.clientX-rect.left, y=event.clientY-rect.top;
       s.marker={x,y,time:s.t};
       s.goal={u:x/rect.width,depth:IB.clamp((s.base-y)/(.16*rect.height),0,1)};
       s.nap=s.inspect=0;
     }
-    stage.addEventListener('click',point);
+    stage.addEventListener('click',point,true);
 
     function frame(ctx,now,idle,effects) {
       const w=stage.clientWidth,h=stage.clientHeight,width=holder.offsetWidth*age;
@@ -47,12 +106,16 @@
       const dt=last && now-last<250 ? Math.min(.075,(now-last)/1000) : 0;
       last=now;
       if (s.w!==w || s.h!==h || s.width!==width) s.feet=[];
-      Object.assign(s,{w,h,base,width,ceiling:home ? 64 : 0});
+      const ceiling=banner ? banner.offsetTop+banner.offsetHeight+3 : 0;
+      Object.assign(s,{w,h,base,width,ceiling});
       s.light=stage.dataset.light || IB.daylight(new Date().getHours());
       IB.advanceMotion(s,actor,dt,now);
       s.volume=IB.drawAnimal3D(ctx,actor.species,sprite.dataset.stage,s);
+      raster=ctx.canvas;
+      actor.focus=s.volume && s.face ? {...IB.projectAnimal(s,s.face),size:s.size} : null;
       const renderer=s.volume?'webgl':'canvas';
       if (stage.dataset.renderer!==renderer) stage.dataset.renderer=renderer;
+      if(!s.volume && explore) motion ??= IB.locomotion(actor.species,sprite.dataset.stage);
       if (s.volume || motion && motion.ready()) {
         const scale=s.size/width;
         const offset=home ? 'translateX(-50%) ' : '';
@@ -70,8 +133,10 @@
     }
 
     function destroy() {
-      stage.removeEventListener('click',point);
-      events.forEach(name=>stage.removeEventListener(name,orbit));
+      actor.touching=false;
+      actor.focus=null;
+      stage.removeEventListener('click',point,true);
+      events.forEach(name=>stage.removeEventListener(name,gesture));
       world.destroy();
       if (!holder.querySelector('.sprite') || holder.querySelector('.sprite')===sprite) {
         delete stage.dataset.renderer;

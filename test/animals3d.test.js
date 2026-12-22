@@ -9,6 +9,28 @@ for (const name of ['locomotion','movement','animal-mesh','mammals','owl']) {
   vm.runInNewContext(fs.readFileSync(require.resolve('../js/'+name),'utf8'), {IB,glMatrix});
 }
 
+// Proyección de los dos huesos del vértice, con margen para toda la
+// órbita del álbum. Detecta orejas, alas y colas que salen del lienzo.
+function checkSilhouette(model,s) {
+  const {vertices:v,matrices:m}=model;
+  const scale=s.owl?1-s.spread*.19:1;
+  let radius=0,top=0;
+  for(let k=0;k<v.length;k+=13) {
+    const jointA=v[k+10]*16,jointB=v[k+11]*16,weight=v[k+12];
+    function transform(j) {
+      return v[k]*m[j]+v[k+1]*m[j+4]+v[k+2]*m[j+8]+m[j+12];
+    }
+    function coord(i) {
+      return scale*((1-weight)*transform(jointA+i)+weight*transform(jointB+i));
+    }
+    const x=coord(0), y=coord(1), z=coord(2);
+    const r=Math.hypot(x,z);
+    radius=Math.max(radius,r);
+    top=Math.max(top,y+.105*r);
+  }
+  assert.ok(radius<310 && top<550,'Contorno de '+s.mode+' fuera de campo');
+}
+
 for (const species of ['lince','toro','buho']) {
   for (const stage of ['cria','joven','adulto']) {
     test(species+' '+stage+' tiene una malla y un esqueleto válidos en movimiento', () => {
@@ -40,6 +62,9 @@ for (const species of ['lince','toro','buho']) {
         model.animate(s);
         if(Math.cos(s.yaw)<0) turnedAway=true;
         assert.ok(matrices.every(Number.isFinite));
+        assert.ok(glMatrix.vec3.distance(head.at(),s.face)<.001);
+        assert.ok(Math.abs(s.eyeX)<.35 && Math.abs(s.eyeY)<.35);
+        if([0,24,44,74,112,148,174,208,250].includes(i)) checkSilhouette(model,s);
         if (i===172) {
           assert.equal(s.rest,1);
           assert.ok(head.at()[1]<reference[1]-30);

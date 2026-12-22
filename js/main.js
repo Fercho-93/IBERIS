@@ -25,6 +25,7 @@
         <span class="chip" style="background:${IB.TYPES[sp.tipo].color}">${IB.TYPES[sp.tipo].nombre}</span>
         <small>${sp.desc}</small>
       </button>`).join('');
+    list.querySelectorAll('.portrait').forEach(IB.stillSprite);
     let chosen = null;
     list.onclick = (e) => {
       const b = e.target.closest('.species-card');
@@ -34,7 +35,10 @@
       portrait.innerHTML = IB.sprite(chosen, 'feliz');
       IB.animateSprite(portrait, 'jugar');
       list.querySelectorAll('.selected').forEach((prev) => {
-        if (prev !== b) prev.querySelector('.portrait').innerHTML = IB.sprite(prev.dataset.id, 'normal');
+        if (prev === b) return;
+        const old=prev.querySelector('.portrait');
+        old.innerHTML=IB.sprite(prev.dataset.id, 'normal');
+        IB.stillSprite(old);
       });
       list.querySelectorAll('.species-card').forEach((x) => x.classList.toggle('selected', x === b));
       $('#name-input').placeholder = IB.SPECIES[chosen].sugerido;

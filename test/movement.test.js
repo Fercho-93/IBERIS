@@ -119,6 +119,87 @@ test('una partida cargada con el animal dormido no repite la transición al sue�
   assert.equal(s.mode,'sleep');
 });
 
+test('la mirada anticipa a la cabeza y una caricia sostenida mantiene los ojos cerrados', () => {
+  const {s,actor,advance,act}=scene('lince',60);
+  actor.horizontal=-1;
+  actor.gaze=-.8;
+  actor.until=2500;
+  const start=s.head;
+  advance(4);
+  assert.ok(s.eyeX<-.1 && s.eyeY>.05);
+  assert.ok(s.head<start && s.head>-.4);
+  actor.touching=true;
+  advance(70);
+  assert.ok(s.stroke>.99 && s.lean<-.95);
+  assert.equal(s.blink,1);
+  actor.touching=false;
+  act('pet','feliz');
+  advance(3);
+  assert.ok(s.pet>.9);
+  advance(70);
+  assert.ok(s.pet<.01);
+});
+
+test('cada especie tiene un gesto propio al hacer una pausa', () => {
+  for(const species of ['lince','toro','buho']) {
+    const {s,advance}=scene(species);
+    Object.assign(s,{stationary:true,heading:.76,volume:true});
+    let lifted=0,ruffled=0,sat=false;
+    for(let i=0;i<145;i++) {
+      advance();
+      lifted=Math.max(lifted,...s.feet.filter(f=>f.front).map(f=>f.lift));
+      ruffled=Math.max(ruffled,s.ruffle);
+      sat ||= s.mode==='sit';
+    }
+    assert.equal(sat,species==='lince');
+    if(species==='buho') assert.ok(ruffled>.86);
+    if(species==='lince') assert.ok(lifted>49);
+    if(species==='toro') assert.ok(lifted>15 && lifted<28);
+  }
+});
+
+test('sentado, el lince pasa de la caricia al sueño sin levantar la grupa', () => {
+  const {s,actor,advance,act}=scene('lince',60,'triste');
+  advance(160);
+  assert.equal(s.sit,1);
+  actor.touching=true;
+  advance(48);
+  assert.equal(s.sit,1);
+  actor.touching=false;
+  act('dormir','dormido');
+  for(let i=0;i<110;i++) {
+    advance();
+    assert.equal(Math.max(s.hipFold,s.sit),1);
+  }
+  assert.equal(s.mode,'sleep');
+});
+
+test('enfermo puede responder a las caricias sin levantarse', () => {
+  const {s,actor,advance}=scene('toro',30,'enfermo');
+  assert.equal(s.rest,1);
+  assert.ok(s.blink<.6);
+  actor.horizontal=.25;
+  actor.touching=true;
+  advance(26);
+  assert.equal(s.blink,1);
+  assert.equal(s.rest,1);
+  assert.ok(s.pet>.98 && !s.goal);
+});
+
+test('los ataques no acumulan ángulo en los muelles de mirada', () => {
+  for(const species of ['lince','toro','buho']) {
+    for(const fps of [20,30,60,120]) {
+      const {s,advance,act}=scene(species,fps);
+      act('especial','normal');
+      advance(fps/4);
+      assert.ok(s.strike>.95);
+      assert.ok(Math.abs(s.pitch)<.6 && Math.abs(s.head)<1.4);
+      advance(fps);
+      assert.equal(s.strike,0);
+    }
+  }
+});
+
 test('la exploración enlaza paseos, descanso y vuelta a la actividad sin órdenes', () => {
   for (const species of ['lince','toro','buho']) {
     const {s,advance}=scene(species);

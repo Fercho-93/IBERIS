@@ -11,11 +11,11 @@ En GitHub Pages puedes practicar contra la máquina. Las salas online requieren 
 
 ## El paisaje
 
-Toca el suelo para guiar al animal o toca su cuerpo para acariciarlo. Cuando está contento o tranquilo, explora por su cuenta. Si está triste, enfermo o dormido, descansa. El monte, la dehesa y el bosque cambian de luz según la hora local del dispositivo.
+Toca el suelo para guiar al animal. Puedes acariciarlo con un toque o mantener el dedo sobre él y deslizarlo. Seguirá tu gesto con la mirada y se inclinará hacia tu mano. Cuando está contento o tranquilo, explora por su cuenta. Si está triste, enfermo o dormido, descansa. El monte, la dehesa y el bosque cambian de luz según la hora local del dispositivo.
 
-En **Evoluciones → Explorar** puedes guiar a cada especie a cualquier edad, probar **Dormir** y **Despertar** y alternar entre día, ocaso y noche sin cambiar tu partida. Con la opción de accesibilidad de reducir movimiento, el juego mantiene las ilustraciones estáticas.
+En **Evoluciones → Explorar** puedes guiar a cada especie a cualquier edad, probar **Dormir** y **Despertar** y alternar entre día, ocaso y noche sin cambiar tu partida. Con la opción de accesibilidad de reducir movimiento, el juego muestra una postura fija del mismo modelo.
 
-En **Evoluciones**, antes de activar **Explorar**, desliza horizontalmente sobre el animal para verlo desde cualquier ángulo. Los modelos 3D se generan en el dispositivo y se animan con WebGL 2. Si el dispositivo no lo admite, se usan las ilustraciones articuladas.
+En **Evoluciones**, antes de activar **Explorar**, desliza horizontalmente sobre el animal para verlo desde cualquier ángulo. Tócalo para probar una caricia sin gastar energía ni cambiar el vínculo. Los modelos 3D se generan en el dispositivo y se animan con WebGL 2. Si el dispositivo no lo admite, se usan las ilustraciones articuladas.
 
 ## Cómo jugar
 
@@ -74,6 +74,7 @@ js/movement.js        Giros, apoyos, saltos, vuelo y descanso
 js/animal-mesh.js     Mallas, huesos y pesos de los vértices
 js/mammals.js         Anatomía y cinemática inversa del lince y el toro
 js/owl.js             Esqueleto, plumaje y vuelo del búho
+js/faces.js           Mirada, párpados, expresiones y marcas sobre la cara 3D
 js/wildlife.js        Renderizado WebGL 2, materiales y sombras
 js/locomotion.js      Animación 2D de respaldo
 js/training.js        Minijuegos de entrenamiento

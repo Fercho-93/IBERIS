@@ -1,10 +1,10 @@
 // Unidades locales del esqueleto: 480 por ancho de la criatura. El suelo
-// y los apoyos se conservan en coordenadas de la escena (píxeles CSS).
+// se mide en píxeles CSS. Las huellas se proyectan después de resolver el paso.
 (function () {
   const { sin, cos, abs, PI, exp } = Math;
   const clamp = x => IB.clamp(x, 0, 1);
   const smooth = x => { x = clamp(x); return x*x*(3-2*x); };
-  const pulse = x => sin(PI*clamp(x)) ** 2;
+  const pulse = x => x<=0 || x>=1 ? 0 : sin(PI*x) ** 2;
   const mix = (a,b,f) => a+(b-a)*f;
   const nearest = (angle,reference) => reference + Math.atan2(sin(angle-reference),cos(angle-reference));
 
@@ -19,61 +19,148 @@
   IB.newMotion = actor => {
     const owl = actor.species === 'buho', bull = actor.species === 'toro';
     const down = Number(['dormido','enfermo'].includes(actor.mood));
-    return { owl, bull, t: 0, u: .5, depth: 0, yaw: .82, head: .39, pitch: 0,
+    return { owl, bull, t: 0, u: .5, depth: 0, yaw: owl?.37:.76, head: .137, pitch: 0,
+      eyeX:0,eyeY:0,tilt:0,stroke:0,lean:0,
+      idle:0,seat:0,sit:0,paw:0,ruffle:0,joy:actor.mood==='feliz'?.51:0,
+      concern:actor.mood==='triste'||actor.mood==='enfermo'?1:0,
+      sick:actor.mood==='enfermo'?1:0,
       velocity: {}, phase: 0, weight: 0, rest: down, hipFold: down, chestFold: down,
       tuck: down, investigate: 0, jump: 0, spread: 0, flap: 0, feet: [], contacts: [],
-      next: 1.65, round: 0, actionTime: 10, hold: 0, inspect: 0, nap: 0, playTime: 10 };
+      next: 2.73, round: 0, actionTime: 10, hold: 0, inspect: 0, nap: 0, playTime: 10 };
   };
 
   function destination(s, actor) {
     s.round++;
     const near = s.round%3 === 0;
-    const u = near ? .43+Math.random()*.14 : s.u > .52 ? .18 : .82;
-    return { u, depth: near ? .03 : .38+Math.random()*.59,
+    const edge=.12+Math.random()*.168;
+    const u=near ? .4+Math.random()*.2 : s.u>.52 ? edge : 1-edge;
+    return { u, depth: near ? .03 : .21+Math.random()*.73,
       speed: (.82+Math.random()*.36)*actor.pace };
   }
 
-  // Los giros cambian la posición de cada hombro. Mientras haya apoyo,
-  // conservar la huella incluso al cambiar de escala o invertir la marcha.
-  function feet(s, dt) {
+  // El apoyo se guarda en el plano del suelo, antes de proyectar con la
+  // cámara. Al girar el tronco la huella sigue en el mismo sitio. El
+  // siguiente paso apunta a donde estará el hombro al terminar el balanceo.
+  function feet(s, dt, dx, dz) {
     const { yaw, bull, x, ground, size, weight, hipFold, chestFold, jump } = s;
-    const scale = size/480, side = sin(yaw), forward = cos(yaw);
-    s.contacts = [];
-    for (let i=0; i<4; i++) {
-      const front = i%2 === 1, sign = i<2 ? -1 : 1;
-      const fold = front ? chestFold : hipFold;
-      const along = (front ? 77 + fold*(bull ? 42 : 87) : -155 + fold*69) + sign*14;
-      const across = sign*(front ? 37 : 41);
-      const tx = x+scale*(along*side+across*forward);
-      const ty = ground+scale*((along*forward-across*side)*.105-5);
-      const foot = s.feet[i] ??= { x:tx, y:ty, lift:0, front, sign };
-      foot.depth = along*forward-across*side;
-      const error = Math.hypot(tx-foot.x,ty-foot.y)/scale;
-      const partner = s.feet[i^2];
-      const adjusting = weight<.1 || fold>.01 || abs(s.velocity.yaw)>1;
-      const phase = (s.phase+[0,.75,.5,.25][i])%1;
-      if (!foot.step && !partner?.step && (adjusting ? error>9 : error>52 || phase>.6 && error>12)) {
-        const duration = adjusting ? .15 : IB.clamp(.4/s.cadence,.12,.32);
-        foot.step = { x:foot.x, y:foot.y, elapsed:0, duration,
-          reach: adjusting ? 0 : (bull ? 33 : 44)*scale };
+    const scale=size/480, side=sin(yaw), forward=cos(yaw);
+    s.contacts=[];
+    for (let i=0;i<4;i++) {
+      const front=i%2===1, sign=i<2?-1:1;
+      const fold=front?Math.max(chestFold,s.stretch*(bull?.27:.49)):hipFold;
+      const gather=s.sit*(1-hipFold);
+      const along=(front ? 84+fold*(bull?37:68)-gather*24 : -101+fold*42+gather*82)+sign*5;
+      const across=sign*(front?45:50);
+      const tx=along*side+across*forward, tz=along*forward-across*side;
+      const foot=s.feet[i] ??= { lateral:tx,depth:tz,lift:0,front,sign };
+      const turn=abs(s.velocity.yaw);
+      const planted=foot.step||foot;
+      planted.lateral-=dx;
+      planted.depth-=dz;
+      const error=Math.hypot(tx-foot.lateral,tz-foot.depth);
+      const adjusting=weight<.12 || fold>.01 || turn>1.3;
+      const phase=(s.phase+[0,.75,.5,.25][i])%1;
+      const due=adjusting ? error>8 : error>49 || phase>.59 && error>13;
+      const partner=s.feet[i^2];
+      if (!foot.step && due && (!partner?.step || turn>1.8 && partner.step.elapsed>partner.step.duration*.65)) {
+        const duration=adjusting ? (turn>1.4?.115:.16) : IB.clamp(.4/s.cadence,.117,.31);
+        foot.step={lateral:foot.lateral,depth:foot.depth,elapsed:0,duration,
+          lift:adjusting?10:bull?21:27, reach:adjusting?0:bull?32:38};
       }
-      if (foot.step) {
-        const step = foot.step;
-        const f = clamp((step.elapsed+=dt)/step.duration);
-        const reach = step.reach*weight;
-        foot.x = mix(step.x,tx+reach*sin(yaw),smooth(f));
-        foot.y = mix(step.y,ty,smooth(f));
-        const swing = IB.footfall(.6+.4*f,0,adjusting ? 11 : bull ? 24 : 34);
-        foot.lift = -swing.y;
-        foot.curl = swing.curl;
-        if (f===1) {
-          foot.step = null;
-          if (!s.flight && !adjusting) s.contacts.push({ x:foot.x, y:foot.y });
-        }
+      if(foot.step) {
+        const step=foot.step;
+        const f=clamp((step.elapsed+=dt)/step.duration);
+        const reach=step.reach*weight;
+        foot.lateral=mix(step.lateral,tx+reach*side,smooth(f));
+        foot.depth=mix(step.depth,tz+reach*forward,smooth(f));
+        const swing=IB.footfall(.6+.4*f,0,step.lift);
+        foot.lift=-swing.y;
+        foot.curl=swing.curl;
+        if(f===1) foot.step=null;
       }
-      foot.localX = mix((foot.x-x)/scale,(front ? 45 : -122)*side+across*forward,jump);
-      foot.localY = (foot.y-ground)/scale-foot.lift-jump*(front ? 40 : 25);
+      const gesture=front && sign===-s.dir ? s.paw : 0;
+      foot.gesture=gesture;
+      if(!foot.step) {
+        foot.lift=gesture*(bull?23:60);
+        foot.curl=-gesture*(bull?.38:1.28);
+      }
+      const perspective=1+foot.depth*.00026;
+      foot.localX=foot.lateral*perspective;
+      foot.localY=foot.depth*perspective*.105-foot.lift-jump*(front?40:25);
+      if(foot.x===undefined || foot.step || planted!==foot) {
+        foot.x=x+foot.localX*scale;
+        foot.y=ground+foot.depth*perspective*.105*scale;
+        if(!foot.step && !s.flight && !adjusting) s.contacts.push({x:foot.x,y:foot.y});
+      }
     }
+  }
+
+  // Actividad entre paseos. El gesto se interrumpe al recibir una orden,
+  // pero el peso vuelve al apoyo antes de que arranque el siguiente paso.
+  function pauseMotion(s,actor,dt,asleep,weak) {
+    const idle=!s.goal && !s.air && !s.rest && !s.jump && !actor.touching &&
+      !asleep && (!actor.action || s.actionTime>1.85) && !s.moving;
+    const cuddle=s.sit>.3 && (actor.touching || actor.action==='pet' && s.actionTime<1.6);
+    s.idle=idle ? s.idle+dt : cuddle ? s.idle : 0;
+    const time=s.idle*actor.pace;
+    const cycle=time%10.8;
+    const restHere=weak || s.stationary || s.round>0 && s.round%3===0;
+    const seated=!s.bull && !s.owl && restHere && cycle>1.39 && cycle<8.23;
+    const change=dt/(seated?.87:.61);
+    // Si ya está sentado, mantener la pelvis abajo hasta que el peso
+    // se haya transferido a las patas recogidas.
+    if(!s.lying || s.hipFold===1) s.seat=clamp(s.seat+(seated?change:-change));
+    s.sit=smooth(s.seat);
+    const tap=pulse((cycle-3.03)/1.317);
+    const paw=s.owl ? 0 : s.bull ? .93*pulse((cycle-2.27)/.84)+.71*pulse((cycle-3.13)/.72) :
+      s.sit*tap*(weak?.52:1)*(cuddle?0:1);
+    follow(s,'paw',paw,22,dt);
+    follow(s,'ruffle',s.owl ? pulse((cycle-2.09)/1.54) : 0,15,dt);
+  }
+
+  // Elegir primero un punto de atención. Los ojos llegan antes que la
+  // cabeza. Después hay una pausa de observación y una vuelta a la mirada.
+  function attention(s,actor,dt,now,asleep,weak) {
+    const {t,owl}=s, time=t*actor.pace+actor.offset;
+    const awake=(1-s.tuck)*(1-s.pet);
+    const attentive=now<actor.until && !asleep && !s.orbiting;
+    const pause=awake*(1-s.weight)*(1-s.investigate);
+    const beat=(time+1.35)%9.43;
+    const glance=pulse((beat-.56)/1.82)-.87*pulse((beat-5.31)/2.33);
+    const interest=pulse((beat-2.91)/1.46);
+    const track=s.butterfly && !weak && !attentive && !s.stationary ?
+      pause*pulse(((time+.62)%7.6)/3.08) : 0;
+    let look=.094*sin(time*.89)+glance*(owl?.86:weak?.28:.49);
+    let gaze=.13*cos(time*1.13)-.27*interest+.23*glance;
+    if(attentive) {
+      look=actor.horizontal;
+      gaze=actor.gaze;
+    } else if(track) {
+      look=mix(look,Math.atan2(s.butterfly.x-s.x,s.size*.35),track);
+      const height=(s.butterfly.y-s.ground)/s.size*2+1.19;
+      gaze=mix(gaze,IB.clamp(height,-1,1),track);
+    }
+    const directed=s.goal||s.air||s.stationary&&s.heading>1;
+    const tracking=directed ? s.yaw+IB.clamp((s.velocity.yaw||0)*.14,-.5,.5) : nearest(look,s.yaw);
+    const bias=Math.max(s.weight,s.investigate,s.tuck);
+    const snuggle=s.yaw+.44*nearest(-s.yaw,0);
+    const head=mix(mix(tracking,s.yaw,.76*bias),snuggle,s.tuck);
+    const turn=owl?2.36:s.bull?1.01:1.12;
+    const target=s.yaw+IB.clamp(head-s.yaw,-turn,turn);
+    follow(s,'head',target,attentive?14:owl?12:9,dt);
+    follow(s,'pitch',gaze*(1-s.tuck),11,dt);
+    const eyes=IB.clamp(tracking-s.head,-1,1);
+    follow(s,'eyeX',(.26*eyes+.078*sin(look))*awake,31,dt);
+    follow(s,'eyeY',(-.22*gaze+.12*s.pitch-.125*s.investigate)*awake,29,dt);
+    follow(s,'tilt',pause*(.092*glance+.114*interest+(attentive?.105*look:0)),7,dt);
+    s.breathPhase=(s.breathPhase ?? actor.offset)+dt*actor.pace*mix(weak?2:2.47,1.52,s.rest);
+    s.breath=sin(s.breathPhase+.25*sin(time*1.2));
+    s.listen=(pulse((time%5.3)/.47)+.47*pulse((time%7.7)/.24))*awake;
+    // Un parpadeo rápido, otro doble menos frecuente y cierres sostenidos
+    // al recibir caricias. En reposo profundo la respiración continúa.
+    const blink=Math.max(pulse((time%3.91)/.235),pulse(((time+.4)%7.37)/.21),
+      .84*pulse(((time+.07)%7.37)/.192));
+    s.blink=Math.max(s.tuck*(1-.5*s.sick),smooth(s.pet*1.43),blink);
   }
 
   IB.advanceMotion = (s,actor,dt,now) => {
@@ -85,6 +172,7 @@
     if (actor.start !== s.lastAction) {
       s.lastAction = actor.start;
       s.actionTime = 0;
+      s.held=actor.action==='pet' && s.stroke>.4;
       if (actor.action==='jugar' && s.playTime>1.3) s.playTime=0;
       if (actor.action) {
         s.goal = null;
@@ -95,8 +183,8 @@
     }
     const a = s.actionTime += dt;
     const action = actor.action;
-    if (weak || asleep) s.goal = null;
-    if (!s.stationary && !weak && !asleep && !s.goal && t>=s.next && t>s.hold && !s.air) {
+    if (weak || asleep || actor.touching) s.goal = null;
+    if (!s.stationary && !actor.touching && !weak && !asleep && !s.goal && t>=s.next && t>s.hold && !s.air) {
       if (s.round && s.round%5===0 && !s.rested) {
         s.nap = t+4.8;
         s.next = s.nap+2;
@@ -107,6 +195,7 @@
       }
     }
     const lie = (asleep || actor.mood==='enfermo' || t<s.nap) && !s.air && !s.jump;
+    s.lying=lie;
     const down = lie ? 1 : 0;
     s.rest = clamp(s.rest+(down ? 1 : -1)*dt/(bull ? 1.78 : 1.48));
     // El felino recoge primero la grupa. El toro apoya antes las rodillas.
@@ -114,7 +203,9 @@
     const early = smooth(s.rest/.63), late = smooth((s.rest-.23)/.59);
     s.hipFold = bull ? late : early;
     s.chestFold = bull ? early : late;
-    s.tuck = smooth((s.rest-.56)/.44);
+    // Enfermo, descansa con los ojos entreabiertos y atiende a una caricia.
+    follow(s,'sick',actor.mood==='enfermo'?1:0,8,dt);
+    s.tuck = smooth((s.rest-.56)/.44)*(1-.39*s.sick);
     // Completar el arco balístico aunque se reciba otra orden en el aire.
     if (s.rest && s.playTime<.21) s.playTime=lie ? 10 : 0;
     const playTime = s.playTime += dt;
@@ -123,19 +214,28 @@
     const j = clamp((playTime-.21)/duration);
     s.jump = play ? 4*j*(1-j) : 0;
     s.compression = play ? pulse(playTime/.27)+pulse((playTime-.21-duration)/.32) : 0;
-    s.pet = action==='pet' ? pulse(a/1.48) : 0;
+    follow(s,'stroke',actor.touching && !asleep ? 1 : 0,13,dt);
+    follow(s,'lean',actor.touching ? actor.horizontal : 0,8,dt);
+    const caress=s.held ? 1-smooth(a/.91) : pulse(a/1.48);
+    s.pet = Math.max(s.stroke,action==='pet' ? caress : 0)*(1-s.tuck*(1-s.sick));
+    s.stretch = action==='despertar' ? pulse((a-.81)/1.41) : 0;
+    s.prick = action==='curar' || action==='win' ? pulse(a/1.05) : 0;
     s.chew = action==='comer' ? pulse(a/1.65) : 0;
+    s.sniff = (1-s.chew)*s.investigate*sin(t*16);
     s.shake = action==='lavar' ? pulse(a/1.36)*sin(a*31) : 0;
 
+    pauseMotion(s,actor,dt,asleep,weak);
     const oldU = s.u, oldDepth = s.depth;
+    const depthScale=s.volume ? 1.65 : 1;
     let yaw = s.yaw;
     const goal = s.goal;
-    if (goal && !s.rest && !s.air && !play) {
-      const margin = Math.min(.49,(width*(1-.41*goal.depth)*.54+4)/w);
+    const extent=s.volume ? (bull?.609:owl?.615:.574) : .54;
+    if (goal && !s.rest && !s.air && !play && s.sit<.06) {
+      const margin = Math.min(.49,(width*(1-.41*goal.depth)*extent+4)/w);
       goal.u = IB.clamp(goal.u,margin,1-margin);
-      const dx = (goal.u-s.u)*w, dy = (goal.depth-s.depth)*h*.16;
+      const dx = (goal.u-s.u)*w, dy = (goal.depth-s.depth)*h*.16*depthScale;
       const distance = Math.hypot(dx,dy);
-      yaw = nearest(Math.atan2(dx,s.volume ? -dy*.82 : abs(dy)*.8+1),s.yaw);
+      yaw = nearest(Math.atan2(dx,s.volume ? -dy : abs(dy)*.8+1),s.yaw);
       const aligned = smooth(1-abs(s.yaw-yaw)/1.07);
       const max = width*(bull ? .43 : .65)*(goal.speed || actor.pace);
       // Frenar con la distancia restante y esperar a tener los apoyos orientados.
@@ -143,7 +243,7 @@
       if (distance<1.5) {
         s.goal = null;
         s.inspect = t;
-        s.next = t+2.6+Math.random()*2.2;
+        s.next = t+3.89+Math.random()*2.49;
       } else if (owl && aligned>.91) {
         s.air = { u:s.u, depth:s.depth, target:goal, start:t, duration:1.55+distance/width*.53 };
         s.goal = null;
@@ -153,73 +253,60 @@
         s.depth += (goal.depth-s.depth)*f;
       }
     } else if (!s.air && !s.rest && !play && t>s.inspect+1.5) {
-      yaw = nearest((s.u>.54 ? -1 : 1)*(.78+.14*sin(t*.81)),s.yaw);
+      const direction=s.u>.54 ? -1 : 1;
+      const aim=now<actor.until ? .31*actor.horizontal : 0;
+      yaw=nearest(direction*((owl?.34:.663)+.084*sin(t*.81))+aim,s.yaw);
     }
     if (s.stationary) yaw=s.heading;
-    follow(s,'yaw',yaw,bull ? 6.4 : 8.5,dt);
+    const maxTurn=owl?2.16:bull?1.39:1.55;
+    follow(s,'yaw',s.yaw+IB.clamp(yaw-s.yaw,-maxTurn,maxTurn),bull ? 6.4 : 8.5,dt);
     let flight = 0, spread = 0;
     if (s.air) {
       const air = s.air, f = clamp((t-air.start)/air.duration);
       const travel = smooth((f-.1)/.8);
       s.u = mix(air.u,air.target.u,travel);
       s.depth = mix(air.depth,air.target.depth,travel);
-      flight = sin(PI*clamp((f-.1)/.8));
+      flight = f<=.1 || f>=.9 ? 0 : sin(PI*(f-.1)/.8);
       spread = smooth(f/.2)*smooth((1-f)/.22);
       s.compression += pulse(f/.15)+pulse((f-.88)/.12);
       if (f===1) {
         s.air = null;
         s.inspect = t;
-        s.next = t+2.2+Math.random()*2;
+        s.next = t+3.9+Math.random()*2;
       }
     }
     s.spread = Math.max(spread,owl && play ? smooth(playTime/.23)*smooth((1.28-playTime)/.28) : 0);
     s.flap += dt*(owl ? 13.8-6*flight : 0);
     s.size = width*(1-.41*s.depth);
-    const border=Math.min(w/2,s.size*.54+4);
+    const border=Math.min(w/2,s.size*extent+4);
     s.x = IB.clamp(s.u*w,border,w-border);
     s.u = s.x/w;
     s.ground = base-s.depth*h*.16;
     s.flight = Math.max(flight*h*.29,s.jump*s.size*(owl ? .21 : bull ? .09 : .16));
-    s.flight = Math.min(s.flight,Math.max(0,s.ground-s.ceiling-s.size*(owl ? .91-.29*s.spread : bull ? .78 : .91)));
-    const distance = Math.hypot((s.u-oldU)*w,(s.depth-oldDepth)*h*.16);
-    const cycles = distance*480/(s.size*(bull ? 132 : 166));
+    s.flight = Math.min(s.flight,Math.max(0,s.ground-s.ceiling-s.size*(owl ? 1.01-.335*s.spread : 1.005)));
+    const dx=(s.u-oldU)*w*480/s.size;
+    const dz=(oldDepth-s.depth)*h*.16*depthScale*480/s.size;
+    const cycles=Math.hypot(dx,dz)/(bull?132:155);
     s.phase += cycles;
     s.cadence = cycles/Math.max(.001,dt);
     follow(s,'weight',clamp(s.cadence*.83),18,dt);
     s.moving = s.weight>.08 || !!s.air;
     s.dir = Math.sign(sin(s.yaw)) || 1;
     const inspect = s.inspect ? pulse((t-s.inspect)/1.65) : 0;
-    follow(s,'investigate',Math.max(inspect,s.chew),14,dt);
-    const time = t*actor.pace+actor.offset;
-    const attentive = now<actor.until && !asleep;
-    const track = s.butterfly && !weak && !asleep && !s.moving && !attentive ?
-      pulse((time%6.3)/3.2) : 0;
-    const gaze = attentive ? actor.gaze : .26*sin(time*2)+.18*cos(time*.84);
-    let look = attentive ? actor.horizontal : .57*sin(time*1.1)+.26*sin(time*2.7);
-    if (track) look=mix(look,Math.atan2(s.butterfly.x-s.x,s.size*.27),track);
-    const tracking = s.goal || s.air || s.stationary && s.heading>1 ? yaw : nearest(look,s.yaw);
-    const bias = Math.max(s.weight,s.investigate,s.tuck);
-    const head = mix(mix(tracking,s.yaw,.76*bias),s.yaw+.3*nearest(-s.yaw,0),s.tuck);
-    follow(s,'head',s.yaw+IB.clamp(head-s.yaw,owl ? -2.4 : -1.32,owl ? 2.4 : 1.32),12,dt);
-    const pitch = track ? mix(gaze,IB.clamp((s.butterfly.y-s.ground)/s.size*2+1.3,-1,1),track) : gaze;
-    follow(s,'pitch',pitch*(1-s.tuck),11,dt);
-    s.breathPhase = (s.breathPhase ?? actor.offset) + dt*actor.pace*mix(weak ? 2 : 2.47,1.52,s.rest);
-    s.breath = sin(s.breathPhase+.25*sin(time*1.2));
-    s.listen = pulse((time%5.3)/.47)+.47*pulse((time%7.7)/.24);
-    s.blink = Math.max(s.tuck,s.pet,pulse((time%3.79)/.23),pulse((time%5.6)/.19));
+    follow(s,'investigate',Math.max(inspect,s.chew,bull?.34*s.paw:0),14,dt);
+    attention(s,actor,dt,now,asleep,weak);
     s.weak = weak;
     s.happy = actor.mood==='feliz';
-    const attack = action==='basico' || action==='especial' ? pulse(a/.52) : 0;
-    const brace = action==='guard' ? pulse(a/.56) : 0;
-    if (attack || brace) {
-      s.compression+=.72*brace+.32*attack;
-      s.pitch+=attack*(bull?1.7:-.55)+brace;
-      s.head+=.23*attack;
-      if (owl) s.spread=Math.max(s.spread,attack);
-    }
-    if (!owl) feet(s,dt);
+    follow(s,'joy',s.happy?.51:0,7,dt);
+    follow(s,'concern',weak?1:0,7,dt);
+    // Son desplazamientos de la pose, no realimentan los muelles de mirada.
+    s.strike = action==='basico' || action==='especial' ? pulse(a/.52) : 0;
+    s.guard = action==='guard' ? pulse(a/.56) : 0;
+    s.compression+=.72*s.guard+.32*s.strike;
+    if (owl) s.spread=Math.max(s.spread,s.strike);
+    if (!owl) feet(s,dt,dx,dz);
     s.mode = s.air ? 'flight' : s.rest===1 ? 'sleep' : s.rest ? down ? 'lie' : 'rise' :
       s.jump ? 'jump' : s.moving ? 'walk' : s.investigate>.05 ? 'inspect' :
-      abs(s.velocity.yaw)>.5 ? 'turn' : 'rest';
+      abs(s.velocity.yaw)>.5 ? 'turn' : s.sit>.93 ? 'sit' : 'rest';
   };
 })();

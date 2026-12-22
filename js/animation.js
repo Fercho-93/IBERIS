@@ -207,19 +207,40 @@
     ctx.globalAlpha = 1;
   }
 
+  // Para las fichas y la preferencia de movimiento reducido se dibuja
+  // una pose del mismo modelo una sola vez. La ilustración queda de reserva.
+  function portrait(sprite,ctx) {
+    if(!ctx) return false;
+    const {species,mood,stage}=sprite.dataset;
+    const actor={species,mood,pace:1,offset:1,start:0,until:0};
+    const fighter=!!sprite.closest('.fighter');
+    const heading=fighter?1.12:species==='buho'?.48:.73;
+    const s=Object.assign(IB.newMotion(actor),{
+      stationary:true, heading, yaw:heading, head:fighter?.94:.11,
+      w:960, h:640, base:560, width:480, ceiling:0
+    });
+    IB.advanceMotion(s,actor,0,0);
+    if(!IB.drawAnimal3D(ctx,species,stage,s)) return false;
+    ctx.canvas.dataset.still=mood;
+    ctx.canvas.setAttribute('aria-hidden','true');
+    if(!ctx.canvas.isConnected) sprite.append(ctx.canvas);
+    return true;
+  }
+
+  IB.stillSprite=holder=>{
+    const sprite=holder.querySelector('.sprite');
+    if(sprite) portrait(sprite,surface(384));
+  };
+
   function start(sprite, actor) {
     const img = sprite.querySelector('img');
-    if (!img.complete) {
-      img.addEventListener('load', () => start(sprite, actor), { once: true });
-      return;
-    }
-    if (!sprite.isConnected || !img.naturalWidth || !actor.pose) return;
+    if (!sprite.isConnected) return;
     actor.img = img;
     const ctx = surface(size + margin * 2);
     if (!ctx) return;
     ctx.canvas.setAttribute('aria-hidden', 'true');
     const home = !!sprite.closest('#sprite-holder');
-    let last = -Infinity, habitat;
+    let last = -Infinity, habitat, stillMood;
     const scenic = home || !!sprite.closest('.album-scene');
     const fps = home || sprite.closest('[data-explore=true]') ? 60 : 30;
     const preview = !scenic && Object.assign(IB.newMotion(actor), {
@@ -235,7 +256,7 @@
       return true;
     }
     function idle(ctx, actor, now) {
-      if (!actor.parts && img.complete && img.naturalWidth) actor.parts = rig(img, actor.pose);
+      if (!actor.parts && actor.pose && img.complete && img.naturalWidth) actor.parts = rig(img, actor.pose);
       if (actor.parts) draw(ctx, actor, now);
     }
     function frame(now) {
@@ -243,15 +264,21 @@
         habitat?.destroy();
         habitat = null;
         if (!sprite.isConnected) return;
+        if(stillMood!==actor.mood) {
+          stillMood=actor.mood;
+          if(!portrait(sprite,ctx)) ctx.canvas.remove();
+        }
       }
       // No repintar la mascota detrás de los minijuegos ni del combate.
       if (now - last >= 1000 / fps - 1 && !document.hidden && !reduced.matches &&
           (!home || document.getElementById('overlay').classList.contains('hidden'))) {
+        stillMood=null;
+        if(ctx.canvas.dataset.still) delete ctx.canvas.dataset.still;
         const dt = now-last<250 ? (now-last)/1000 : 0;
         last = now;
         if (scenic && !habitat) habitat = IB.habitat(sprite, actor);
         if (!habitat?.frame(ctx, now, idle, effects) && !model(now,dt)) idle(ctx, actor, now);
-        if (!ctx.canvas.isConnected) sprite.append(ctx.canvas);
+        if (!ctx.canvas.isConnected && (img.naturalWidth || habitat || preview?.mode)) sprite.append(ctx.canvas);
       }
       requestAnimationFrame(frame);
     }
@@ -303,10 +330,13 @@
   IB.lookAt = (holder, event) => {
     const actor = actors.get(holder.querySelector('.sprite'));
     if (!actor || reduced.matches) return;
-    const rect = holder.getBoundingClientRect();
+    const focus=actor.focus;
+    const rect=(focus?holder.parentElement:holder).getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    actor.horizontal = IB.clamp(((event.clientX - rect.left) / rect.width - .5)*3,-1.45,1.45);
-    actor.gaze = IB.clamp((event.clientY - rect.top) / rect.height * 2 - .65,-1,1);
+    const x=event.clientX-rect.left-(focus?.x ?? rect.width*.5);
+    const y=event.clientY-rect.top-(focus?.y ?? rect.height*.36);
+    actor.horizontal=IB.clamp(x/(focus?.size ?? rect.width)*2.65,-1.45,1.45);
+    actor.gaze=IB.clamp(y/(focus?.size ?? rect.height)*2.36,-1,1);
     actor.until = performance.now() + 1000;
   };
 })();

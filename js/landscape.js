@@ -51,7 +51,7 @@
         const px=u*w, py=ground+distance;
         const contact=flight===0 && abs(px-x)<size*.42;
         const sway=2*sin(t*2-u*9) + (contact ? 5*Math.sign(px-x) : 0);
-        ctx.globalAlpha=.72*Math.min(1,(py-ground+2)/4,(ground+15-py)/6);
+        ctx.globalAlpha=.72*Math.min(1,(py-ground+2)/4,(ground+15-py)/6)*(contact?.14:1);
         for(let j=-1;j<2;j++) {
           const len=4+r*(contact ? 4 : 9);
           ctx.beginPath();ctx.moveTo(px-1,py);
@@ -65,7 +65,7 @@
       const pressure = flight ? 0 : Math.max(0,1-abs(dx)*2.1)*Math.max(0,1-abs(ground-py)/20);
       const wind = .19*sin(2*t-7*u) + .08*cos(4*t+v*8) + .07 + pressure*dx*3;
       const len = height*(1-pressure*.45);
-      ctx.globalAlpha = .46 + v*.54;
+      ctx.globalAlpha = (.46+v*.54)*IB.clamp((py-ground+7+abs(dx)*14)/12,0,1);
       glow(ctx,px,py,9+edge*6,3+edge*2,'#36351682');
       for (let j=-2;j<=2;j++) {
         const a = j*.25 + wind;
@@ -217,10 +217,9 @@
           let px=foot.x,py=foot.y;
           if (state.volume && foot.anchor) {
             const [a,,b]=foot.anchor;
-            const depth=b*cos(yaw)-a*sin(yaw);
-            const scale=size/480*(1+depth*.00026);
-            px=x+scale*(a*cos(yaw)+b*sin(yaw));
-            py=ground+scale*depth*.105;
+            const contact=IB.projectAnimal(state,[a,0,b]);
+            px=contact.x;
+            py=contact.y;
           }
           glow(back,px,py,size*.087,size*.021,'#190e09cb');
         }
@@ -239,7 +238,7 @@
       front.globalAlpha=1;
       drift(back,w,h,t,0);
       drift(back,w,h,t,1);
-      drift(front,w,h,t,2);
+      drift(back,w,h,t,2);
       plants(front,palettes[species],tufts,state);
       if (night || warm) {
         front.fillStyle=night ? '#182f603e' : '#ff992411';
@@ -256,14 +255,15 @@
         ctx.globalAlpha=1;
       }
       if (!owl && !bull) {
-        const bx=moving ? x+dir*size*.55 : w*(.5+.39*sin(t*1.52));
-        const by=moving ? ground-size*(.54-.25*investigate) : h*(.44+.21*cos(t*1.4));
+        const arc=sin(t*1.13-1.12);
+        const bx=moving ? x+dir*size*.55 : w*(.5+.39*arc);
+        const by=moving ? ground-size*(.54-.25*investigate) : Math.max(58,ground-size*(.98-.48*arc*arc));
         if (!insect) insect={x:bx,y:by};
         const follow=1-Math.exp(-state.dt*(moving ? 8 : 3.5));
         insect.x+=(bx-insect.x)*follow;
         insect.y+=(by-insect.y)*follow;
         state.butterfly={x:IB.clamp(insect.x+9*cos(t*4),12,w-12),y:insect.y+9*sin(t*5)};
-        butterfly(front,state.butterfly.x,state.butterfly.y,t,dir);
+        butterfly(back,state.butterfly.x,state.butterfly.y,t,dir);
       }
       if (state.marker) {
         const f=t-state.marker.time;

@@ -2,7 +2,7 @@
 // Cada vértice conserva dos influencias y su posición original para el pelaje.
 (function () {
   const { vec3:v, mat4:m, quat:q } = glMatrix;
-  const { cos,sin,PI } = Math;
+  const { cos,sin,PI,abs,exp } = Math;
   const add=(a,b)=>v.add([],a,b), sub=(a,b)=>v.subtract([],a,b);
   const unit=a=>v.normalize([],a);
   const zero=[0,0,0], one=[1,1,1];
@@ -25,20 +25,21 @@
         q.rotateZ(r,r,roll);
         pose(r,offset,scale);
       }
-      // Dirigir la cadena hacia un objetivo sin transformar dos veces
-      // el giro heredado de la articulación anterior.
+      // Segmentos resueltos en espacio global. Solo se estira su eje longitudinal.
       function aim(restEnd,target) {
-        const local=m.invert(m.create(),parent.skin);
-        const dir=sub(v.transformMat4([],target,local),pivot);
-        const rest=sub(restEnd,pivot);
+        const start=parent.at(pivot);
+        const dir=sub(target,start), rest=sub(restEnd,pivot);
         const axis=unit(rest);
-        pose(q.rotationTo(q.create(),axis,unit(dir)));
-        // Extensión axial para cerrar la cadena sin perder el contacto.
+        // rotationTo redondea a la identidad los ángulos pequeños. Conservar
+        // también esas correcciones mientras el animal mantiene el apoyo.
+        const dest=unit(dir), dot=v.dot(axis,dest);
+        const rotation=dot<-.999999 ? q.rotationTo(q.create(),axis,dest) :
+          q.normalize(q.create(),[...v.cross([],axis,dest),1+dot]);
+        m.fromRotationTranslation(skin,rotation,start);
         const k=v.length(dir)/v.length(rest)-1;
         const stretch=m.create();
         for(let i=0;i<3;i++) for(let j=0;j<3;j++)
           stretch[i*4+j]+=axis[i]*axis[j]*k;
-        m.translate(skin,skin,pivot);
         m.multiply(skin,skin,stretch);
         m.translate(skin,skin,v.negate([],pivot));
       }
@@ -59,28 +60,34 @@
       f*(3*(x-c[k])+d[k]-a[k]))));
   }
 
+  const mix=(a,b,t)=> a+(b-a)*t;
+  const blend=(a,b,t)=>a.map((c,i)=>mix(c,b[i],IB.clamp(t,0,1)));
+  const smooth=(x,a,b)=>{
+    const u=IB.clamp((x-a)/(b-a),0,1);
+    return u*u*(3-2*u);
+  };
+  const mound=(x,y,w,h)=>exp(-((x/w)**2+(y/h)**2));
+
   IB.animalMesh=()=>{
     const rig=skeleton(), data=[], indices=[];
-    let seed=127;
-    const random=()=> (seed=seed*16807%2147483647)/2147483647;
     // Posición, normal, pigmento sRGB, material y pesos de piel.
     function vertex(p,n,col,id,joints) {
       const [a,b=a,w=0]=joints;
       data.push(...p,...n,col[0]/255,col[1]/255,col[2]/255,id,a.index,b.index,w);
     }
-    function loft(axis,rows,weights,color,id=0,steps=20,subdiv=3,fur=0,transform) {
+    function loft(axis,rows,weights,color,id=0,steps=20,subdiv=3,transform) {
       const rings=(rows.length-1)*subdiv;
       const start=data.length/13;
       const points=[], centers=[];
       for(let j=0;j<=rings;j++) {
         const [x,y,z,a,b]=sample(rows,j/subdiv);
         const center=[x,y,z];
-        centers.push(transform ? transform(center) : center);
+        centers.push(transform ? transform(center,j/subdiv) : center);
         for(let i=0;i<steps;i++) {
           const angle=2*PI*i/steps;
           const u=Math.max(.02,a)*cos(angle), w=Math.max(.02,b)*sin(angle);
           const p=axis==='z' ? [x+u,y+w,z] : axis==='y' ? [x+u,y,z+w] : [x,y+w,z+u];
-          points.push(transform ? transform(p) : p);
+          points.push(transform ? transform(p,j/subdiv) : p);
         }
       }
       for(let j=0;j<=rings;j++) for(let i=0;i<steps;i++) {
@@ -95,32 +102,50 @@
         vertex(p,n,col,id,joints);
         if(j<rings) indices.push(start+k,start+next,start+k+steps,start+next,start+next+steps,start+k+steps);
       }
-      // Mechones finos que rompen la silueta, adheridos a los mismos huesos.
-      if(fur) for(let k=0;k<points.length;k++) {
-        if(random()<.31) continue;
-        const off=(start+k)*13, p=points[k], n=data.slice(off+3,off+6);
-        const len=fur*(.42+.69*random());
-        const tangent=unit(v.cross([],n,[.05,1,.28]));
-        const tip=add(v.scaleAndAdd([],p,n,len*.55),[random()*1.8-.9,-len,-len*.33]);
-        const idx=data.length/13;
-        const attrs=data.slice(off+3,off+13);
-        for(const pt of [v.scaleAndAdd([],p,tangent,-1.15),v.scaleAndAdd([],p,tangent,1.15),tip])
-          data.push(...pt,...attrs);
-        indices.push(idx,idx+1,idx+2);
-      }
     }
-    function oval(bone,p,r,color,id=0,rotation=[0,0,0],segments=16,fur=0) {
+    // Anillos perpendiculares a la curva para cuernos, colas y plumas.
+    // La guía fija el lado ancho y evita que las secciones giren entre sí.
+    function tube(rows,guide,weights,color,id=0,steps=16,subdiv=4) {
+      let ring=-1, center, across, normal;
+      loft('z',rows.map((row,i)=>[0,0,i,row[3],row[4]]),weights,color,id,steps,subdiv,([x,y],t)=>{
+        if(t!==ring) {
+          ring=t;
+          center=sample(rows,t).slice(0,3);
+          const before=sample(rows,Math.max(0,t-.005));
+          const after=sample(rows,Math.min(rows.length-1,t+.005));
+          const tangent=unit(sub(after,before));
+          across=unit(v.cross([],guide,tangent));
+          normal=unit(v.cross([],tangent,across));
+        }
+        const offset=v.scaleAndAdd([],center,across,x);
+        return v.scaleAndAdd(offset,offset,normal,y);
+      });
+    }
+    function oval(bone,p,r,color,id=0,rotation=[0,0,0],segments=16) {
       const rot=q.fromEuler(q.create(),...rotation);
       const n=Math.max(6,segments/2), rows=[];
       for(let j=0;j<=n;j++){
         const a=PI*(j/n-.5);
         rows.push([0,0,r[2]*sin(a),r[0]*cos(a),r[1]*cos(a)]);
       }
-      loft('z',rows,bone,color,id,segments,1,fur,x=>add(p,v.transformQuat([],x,rot)));
+      loft('z',rows,bone,color,id,segments,1,x=>add(p,v.transformQuat([],x,rot)));
+    }
+    // Una sola superficie para el cráneo, los párpados, el hocico y el mentón.
+    // Sus coordenadas locales permanecen adheridas a la piel al mover el cuello.
+    function portrait(bone,origin,radius,id,profile,sculpt,shape) {
+      const rows=profile.map(([y,w,d,z=0])=>[0,y,z,w,d]);
+      const uvw=p=>p.map((c,i)=>(c-origin[i])/radius[i]*255);
+      loft('y',rows,bone,uvw,id,112,5,p=>{
+        const [x,y,z]=p;
+        const front=smooth(z,0,.6);
+        const relief=front*sculpt(abs(x),y);
+        const result=shape ? shape(x,y,z+relief) : [x,y,z+relief];
+        return result.map((u,i)=>origin[i]+u*radius[i]);
+      });
     }
     function finish(animate) {
       return {...rig,vertices:new Float32Array(data),indices:new Uint32Array(indices),animate};
     }
-    return {...rig,loft,oval,finish};
+    return {...rig,loft,oval,tube,portrait,finish,mix,blend,smooth,mound};
   };
 })();
