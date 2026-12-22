@@ -16,8 +16,9 @@
     const delta = s[key]-target, k = (s.velocity[key] || 0)+frequency*delta;
     const decay = exp(-frequency*dt);
     s.velocity[key] = (k-frequency*(delta+k*dt))*decay;
-    s[key] = target+(delta+k*dt)*decay;
+    return s[key] = target+(delta+k*dt)*decay;
   }
+  IB.followMotion=follow;
 
   IB.newMotion = actor => {
     const owl = actor.species === 'buho', bull = actor.species === 'toro';
@@ -26,7 +27,7 @@
     const yaw=presenting?(bull?1:-1)*stanceAngle(bull):owl?.37:.76;
     const down = Number(actor.mood==='dormido' || !combat && actor.mood==='enfermo');
     return { owl, bull, lynx, combat, t:0, u:.5, depth:0, yaw, head:presenting?0:.137, pitch:0,
-      eyeX:0,eyeY:0,tilt:0,stroke:0,lean:0,
+      eyeX:0,eyeY:0,tilt:0,stroke:0,lean:0,pet:0,stretch:0,prick:0,chew:0,shake:0,
       idle:0,seat:0,sit:0,paw:0,greet:0,stalk:0,ruffle:0,joy:actor.mood==='feliz'?.51:0,
       concern:actor.mood==='triste'||actor.mood==='enfermo'?1:0,
       sick:actor.mood==='enfermo'?1:0,
@@ -60,8 +61,11 @@
     const gap=elapsed>=.25;
     const dt=gap && (!s.previousGap || elapsed>=1)?0:Math.min(.16,elapsed);
     s.previousGap=gap;
-    if(dt<=.05) return IB.advanceMotion(s,actor,dt,now);
-    const count=Math.ceil(dt/.05), step=dt/count, contacts=[];
+    // Los apoyos breves del bípedo necesitan la misma precisión incluso
+    // si el navegador sólo consigue presentar uno de cada cuatro cuadros.
+    const interval=s.mini?1/60:.05;
+    if(dt<=interval) return IB.advanceMotion(s,actor,dt,now);
+    const count=Math.ceil(dt/interval-1e-8), step=dt/count, contacts=[];
     for(let i=1;i<=count;i++) {
       IB.advanceMotion(s,actor,step,now-(count-i)*step*1000);
       contacts.push(...s.contacts);
@@ -355,12 +359,27 @@
     follow(s,'stroke',actor.touching && !asleep ? 1 : 0,13,dt);
     follow(s,'lean',actor.touching ? actor.horizontal : 0,8,dt);
     const caress=s.held ? 1-smooth(a/.91) : pulse(a/1.48);
-    s.pet = Math.max(s.stroke,action==='pet' ? caress : 0)*(1-s.tuck*(1-s.sick));
-    s.stretch = action==='despertar' ? pulse((a-.81)/1.41) : 0;
-    s.prick = action==='curar' || action==='win' ? pulse(a/1.05) : 0;
-    s.chew = action==='comer' ? pulse(a/1.65) : 0;
+    const pet=Math.max(s.stroke,action==='pet' ? caress : 0)*(1-s.tuck*(1-s.sick));
+    const stretch=action==='despertar' ? pulse((a-.81)/1.41) : 0;
+    const prick=action==='curar' || action==='win' ? pulse(a/1.05) : 0;
+    const chew=action==='comer' ? pulse(a/1.65) : 0;
+    if(s.mini){
+      // Cuando llega otra orden, terminar de recoger el gesto anterior
+      // mientras se inicia el nuevo. La sacudida acaba con menos fuerza.
+      follow(s,'pet',pet,27,dt);
+      follow(s,'stretch',stretch,21,dt);
+      follow(s,'prick',prick,24,dt);
+      follow(s,'chew',chew,23,dt);
+      const shake=action==='lavar' ? smooth(a/.35)*smooth((1.36-a)/.96)*sin(a*(32-4*a)) : 0;
+      follow(s,'shake',shake,bull?32:44,dt);
+    }else{
+      s.pet=pet;
+      s.stretch=stretch;
+      s.prick=prick;
+      s.chew=chew;
+      s.shake=action==='lavar' ? pulse(a/1.36)*sin(a*31) : 0;
+    }
     s.sniff = (1-s.chew)*s.investigate*sin(t*16);
-    s.shake = action==='lavar' ? pulse(a/1.36)*sin(a*31) : 0;
 
     pauseMotion(s,actor,dt,asleep,weak);
     const oldU = s.u, oldDepth = s.depth;
@@ -368,6 +387,7 @@
     const depthScale=terrain ? 1/s.slope : s.volume ? 1.65 : 1;
     let yaw = s.yaw;
     const goal = s.goal;
+    let remaining=0;
     const extent=s.volume ? (bull?.609:owl?.615:.574) : .54;
     if (goal && !s.rest && !s.air && !play && s.sit<.06 && s.greet<.06) {
       const margin = Math.min(.49,(width*(1-.41*goal.depth)*extent+4)/w);
@@ -378,16 +398,16 @@
       const aligned = smooth(1-abs(s.yaw-yaw)/1.07);
       const max = width*(terrain?1-.41*s.depth:1)*(bull ? .43 : .65)*(goal.speed || actor.pace);
       // Frenar con la distancia restante y esperar a tener los apoyos orientados.
-      const speed=s.mini && !owl ?
-        IB.miniSpeed(s,goal.speed||actor.pace,aligned,distance,width*(1-.41*s.depth),dt) :
-        aligned*Math.min(max,Math.sqrt(4*max*distance));
-      if (distance<1.5) {
+      const speed=aligned*Math.min(max,Math.sqrt(4*max*distance));
+      if (distance<(s.mini && !owl?.5:1.5)) {
         s.goal = null;
         s.inspect = t;
         s.next = t+3.89+Math.random()*2.49;
       } else if (owl && aligned>.91) {
         s.air = { u:s.u, depth:s.depth, target:goal, start:t, duration:1.55+distance/width*.53 };
         s.goal = null;
+      } else if (s.mini && !owl) {
+        remaining=distance;
       } else if (!owl) {
         const f = Math.min(1,dt*speed/distance);
         s.u += (goal.u-s.u)*f;
@@ -404,11 +424,12 @@
         yaw=nearest(direction*(angle+(centered?.04:.084)*sin(t*.81))+aim,s.yaw);
       }
     }
-    if(!s.goal || s.rest || play) s.speed=0;
+    if(s.mini && !owl) IB.miniTravel(s,dt,depthScale,yaw,remaining,goal?.speed||actor.pace);
     if (s.stationary) yaw=s.heading;
     const feline=s.lynx && s.volume && !s.combat;
     const maxTurn=s.mini ? (owl?.81:bull?.59:.77) : owl?2.16:bull?1.39:feline?1.16:1.55;
-    follow(s,'yaw',s.yaw+IB.clamp(yaw-s.yaw,-maxTurn,maxTurn),bull ? 6.4 : feline?7.34:8.5,dt);
+    const aim=s.mini?IB.miniTurn(s,yaw,maxTurn):s.yaw+IB.clamp(yaw-s.yaw,-maxTurn,maxTurn);
+    follow(s,'yaw',aim,bull ? 6.4 : feline?7.34:8.5,dt);
     let flight = 0, spread = 0;
     if (s.air) {
       const air = s.air, f = clamp((t-air.start)/air.duration);
@@ -456,7 +477,8 @@
     s.dir = Math.sign(sin(s.yaw)) || 1;
     const inspect = s.inspect ? pulse((t-s.inspect)/1.65) : 0;
     follow(s,'investigate',Math.max(inspect,s.chew,(bull?.36:.64)*s.paw),14,dt);
-    attention(s,actor,dt,now,asleep,weak);
+    if(s.mini) IB.miniAttention(s,actor,dt,now);
+    else attention(s,actor,dt,now,asleep,weak);
     s.blink=Math.max(s.blink*(1-s.strike),s.hit*.91);
     s.weak = weak;
     s.happy = actor.mood==='feliz';

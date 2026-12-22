@@ -11,24 +11,58 @@
       hands:['handL','handR'],palm:[96,82,45,22],
       gaze:['head',[0,205,85]],strike:['handR',[100,100,42]]},
     toro:{feet:['pezuña -1','pezuña 1'],x:44,z:9,span:450,
-      hands:['puño -1','puño 1'],palm:[100,80,40,20],
+      hands:['puño -1','puño 1'],palm:[104,66,44,14],
       gaze:['testuz',[0,209,75]],strike:['testuz',[0,326,0]]},
     buho:{feet:['apoyo -1','apoyo 1'],x:43,z:20,span:450,
       gaze:['cabeza',[0,201,87]],strike:['pico',[0,175,102]]}
   };
 
-  // La velocidad de paseo se expresa en anchos de cuerpo por segundo.
-  // Los pies cortos requieren un arranque progresivo y pasos más breves.
-  IB.miniSpeed=(s,pace,alignment,distance,scale,dt)=>{
-    const acceleration=s.bull?.69:1.28;
-    const brake=s.bull?.97:1.71;
-    const limit=(s.bull?.27:.406)*pace;
-    const stop=Math.sqrt(2*brake*distance/scale);
-    const target=alignment*Math.min(limit,stop);
+  // El cuello inicia el cambio de rumbo. La pelvis espera a que se
+  // descargue la primera pata y acelera en la mitad del giro.
+  IB.miniTurn=(s,yaw,limit)=>{
+    const gap=yaw-s.yaw;
+    s.intent=gap;
+    if(!s.pivot || abs(angle(yaw-s.pivot.target))>.7){
+      s.pivot={target:yaw,from:abs(gap),start:s.t};
+    }
+    const p=s.pivot;
+    p.target=yaw;
+    const prep=smooth((p.from-.28)/.74);
+    const time=s.t-p.start;
+    const ready=1-prep*(1-smooth((time-.045)/(s.owl?.127:s.bull?.245:.182)));
+    const pace=1+.22*pulse(abs(gap)/Math.max(.7,p.from));
+    const bound=limit*pace;
+    return s.yaw+ready*bound*Math.tanh(gap/bound);
+  };
+
+  // Limitar la aceleración del vector en el plano del suelo. Al tocar
+  // otro destino conserva el impulso que llevaba, incluso al dar la vuelta.
+  IB.miniTravel=(s,dt,depthScale,yaw,distance,pace)=>{
+    const scale=s.width*(1-.41*s.depth);
     const speed=s.speed||0;
-    s.speed=speed+IB.clamp(target-speed,-brake*dt,acceleration*dt);
-    // Al invertir el rumbo se recoge el último apoyo antes de pivotar.
-    return s.speed*scale*smooth(alignment*3);
+    const brake=s.bull?.94:1.54;
+    const advance=s.bull?.66:1.12;
+    const limit=(s.bull?.272:.41)*pace;
+    const aligned=smooth(1-abs(s.yaw-yaw)/1.42);
+    const stop=Math.sqrt(1.58*brake*distance/scale);
+    const target=aligned*Math.min(limit,stop);
+    // Describir un arco corto al salir del giro. En la aproximación
+    // final se apunta al destino para no dar vueltas a su alrededor.
+    const course=yaw+.46*(s.yaw-yaw)*smooth(distance/(.37*scale));
+    const vx=s.vx||0, vz=s.vz||0;
+    const dx=target*sin(course)-vx, dz=target*cos(course)-vz;
+    const delta=hypot(dx,dz);
+    const slowing=dx*vx+dz*vz<0;
+    const f=Math.min(1,dt*(slowing?brake:advance)/Math.max(.0001,delta));
+    s.vx=vx+dx*f;
+    s.vz=vz+dz*f;
+    s.speed=hypot(s.vx,s.vz);
+    s.u+=s.vx*scale*dt/s.w;
+    s.depth=unit(s.depth-s.vz*scale*dt/(s.h*.16*depthScale));
+    // Un último desplazamiento al frenar. La inclinación desaparece
+    // después de la pisada, en lugar de cortarse al alcanzar el destino.
+    const impulse=(speed-s.speed)/Math.max(.0001,dt*(slowing?brake:advance));
+    s.brake=(s.brake||0)+(impulse-(s.brake||0))*(1-exp(-dt*(s.bull?7:10)));
   };
 
   // La misma parábola en el claro y el visor. Precarga, salida, recepción
@@ -40,7 +74,8 @@
     const takeoff=launch(bull,owl);
     const p=unit((time-takeoff)/duration);
     s.jump=4*p*(1-p);
-    s.compression=pulse(time/takeoff)+pulse((time-takeoff-duration)/(bull?.396:.31));
+    const landing=bull?.396:owl?.23:.31;
+    s.compression=pulse(time/takeoff)+pulse((time-takeoff-duration)/landing);
   }
   IB.miniJump=s=>jumpPose(s,s.playTime,s.bull,s.owl);
   // El búho alcanza la altura de crucero después del impulso. En el
@@ -79,8 +114,6 @@
     p.chestFold=bull?early:late;
     p.tuck=smooth((rest-.56)/.44);
     p.blink=Math.max(p.blink,p.tuck,smooth(p.pet*1.43));
-    p.breathPhase=(p.breathPhase??0)+(p.dt||0)*(2.47-.95*rest);
-    p.breath=sin(p.breathPhase+.25*sin(p.t*1.2));
     p.flight=p.spread=p.airTime=p.jump=p.lift=p.compression=0;
     p.steps=p.load=p.stride=undefined;
     p.flap=p.t*11;
@@ -91,6 +124,7 @@
       p.action=0;
     }else if(p.kind==='jugar'){
       jumpPose(p,f*1.15,bull,owl);
+      p.airTime=f*1.15/1.3;
       p.flight=p.jump;
       p.lift=p.jump*(bull?41:70);
       p.action=0;
@@ -168,9 +202,14 @@
     if(active<0 && next>=0 && !free && dt>0){
       const foot=feet[next];
       const reach=bull?38:owl?26:44;
-      const duration=IB.clamp(reach/Math.max(1,drive),bull?.152:.117,bull?.266:.225);
-      const amount=smooth(largest/30);
-      foot.swing={elapsed:0,duration,height:(bull?13:owl?10:17)*(.48+.52*amount)*(1-.55*fold)};
+      const pivot=unit(abs(spin)*a.x/Math.max(1,drive));
+      const length=IB.clamp(reach/Math.max(1,drive),bull?.152:.133,bull?.287:.248);
+      // Más tiempo sobre el apoyo exterior de la curva. Un paso de
+      // ajuste cerca del destino apenas despega los dedos del suelo.
+      const duration=length*(1-.12*pivot+.048*(next?1:-1)*s.turn-.083*smooth(speed/190));
+      const amount=smooth(largest/41);
+      const height=(bull?13:owl?10:17)*(.32+.68*amount)*(1-.55*fold)*(1-.29*pivot);
+      foot.swing={elapsed:0,duration,height,goal:{},landing:{}};
       active=next;
       gait.last=next;
     }
@@ -183,15 +222,33 @@
       let twist=angle(foot.heading-yaw);
       if(swing){
         const f=unit((swing.elapsed+=dt)/swing.duration);
-        const ease=smooth(f);
-        const lead=.52*swing.duration;
-        x+=(IB.clamp((sideways+spin*tz)*lead,-12,12)-x)*ease;
-        z+=(IB.clamp((forward-spin*tx)*lead,-23,23)-z)*ease;
+        // Anticipar la posición del cuerpo a mitad del próximo apoyo.
+        // Filtrar el destino en coordenadas del claro, no en las del
+        // tobillo. Al frenar o girar no se arrastra el pie a medio paso.
+        const {goal,landing}=swing;
+        const lead=(1.49-f)*swing.duration;
+        const pivot=IB.clamp(spin*lead,-.86,.86);
+        const u=tx*cos(pivot)+tz*sin(pivot)+sideways*lead;
+        const v=tz*cos(pivot)-tx*sin(pivot)+forward*lead;
+        plant(s,goal,scale,c,d,u,v);
+        if(landing.x==null) Object.assign(landing,goal);
+        const steer=(1-exp(-dt*28))*(1-smooth((f-.65)/.35));
+        landing.x+=(goal.x-landing.x)*steer;
+        landing.y+=(goal.y-landing.y)*steer;
+        const end=local(s,landing,scale,c,d);
+        // Transferir el peso con ambos pies en tierra, levantar la punta
+        // y frenar el avance horizontal antes de ceder el peso al talón.
+        const swingTime=unit((f-.093)/.907);
+        const ease=smooth(swingTime);
+        x+=(end.x-tx-x)*ease;
+        z+=(end.z-tz-z)*ease;
         twist*=1-ease;
-        const arc=sin(PI*f);
-        y=swing.height*arc*arc;
-        pitch=.205*sin(PI*2*f)*arc*arc;
-        load=-sign*arc;
+        const arc=sin(PI*swingTime);
+        y=swing.height*arc*arc*(1+.36*cos(PI*swingTime));
+        // Mantener la punta de la pata por encima del suelo incluso
+        // durante los pasos cortos al girar y recoger las patas.
+        pitch=.17*sin(PI*2*swingTime)*arc*arc*Math.min(1,swing.height/8);
+        load=-sign*sin(PI*(f+.075))*(.48+.52*smooth(swing.height/11));
         walk=arc;
         if(f===1){
           plant(s,foot,scale,c,d,tx+x,tz+z);
@@ -218,7 +275,8 @@
     }
     const follow=1-exp(-dt*(bull?14:21));
     gait.load+=(IB.clamp(load,-1,1)-gait.load)*follow;
-    gait.stride+=(IB.clamp((steps[1].z-steps[0].z)/43,-1,1)-gait.stride)*follow;
+    const stride=IB.clamp((steps[1].z-steps[0].z)/45,-1,1)*(1-.42*abs(s.turn));
+    gait.stride+=(stride-gait.stride)*follow;
     gait.walk+=(unit(Math.max(walk*.76,drive/(bull?105:145)))-gait.walk)*follow;
     s.turn+=(IB.clamp(spin*.36,-1,1)-s.turn)*(1-exp(-dt*10));
     if(owl && free) gait.walk=0;

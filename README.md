@@ -23,6 +23,8 @@ Al cruzar el claro, la criatura atraviesa zonas de sol y sombra. Las briznas se 
 
 Desde la versión 0.21 los pies de los espíritus se apoyan en puntos del terreno. Ascua pliega primero la cadera y descansa sobre las manos. Brezal flexiona el pecho antes de bajar la grupa y rasca la tierra con una pezuña. Selene abre las alas al despegar, planea y frena extendiendo las garras. Puedes interrumpir el descanso. Si pides dormir en pleno vuelo, la criatura termina de aterrizar antes de recogerse.
 
+En la versión 0.22, prueba a tocar la hierba a un lado de tu espíritu y luego al otro mientras se mueve. Primero orienta la mirada y después gira el cuerpo. Ascua y Brezal frenan y cambian el apoyo antes de retomar el paso. En el vuelo de Selene, las plumas siguen el movimiento de las alas y la cabeza se mantiene estable. En reposo, cada espíritu cambia el peso de una pata a otra y recupera el ritmo de respiración después del esfuerzo.
+
 En **Evoluciones → Explorar** puedes guiar a cada especie a cualquier edad, probar **Dormir** y **Despertar** y alternar entre día, ocaso y noche sin cambiar tu partida. Toca el icono de las cuatro esquinas para ampliar el paisaje o volver al álbum. Con la opción de accesibilidad de reducir movimiento, el juego muestra una postura fija del mismo modelo.
 
 El paisaje combina planos pintados con animales y hierba en 3D. La brisa mueve los pétalos del almendro, las espigas de la dehesa y las aspas del molino. En el bosque, el agua cae entre las rocas y forma espuma al llegar al arroyo. De noche se encienden las ventanas del pueblo y una luciérnaga ilumina al animal cuando pasa cerca.

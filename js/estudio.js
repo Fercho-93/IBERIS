@@ -59,10 +59,10 @@
     const tabs=box.querySelectorAll('[data-spirit]'),options=box.querySelectorAll('[data-surface]');
     const canvas=actor.querySelector('canvas'), ctx=canvas.getContext('2d');
     ctx.scale(canvas.width/435,canvas.height/435);
-    let frame=0,last=null,t=0,nextBlink=2.1,env;
+    let frame=0,last=null,t=0,env;
     let sleeping=false,rest=0,rise=-Infinity,current='',pending='',elapsed=0;
     let drag=null,angle=-.31,target=angle,spin=null,ignore=false;
-    let focusX=0,focusY=0,until=-1;
+    const viewer={until:-1};
     const state={...pose,onPose:contact};
     const restDuration=()=>animal==='toro'?1.78:1.48;
     function label(){
@@ -168,10 +168,10 @@
       const progress=!current?0:reduced.matches?.48:elapsed/duration[current];
       const pet=current==='pet'?pulse(progress):0;
       const action=current==='pet'?0:progress;
-      const blink=reduced.matches?0:Math.max(0,1-Math.abs(t-nextBlink)/.12)*(1-pulse(action));
-      Object.assign(state,{t,dt,env,yaw:angle,species:animal,kind:current,rest,pet,blink,
+      Object.assign(state,{t,dt,env,yaw:angle,species:animal,kind:current,rest,pet,blink:0,
         stretch:pulse((t-rise)/1.31),action});
-      IB.miniGesture?.(state);
+      IB.miniGesture(state);
+      if(!reduced.matches) IB.miniAttention(state,viewer,dt,t);
     }
     function frameAt(now) {
       frame=0;
@@ -190,10 +190,6 @@
       }
       const k=reduced.matches?1:1-Math.exp(-dt*12.7);
       angle+=(target-angle)*k;
-      if(t>nextBlink+.22) nextBlink=t+2.35+Math.random()*2.9;
-      const watch=t<until;
-      state.lookX+=((watch?focusX:.45*sin(t*1.12))-state.lookX)*k;
-      state.lookY+=((watch?focusY:.25*sin(t*1.91))-state.lookY)*k;
       animate(dt);
       ctx.clearRect(0,0,435,435);
       // Reservar el mismo espacio por encima de las orejas en las tres
@@ -226,6 +222,9 @@
     function choose(name){
       if(back && animal!==name) style=IB.miniChoice(name)??0;
       animal=name;
+      viewer.species=name;
+      viewer.until=-1;
+      state.attention=null;
       pending=current='';
       highlight();
       rest=0;
@@ -244,9 +243,9 @@
     function look(e){
       if(reduced.matches) return;
       const rect=actor.getBoundingClientRect();
-      focusX=IB.clamp((e.clientX-rect.left)*2/rect.width-1,-1,1);
-      focusY=IB.clamp((e.clientY-rect.top)*2/rect.height-1,-1,1);
-      until=t+1.6;
+      viewer.horizontal=IB.clamp((e.clientX-rect.left)*2/rect.width-1,-1,1);
+      viewer.gaze=IB.clamp((e.clientY-rect.top)*2/rect.height-1,-1,1);
+      viewer.until=t+1.6;
     }
     actor.onpointerdown=e=>{
       if(!e.isPrimary || e.button!==0) return;
@@ -308,6 +307,8 @@
     }
     function motionPreference(){
       spin=null;
+      state.attention=null;
+      Object.assign(state,{lookX:0,lookY:0,irisX:0,irisY:0,earAim:0,sway:0,tilt:0,listen:0,breath:0});
       rest=Number(sleeping);
       rise=-Infinity;
       pending=current='';

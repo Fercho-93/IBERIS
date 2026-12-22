@@ -297,7 +297,7 @@
       gl.useProgram(pass.handle);
       gl.uniform1i(pass.stroke,2);
       gl.uniform1i(pass.style,style);
-      gl.uniform3f(pass.gaze,s.lookX,s.lookY,s.blink);
+      gl.uniform3f(pass.gaze,s.irisX??s.lookX,s.irisY??s.lookY,s.blink);
       gl.uniform3f(pass.camera,s.yaw,s.slope??.12,217.5);
       gl.uniform3f(pass.sun,env.sunX??-.59,.94,Math.max(.38,env.sunZ??.67));
       gl.uniform3fv(pass.bounce,env.bounce||[.21,.19,.09]);

@@ -128,9 +128,11 @@
     const pose={
       kind,species:actor.species,t:s.t,blink:s.blink,pet:s.pet,eat:s.chew,rest:s.rest,action,pulse:sin(PI*action),
       yaw:s.combat?heading-.18*s.windup+.18*s.drive-.24*s.dodge+.17*s.hit:heading,
-      lookX:s.combat ? .22+.46*s.drive-.46*s.hit :
+      lookX:s.combat ? .22+.46*s.drive-.46*s.hit : s.mini ? s.lookX :
         signed(1.48*Math.atan2(sin(delta),cos(delta))+1.57*s.eyeX+.12*s.lean),
-      lookY:signed(s.pitch-.91*s.eyeY+.4*s.investigate+.05*(s.sniff||0)+.35*s.guard-.34*s.hit-.22*s.stretch-.23*s.prick),
+      lookY:s.mini ? s.lookY : signed(s.pitch-.91*s.eyeY+.4*s.investigate+.05*(s.sniff||0)+.35*s.guard-.34*s.hit-.22*s.stretch-.23*s.prick),
+      irisX:s.mini?s.irisX:undefined,irisY:s.mini?s.irisY:undefined,
+      sway:s.sway,earAim:s.earAim,brake:s.brake,
       walk:gait?.walk??(s.owl?0:s.weight*(1-s.rest)),phase:s.phase,
       steps:gait?.steps, load:gait?.load, stride:gait?.stride,
       hipFold:s.hipFold,chestFold:s.chestFold,tuck:s.tuck,sit:s.sit,stretch:s.stretch,
