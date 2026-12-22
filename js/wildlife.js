@@ -180,12 +180,12 @@
       if(material==11.) base=lynx(color);
       if(material==12.) base=bull(color);
       if(material==13.) base=owl(color);
-      if(material==3.) base=bib(fur);
+      if(material==3.) base=tabard(color);
       if(material==4.) base=plumage(color,fur);
       if(material==5.) base=horn(color);
-      if(material==6. || material==9.) base=mantle(color,fur,material==9.);
+      if(material==6.) base=hide(color,fur,true);
       if(material==8.) base=covert(color,fur);
-      if(material==1.) base=mottling(color,fur);
+      if(material==1. || material==10.) base=hide(color,fur,false);
       // Agrupar medios tonos, sombra fría y sol en tres valores pintados.
       float diffuse=dot(N,L), lit=visibility(diffuse)*clear;
       float bend=clamp(.5+.5*N.y,0.,1.);
@@ -204,15 +204,17 @@
       float edge=1.-clamp(dot(N,V),0.,1.);
       float rim=smoothstep(.57,.91,edge+.09*paint.r)*smoothstep(-.29,.68,d)*clear;
       float spec=pow(max(0.,dot(N,normalize(L+V))),16.)*lit;
-      float gloss=material==5. || material==7.? .167 : .027;
+      float gloss=material==7.?.37:material==5.?.167:material==2.?.012:.027;
       vec3 rgb=base*light+sky*(.052*gold+gloss*(.42*spec+.58*smoothstep(.75,.92,spec)));
       rgb+=vec3(.039,.071,.114)*(.51+.49*bend)*(1.-sunlight);
+      if(material==7.) rgb+=sky*(.16*smoothstep(.86,.95,edge)+.092*smoothstep(.78,.89,d))*lit;
+      if(material==9.) rgb=mix(rgb,base,.62)+base*(.19+.45*power)+.27*spec;
       float details=0.;
       if(material>=11. && color.z>.3) {
         details=(1.-smoothstep(.52,.98,abs(color.x)))*smoothstep(.32,.85,color.z);
         rgb=mix(rgb,base*(.39+.61*light),details*.9);
       }
-      float pigment=(1.-details*.77)*(material==5.||material==7.?.38:1.);
+      float pigment=(1.-details*.77)*(material==2.||material==3.||material==7.||material==9.?.24:material==5.?.38:1.);
       rgb+=(.23+rgb)*dot(paint,vec3(.118,.132,.068))*pigment;
       rgb+=sky*(.37+.12*weather.y)*rim;
       rgb+=bounce*((1.-bend)*.26+.064)*(1.-contact*.55)*(1.-details);
@@ -476,6 +478,7 @@
   };
 
   let canvas,gl,render,disabled=false;
+  IB.canDrawAnimal3D=()=>!disabled && !gl?.isContextLost();
   IB.drawAnimal3D=(ctx,species,stage,s)=>{
     if (disabled) return false;
     try {

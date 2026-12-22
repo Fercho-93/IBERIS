@@ -164,7 +164,7 @@ test('los apoyos reales giran con la malla y dejan de comprimir al despegar',()=
     const model=s.owl?IB.owl3D('adulto'):IB.mammal3D(s.bull,'adulto');
     model.animate(s);
     const pads=IB.groundPads(s);
-    assert.equal(pads.length,s.owl?2:4);
+    assert.equal(pads.length,2);
     assert.ok(pads.every(p=>p.load>.99));
     s.orbit=Math.PI;
     const turned=IB.groundPads(s);
@@ -176,6 +176,41 @@ test('los apoyos reales giran con la malla y dejan de comprimir al despegar',()=
     if(s.owl) s.spread=1;
     model.animate(s);
     assert.ok(IB.groundPads(s).every(p=>p.load===0 && p.height>0));
+  }
+});
+
+test('el suelo ignora las manos y conserva las dos pisadas al saludar y levantar un pie',()=>{
+  for(const species of ['lince','toro']) {
+    const {s}=state(species);
+    s.hands=[[45,0,81],[-75,0,88]];
+    s.greet=1;
+    s.feet[0].pad=[-63,0,36];
+    s.feet[1].pad=[63,24,-36];
+    const pads=IB.groundPads(s);
+    assert.equal(pads.length,2);
+    assert.equal(pads[0].load,1);
+    assert.equal(pads[1].load,0);
+    const force=new Float32Array(32);
+    s.environment.pads=pads;
+    IB.grassForces(s,force);
+    assert.equal(force[3],1);
+    assert.equal(force[7],0);
+    assert.ok(force.subarray(8).every(v=>v===0));
+  }
+});
+
+test('la marca bajo la pelvis coincide al sentarse y dormir incluso en el giro del álbum',()=>{
+  for(const species of ['lince','toro']) for(const orbit of [0,.49,Math.PI]) {
+    const {s}=state(species);
+    s.orbit=orbit;
+    s.sit=1;
+    for(const [rest,z] of [[0,-39],[1,-48]]) {
+      s.rest=rest;
+      const actual=IB.seatPoint(s);
+      const expected=IB.projectAnimal(s,[0,0,z]);
+      near(actual.x,expected.x);
+      near(actual.y,expected.y);
+    }
   }
 });
 

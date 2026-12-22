@@ -41,9 +41,9 @@ IB.faceShader = `
     bool bird=material==13.;
     vec2 q=vec2(abs(p.x)-center.x,p.y-center.y)/radius;
     float side=q.x, blink=expression.x, joy=expression.y, sad=expression.z;
-    float slope=(bird?.14:.093)+focus.z*.092-.157*joy-.33*sad+.39*power;
+    float slope=(bird?.24:.358)+focus.z*.092-.157*joy-.33*sad+.39*power;
     float arc=clamp(1.-side*side,0.,1.);
-    float shape=mix(arc,sqrt(arc),bird?.92:.57);
+    float shape=mix(arc,sqrt(arc),bird?.69:.47);
     float seam=(.39*joy-.27)*arc+.11*side-.06-.16*sad*side;
     float lift=mix(side*slope,seam,blink);
     float upper=lift+shape*(1.-blink)*(.87-.15*power+.09*sad);
@@ -127,11 +127,11 @@ IB.faceShader = `
   // Los párpados se encuentran sobre la misma curva al cerrar el ojo.
   vec3 lynxEye(vec3 fur,vec2 p) {
     float joy=expression.y,sad=expression.z,blink=expression.x;
-    vec2 radius=vec2(.266,.203)*(1.-.058*focus.z);
+    vec2 radius=vec2(.266,.18)*(1.-.058*focus.z);
     vec2 center=vec2(.415,.014+.02*focus.z);
     vec2 q=(vec2(abs(p.x),p.y)-center)/radius;
     float x=q.x;
-    float slope=.49+.131*focus.z-.23*joy-.59*sad+.31*power;
+    float slope=.58+.145*focus.z-.23*joy-.59*sad+.31*power;
     float span=clamp(1.-x*x,0.,1.);
     float arch=mix(span,sqrt(span),.3);
     float seam=(.45*joy-.246)*span+.14*x-.22*sad*x-.04;

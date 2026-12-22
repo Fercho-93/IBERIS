@@ -219,7 +219,7 @@
     canvas.style.translate=dx||up ? dx+'% '+(-up)+'%' : '';
   }
 
-  // Proyectar el pico, la garra o la grupa a los 640 píxeles del lienzo.
+  // Proyectar el pico, la garra o las astas a los 640 píxeles del lienzo.
   // Al girar el álbum los rastros que se alejan pasan por detrás del modelo.
   IB.battleTrails=(ctx,s)=>{
     const t=s.actionTime;
@@ -290,11 +290,11 @@
   function displayMotion(actor,still=false) {
     const s=IB.newMotion(actor);
     const heading=actor.combat ? headingFor(actor.species) :
-      s.lynx ? s.yaw : still ? (s.owl?.48:.73) : .75;
+      s.owl ? (still?.48:.75) : s.yaw;
     const welcome=still && !actor.combat && s.lynx && ['normal','feliz'].includes(actor.mood);
     return Object.assign(s,{
       stationary:true, heading, yaw:heading, volume:true,
-      head:actor.combat ? heading-.164 : still && !s.lynx ? .11 : s.head,
+      head:actor.combat ? heading-.164 : still && s.owl ? .11 : s.head,
       greet:welcome?1:0, w:960, h:640, base:560, width:480, ceiling:0
     });
   }

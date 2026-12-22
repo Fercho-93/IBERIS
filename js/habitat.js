@@ -76,7 +76,7 @@
     }
     const events=['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'];
     events.forEach(name=>stage.addEventListener(name,gesture));
-    let last,lastPress,footVolume;
+    let last,lastPress;
 
     function point(event) {
       const touch=lastPress;
@@ -104,10 +104,11 @@
       const base=holder.offsetTop+holder.offsetHeight;
       const elapsed=last===undefined?0:Math.max(0,(now-last)/1000);
       last=now;
-      if(s.w!==w || s.h!==h || s.width!==width || s.base!==base || s.volume!==footVolume) {
+      const volume=IB.canDrawAnimal3D();
+      if(s.w!==w || s.h!==h || s.width!==width || s.base!==base || s.volume!==volume) {
         s.feet=[];
         s.bladeMemory=[];
-        footVolume=s.volume;
+        s.volume=volume;
       }
       Object.assign(s,{w,h,base,width,ceiling:world.ceiling(),slope:world.slope});
       s.light=stage.dataset.light || IB.daylight(new Date().getHours());
@@ -115,7 +116,14 @@
       world.prepare(s);
       const resolution=s.environment.low && s.volume?448:832;
       if(ctx.canvas.width!==resolution) ctx.canvas.width=ctx.canvas.height=resolution;
-      s.volume=IB.drawAnimal3D(ctx,actor.species,sprite.dataset.stage,s);
+      if(s.volume && !IB.drawAnimal3D(ctx,actor.species,sprite.dataset.stage,s)) {
+        // La creación del contexto puede fallar en este mismo fotograma.
+        // Volver a los apoyos del dibujo sin avanzar dos veces el reloj.
+        s.volume=false;
+        s.bladeMemory=[];
+        delete s.environment.pads;
+        if(!s.owl) IB.placeFeet(s);
+      }
       if(!s.volume && ctx.canvas.width!==832) ctx.canvas.width=ctx.canvas.height=832;
       raster=ctx.canvas;
       actor.focus=s.volume && s.face ? {...IB.projectAnimal(s,s.face),size:s.size} : null;

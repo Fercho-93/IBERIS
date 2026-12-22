@@ -105,18 +105,23 @@
     });
   };
 
+  // La sombra bajo la pelvis y la hierba doblada siguen el mismo punto
+  // durante la transición entre sentarse y dormir y al girar el álbum.
+  IB.seatPoint=s=>IB.projectAnimal(s,[0,0,s.volume?-39-9*s.rest:-94]);
+
   function occlusion(ctx,s,pads) {
     const {size,x,ground,flight,owl,rest,sit}=s;
     const yaw=s.yaw+(s.orbit||0);
     const altitude=flight/size;
-    const center=x-(owl?0:sin(yaw)*size*.038);
-    const radius=owl?.36:.325+.222*abs(sin(yaw));
+    const biped=s.volume && !owl;
+    const center=x-(owl || biped?0:sin(yaw)*size*.038);
+    const radius=owl?.36:biped?(s.bull?.352:.303):.325+.222*abs(sin(yaw));
     ctx.globalAlpha=exp(-6*altitude);
     glow(ctx,center,ground,size*radius,size*.094,'#2c2d26b3');
-    // El búho duerme erguido. Sólo los cuadrúpedos apoyan la grupa.
+    // El búho duerme erguido.
     const fold=owl?0:Math.max(rest,sit*.78);
     if(fold>.01) {
-      const hip=IB.projectAnimal(s,[0,0,-94]);
+      const hip=IB.seatPoint(s);
       ctx.globalAlpha=fold*.71;
       glow(ctx,hip.x,hip.y,size*.213,size*.048,'#1c130ec9');
       glow(ctx,center,ground+size*.011,size*radius*.84,size*.055,'#271a12b7');

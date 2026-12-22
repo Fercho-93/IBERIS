@@ -140,21 +140,23 @@ test('la mirada anticipa a la cabeza y una caricia sostenida mantiene los ojos c
   assert.ok(s.pet<.01);
 });
 
-test('cada especie tiene un gesto propio al hacer una pausa', () => {
+test('cada especie tiene un gesto propio al hacer una pausa sin marcar el suelo con las manos', () => {
   for(const species of ['lince','toro','buho']) {
     const {s,advance}=scene(species);
-    Object.assign(s,{stationary:true,heading:.76,volume:true});
-    let lifted=0,ruffled=0,sat=false;
+    Object.assign(s,{stationary:true,heading:s.yaw,volume:true});
+    let paw=0,ruffled=0,sat=false;
     for(let i=0;i<145;i++) {
       advance();
-      lifted=Math.max(lifted,...s.feet.filter(f=>f.front).map(f=>f.lift));
+      paw=Math.max(paw,s.paw);
+      if(s.paw>.4) assert.ok(s.feet.every(f=>!f.front && f.lift===0));
+      assert.equal(s.contacts.length,0);
       ruffled=Math.max(ruffled,s.ruffle);
       sat ||= s.mode==='sit';
     }
     assert.equal(sat,species==='lince');
     if(species==='buho') assert.ok(ruffled>.86);
-    if(species==='lince') assert.ok(lifted>49);
-    if(species==='toro') assert.ok(lifted>15 && lifted<28);
+    if(species==='lince') assert.ok(paw>.94);
+    if(species==='toro') assert.ok(paw>.77 && paw<.93);
   }
 });
 
@@ -248,15 +250,113 @@ test('la demostración del álbum espera a que el animal se levante o aterrice',
   }
 });
 
-test('el lince saluda sobre tres apoyos y vuelve a apoyar la mano antes de salir',()=>{
+function localFoot(s,f) {
+  const c=Math.cos(s.yaw), d=Math.sin(s.yaw);
+  return {x:c*f.lateral-d*f.depth,z:d*f.lateral+c*f.depth};
+}
+
+test('en tres cuartos adelantan el pie más alejado y abren la guardia en combate',()=>{
+  for(const species of ['lince','toro']) for(const combat of [false,true]) {
+    const {s,advance}=scene(species);
+    const span=s.bull?68:55;
+    assert.ok(Math.abs(s.head)<.01);
+    assert.equal(s.yaw,s.bull?.46:-.48);
+    Object.assign(s,{volume:true,combat,slope:.185});
+    advance();
+    assert.deepEqual(Array.from(s.feet,f=>f.sign),[-1,1]);
+    for(const f of s.feet) {
+      const {x,z}=localFoot(s,f);
+      assert.ok(Math.abs(x-f.sign*(span+(combat?8:0)))<1e-6);
+      assert.ok(Math.abs(z-f.sign*s.dir*(combat?42:34))<1e-6);
+      assert.equal(f.lift,0);
+      assert.equal(f.curl,0);
+    }
+  }
+});
+
+test('al sentarse y dormir los pies quedan por delante de la cadera y vuelven al despertar',()=>{
+  for(const species of ['lince','toro']) {
+    const {s,advance,act}=scene(species);
+    Object.assign(s,{volume:true,slope:.185,stationary:true,heading:s.yaw});
+    advance(91);
+    if(!s.bull) {
+      assert.equal(s.sit,1);
+      assert.ok(s.feet.every(f=>!f.step && Math.abs(localFoot(s,f).z-65)<8.1));
+    }
+    act('dormir','dormido');
+    advance(90);
+    assert.equal(s.rest,1);
+    assert.ok(s.feet.every(f=>!f.step && Math.abs(localFoot(s,f).z-94)<8.1));
+    act('despertar','normal');
+    advance(70);
+    assert.equal(s.rest,0);
+    assert.ok(s.feet.every(f=>!f.step && Math.abs(localFoot(s,f).z-34*f.sign*s.dir)<8.1));
+  }
+});
+
+test('el hábitat usa los pies correctos desde el primer fotograma al perder y recuperar WebGL',()=>{
+  for(const species of ['lince','toro']) {
+    const {actor}=scene(species);
+    const stage={id:'stage',dataset:{light:'dia'},clientWidth:420,clientHeight:450,addEventListener(){}};
+    const holder={parentElement:stage,offsetWidth:246,offsetHeight:246,offsetTop:136,style:{},dataset:{}};
+    const sprite={parentElement:holder,style:{getPropertyValue:()=>1},dataset:{stage:'adulto'}};
+    const ctx={canvas:{width:832},setTransform(){}};
+    const document={createElement:()=>({getContext:()=>null})};
+    let active=true,success=true;
+    const frames=[];
+    const mock={...IB,
+      landscape:()=>({slope:.185,ceiling:()=>64,prepare:s=>{s.environment={};},
+        frame:s=>frames.push([s.volume,s.feet.length,s.t])}),
+      canDrawAnimal3D:()=>active,
+      drawAnimal3D:(ctx,species,stage,s)=>{
+        assert.deepEqual(Array.from(s.feet,f=>f.sign),[-1,1]);
+        return success;
+      },
+      locomotion:()=>({ready:()=>true,draw:(ctx,s)=>{
+        assert.deepEqual(Array.from(s.feet,f=>f.front),[false,true,false,true]);
+        assert.ok(s.feet.every(f=>Number.isFinite(f.localX+f.localY)));
+      }})
+    };
+    vm.runInNewContext(fs.readFileSync(require.resolve('../js/habitat'),'utf8'),{IB:mock,document});
+    const habitat=mock.habitat(sprite,actor);
+    const frame=ms=>habitat.frame(ctx,ms,assert.fail,()=>{});
+    frame(0);
+    success=false;
+    frame(25);
+    active=false;
+    frame(50);
+    active=success=true;
+    frame(75);
+    assert.deepEqual(frames.map(([v,n,t])=>[v,n,Math.round(t*1000)]),[
+      [true,2,0],[false,4,25],[false,4,50],[true,2,75]
+    ]);
+  }
+});
+
+test('en una caricia sostenida cambia la mirada sin girar los pies',()=>{
+  for(const species of ['lince','toro']) {
+    const {s,actor,advance}=scene(species);
+    Object.assign(s,{volume:true,slope:.185});
+    advance(38);
+    const heading=s.yaw;
+    const feet=s.feet.map(f=>[f.x,f.y]);
+    Object.assign(actor,{touching:true,until:5000,horizontal:s.bull?-1:1,gaze:0});
+    advance(48);
+    assert.equal(s.yaw,heading);
+    assert.ok(Math.abs(s.head-heading)>.84);
+    assert.deepEqual(s.feet.map(f=>[f.x,f.y]),feet);
+  }
+});
+
+test('el lince saluda sobre sus dos pies y recoge la mano antes de salir',()=>{
   for(const fps of [20,30,60]) {
     const {s,advance}=scene('lince',fps);
     Object.assign(s,{volume:true,slope:.185,feet:[]});
     advance(Math.round(.73*fps));
     assert.ok(s.greet>.98);
-    const hand=s.feet.find(f=>f.greet>.98);
-    assert.ok(hand.front && hand.sign===s.dir && hand.lift>60);
-    assert.equal(s.feet.filter(f=>f.lift===0).length,3);
+    assert.equal(s.feet.length,2);
+    assert.ok(s.feet.every(f=>!f.front && !f.greet && f.lift===0));
+    assert.equal(s.contacts.length,0);
     const x=s.x;
     s.goal={u:.33,depth:.48};
     advance();
@@ -274,30 +374,55 @@ test('el lince saluda sobre tres apoyos y vuelve a apoyar la mano antes de salir
   }
 });
 
-test('la marcha del lince alterna cuatro huellas sin repetir una pata ni arrastrarla',()=>{
-  for(const fps of [20,30,60]) for(const pace of [.86,1.24]) {
-    const {s,actor,advance}=scene('lince',fps);
+test('los dos bípedos alternan sus pisadas sin repetir, arrastrar ni despegar ambos pies',()=>{
+  for(const species of ['lince','toro']) for(const fps of [20,30,60]) for(const pace of [.86,1.24]) {
+    const {s,actor,advance}=scene(species,fps);
     actor.pace=pace;
     Object.assign(s,{w:3200,width:276,volume:true,slope:.185,feet:[],u:.15,
       yaw:Math.PI/2,head:Math.PI/2,goal:{u:.87,depth:0}});
     const contacts=[];
-    let separation=0;
+    let separation=0,weightShift=0;
     for(let i=0;i<fps*3;i++) {
       const previous=s.feet.map(f=>({...f}));
       advance();
       if(s.phase<1.1) continue;
-      assert.ok(s.feet.filter(f=>f.lift>.01).length<=2);
+      assert.equal(s.feet.length,2);
+      assert.ok(s.feet.some(f=>!f.step && f.lift===0));
       separation=Math.max(separation,Math.abs(s.shoulders-s.hips));
+      weightShift=Math.max(weightShift,Math.abs(s.hindLoad-s.foreLoad));
       for(const [k,f] of s.feet.entries()) if(!previous[k].step && !f.step) {
         assert.equal(previous[k].x,f.x);
         assert.equal(previous[k].y,f.y);
       }
       for(const {index} of s.contacts) {
-        if(contacts.length) assert.equal(index,(contacts.at(-1)+1)%4);
+        assert.ok(index===0 || index===1);
+        if(contacts.length) assert.notEqual(index,contacts.at(-1));
         contacts.push(index);
       }
     }
-    assert.ok(contacts.length>=9 && separation>.08);
+    assert.ok(contacts.length>=Math.floor((s.phase-1.1)*2));
+    assert.ok(separation>.08 && weightShift>.6);
+  }
+});
+
+test('al invertir el rumbo en profundidad, mantienen los pies separados y recuperan el atrasado',()=>{
+  for(const species of ['lince','toro']) for(const fps of [20,30,60]) {
+    const {s,actor,advance}=scene(species,fps);
+    Object.assign(s,{volume:true,slope:.185});
+    actor.pace=1.24;
+    for(const [u,depth] of [[.27,.92],[.91,.54],[.1,0],[.15,1],[.85,.02],[.95,.99],[.33,.1]]) {
+      s.goal={u,depth};
+      for(let i=0;s.goal && i<6*fps;i++) {
+        advance();
+        assert.ok(s.feet.some(f=>!f.step));
+        for(const f of s.feet) {
+          const {x,z}=localFoot(s,f);
+          assert.ok(x*f.sign>0);
+          assert.ok(z>-(s.bull?98:130));
+        }
+      }
+      assert.equal(s.goal,null);
+    }
   }
 });
 

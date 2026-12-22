@@ -185,8 +185,9 @@
         gl.uniform3fv(uniforms.tint,env.tint);
         if(env.firefly) gl.uniform4fv(uniforms.firefly,env.firefly.point);
         else gl.uniform4f(uniforms.firefly,0,0,0,0);
-        const bed=IB.projectAnimal(s,[0,0,s.sit>0?-91:0]);
-        gl.uniform4f(uniforms.weight,bed.x,bed.y,s.size*(s.rest?.386:.22),Math.max(s.rest,s.sit));
+        const bed=s.owl?IB.projectAnimal(s,[0,0,0]):IB.seatPoint(s);
+        const radius=s.owl?(s.rest?.386:.22):s.bull?.26:.22;
+        gl.uniform4f(uniforms.weight,bed.x,bed.y,s.size*radius,Math.max(s.rest,s.sit));
         const wind=s.spread*(.71+.29*Math.sin(s.flap))/(1+5*s.flight/s.size);
         gl.uniform3f(uniforms.breeze,env.wind,env.travel,wind);
       } else {

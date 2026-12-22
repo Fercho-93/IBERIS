@@ -78,6 +78,14 @@ for (const species of ['lince','toro','buho']) {
           assert.equal(s.rest,1);
           assert.ok(head.at()[1]<reference[1]-30);
         }
+        if(!s.owl) {
+          assert.equal(s.feet.length,2);
+          assert.equal(s.hands.length,2);
+          // La articulación sigue conectada incluso al combinar el giro con el descanso.
+          for(const b of bones) if(/^(antebrazo|mano|rodillera) /.test(b.name)) {
+            assert.ok(glMatrix.vec3.distance(b.at(),b.parent.at(b.pivot))<.002,b.name);
+          }
+        }
         // El extremo de cada cadena coincide con el origen del pie.
         for (const b of bones) if (b.name.startsWith('pie ')) {
           assert.ok(glMatrix.vec3.distance(b.at(),b.parent.at(b.pivot))<.002);
@@ -183,12 +191,18 @@ for (const species of ['lince','toro','buho']) {
     assert.ok(s.drive>.99 && s.strike>.99);
     assert.ok(s.attackPoint.every(Number.isFinite));
     if(species==='lince') {
-      assert.ok(s.feet[1].anchor[2]>210 && s.feet[1].anchor[1]>115);
-      assert.ok(s.feet[3].anchor[1]<21);
+      assert.ok(s.hands[1][2]>210 && s.hands[1][1]>115);
+      assert.ok(s.attackPoint[2]>s.hands[1][2]);
     } else if(species==='toro') {
       assert.ok(s.face[1]<normalY-24);
     } else {
       assert.equal(s.spread,1);
+    }
+    if(!s.owl) {
+      assert.equal(s.hands.length,2);
+      assert.equal(s.feet.length,2);
+      assert.ok(s.hands.every(point=>point.every(Number.isFinite)));
+      assert.ok(s.feet.every(f=>Math.abs(f.anchor[1]-20)<.001));
     }
     checkSilhouette(model,s);
     tick(6300);
@@ -222,18 +236,19 @@ test('la cornamenta adulta y el mechón de la cola caben durante un giro y una s
   assert.equal(s.rest,1);
 });
 
-test('el dorso y las patas del lince forman una sola piel cerrada en ambos niveles de detalle',()=>{
-  const {vertices,bones,indices,coarse}=IB.mammal3D(false,'adulto');
+for(const bull of [false,true]) test((bull?'toro':'lince')+' tiene el tronco y las piernas en una piel cerrada a ambos niveles de detalle',()=>{
+  const {vertices,bones,indices,coarse}=IB.mammal3D(bull,'adulto');
+  const hide=bull?6:1;
   const count=vertices.length/13;
   for(const faces of [indices,coarse]) {
     const edges=new Set(), links=new Set(), used=new Set();
     let triangles=0;
     for(let i=0;i<faces.length;i+=3) {
-      if(vertices[faces[i]*13+9]!==1) continue;
+      if(vertices[faces[i]*13+9]!==hide) continue;
       triangles++;
       for(let j=0;j<3;j++) {
         const a=faces[i+j], b=faces[i+(j+1)%3];
-        assert.equal(vertices[b*13+9],1);
+        assert.equal(vertices[b*13+9],hide);
         assert.notEqual(a,b);
         const key=a*count+b;
         assert.ok(!edges.has(key));
@@ -246,17 +261,16 @@ test('el dorso y las patas del lince forman una sola piel cerrada en ambos nivel
     // Dos triángulos por arista, con sentidos opuestos y sin costuras.
     for(const edge of edges) assert.ok(edges.has((edge%count)*count+Math.floor(edge/count)));
     assert.equal(used.size-edges.size/2+triangles,2);
-    for(const name of ['pelvis','lomo','tórax','pie delantera 1','pie delantera -1',
-      'pie trasera 1','pie trasera -1']) assert.ok(links.has(name));
+    for(const name of ['pelvis','lomo','tórax','pie 1','pie -1']) assert.ok(links.has(name));
   }
 });
 
-test('la cola, las patas y las patillas del lince respetan el plano de descanso',()=>{
+for(const species of ['lince','toro']) test(species+' apoya los pies y mantiene el equipo por encima del suelo al dormir',()=>{
   for(const age of ['cria','joven','adulto']) {
-    const actor={species:'lince',mood:'dormido',pace:1,offset:.12,start:0,until:0};
+    const actor={species,mood:'dormido',pace:1,offset:.12,start:0,until:0};
     const s=Object.assign(IB.newMotion(actor),{w:393,h:532,width:258,base:456,
       slope:.185,ceiling:103,volume:true,next:100});
-    const model=IB.mammal3D(false,age);
+    const model=IB.mammal3D(species==='toro',age);
     const {vertices:v,matrices:m}=model;
     const back=model.bones.find(b=>b.name==='lomo');
     let lowest=Infinity, highest=0;
