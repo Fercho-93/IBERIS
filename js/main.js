@@ -281,6 +281,30 @@
     openOverlay((box) => IB.onlineBattle(box, C, mode, code, (win, rival) => fightResult(win, rival || { nombre: 'el rival', nivel: C.nivel }, true)));
   }
 
+  function graphicsSettings() {
+    const button=$('#graphics');
+    function update() {
+      const current=IB.animalRenderer();
+      const label={webgpu:'WebGPU',webgl:'WebGL 2',canvas:'2D'}[current];
+      button.hidden=false;
+      button.disabled=!IB.gpu?.available;
+      button.textContent=button.disabled?label:label+' ⇄';
+      const next=current==='webgpu'?'WebGL 2':'WebGPU';
+      const help=button.disabled?'Gráficos en '+label:'Gráficos en '+label+'. Cambiar a '+next;
+      button.setAttribute('aria-label',help);
+      button.title=help;
+    }
+    update();
+    // Una pérdida de contexto WebGL también puede dejar la partida en 2D.
+    new MutationObserver(update).observe($('#stage'),{attributeFilter:['data-renderer']});
+    if(!IB.gpu) return;
+    button.onclick=()=>IB.gpu.toggle();
+    IB.gpu.onChange=()=>{
+      update();
+      document.querySelectorAll('.species-card:not(.selected) .portrait').forEach(IB.stillSprite);
+    };
+  }
+
   // ---------------- Arranque ----------------
   async function init() {
     document.querySelectorAll('[data-icon]').forEach((i) => (i.outerHTML = IB.icon(i.dataset.icon)));
@@ -300,7 +324,15 @@
     $('#btn-online').onclick = () => startOnline('queue');
     $('#btn-room').onclick = () => startOnline('create');
     $('#btn-join').onclick = () => startOnline('join', $('#room-code').value.trim().toUpperCase());
-    $('#version').textContent = $('#version-start').textContent = 'Versión ' + IB.CONFIG.version;
+    $('#version-start').textContent = 'Versión ' + IB.CONFIG.version;
+    const [version,...metadata]=IB.CONFIG.version.split(' · ');
+    $('#version').textContent=version;
+    if(metadata.length) {
+      const release=document.createElement('span');
+      release.className='release-date';
+      release.textContent=' · '+metadata.join(' · ');
+      $('#version').append(release);
+    }
     $('#server-url').value = IB.serverUrl();
     $('#btn-server').onclick = () => {
       const v = $('#server-url').value.trim().replace(/\/+$/, '');
@@ -319,6 +351,7 @@
     C = IB.load();
     if (C && IB.SPECIES[C.especie]) showGame();
     else { C = null; renderStart(); }
+    graphicsSettings();
     if (location.hash === '#evoluciones') album();
     if (location.hash === '#habitat') openOverlay(box => IB.album(box, C, true));
     if (location.hash === '#paisaje') openOverlay(box => IB.album(box, C, true, true));

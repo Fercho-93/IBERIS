@@ -131,7 +131,7 @@
       explore = false;
       const keys = Object.keys(poses);
       mood = keys[(keys.indexOf(mood) + 1) % keys.length];
-      if (scene.dataset.renderer==='webgl' && !reduced.matches) {
+      if (['webgl','webgpu'].includes(scene.dataset.renderer) && !reduced.matches) {
         IB.changeMood(actor,mood);
         IB.animateSprite(actor,mood==='feliz' ? 'jugar' : '');
         labelPose();

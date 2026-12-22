@@ -331,7 +331,9 @@
 
   IB.stillSprite=holder=>{
     const sprite=holder.querySelector('.sprite');
-    if(sprite) portrait(sprite,surface(384));
+    if(!sprite) return;
+    const current=sprite.querySelector('canvas[data-still]');
+    if(!portrait(sprite,current?.getContext('2d')||surface(384))) current?.remove();
   };
 
   function start(sprite, actor) {
@@ -342,7 +344,7 @@
     if (!ctx) return;
     ctx.canvas.setAttribute('aria-hidden', 'true');
     const home = !!sprite.closest('#sprite-holder');
-    let last = -Infinity, habitat, stillMood, stillScene;
+    let last = -Infinity, habitat, stillMood, stillScene, stillRenderer;
     const scenic = home || !!sprite.closest('.album-scene');
     const fps = home || sprite.closest('[data-explore=true]') ? 60 : 30;
     const preview = !scenic && displayMotion(actor);
@@ -379,7 +381,8 @@
         habitat = null;
         if (!sprite.isConnected) return;
         if(scenic) stillScene??=IB.landscape(sprite.parentElement.parentElement,actor.species,true);
-        if(stillMood!==actor.mood || stillScene?.changed()) {
+        if(stillMood!==actor.mood || stillRenderer!==IB.animalRenderer() || stillScene?.changed()) {
+          stillRenderer=IB.animalRenderer();
           stillMood=actor.mood;
           if(!portrait(sprite,ctx,stillScene)) ctx.canvas.remove();
         }

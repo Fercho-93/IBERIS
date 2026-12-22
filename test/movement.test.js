@@ -302,12 +302,13 @@ test('el hábitat usa los pies correctos desde el primer fotograma al perder y r
     const sprite={parentElement:holder,style:{getPropertyValue:()=>1},dataset:{stage:'adulto'}};
     const ctx={canvas:{width:832},setTransform(){}};
     const document={createElement:()=>({getContext:()=>null})};
-    let active=true,success=true;
+    let active=true,success=true,renderer='webgl';
     const frames=[];
     const mock={...IB,
       landscape:()=>({slope:.185,ceiling:()=>64,prepare:s=>{s.environment={};},
         frame:s=>frames.push([s.volume,s.feet.length,s.t])}),
       canDrawAnimal3D:()=>active,
+      animalRenderer:()=>renderer,
       drawAnimal3D:(ctx,species,stage,s)=>{
         assert.deepEqual(Array.from(s.feet,f=>f.sign),[-1,1]);
         return success;
@@ -327,8 +328,15 @@ test('el hábitat usa los pies correctos desde el primer fotograma al perder y r
     frame(50);
     active=success=true;
     frame(75);
+    assert.equal(stage.dataset.renderer,'webgl');
+    renderer='webgpu';
+    frame(100);
+    assert.equal(stage.dataset.renderer,'webgpu');
+    renderer='webgl';
+    frame(125);
+    assert.equal(stage.dataset.renderer,'webgl');
     assert.deepEqual(frames.map(([v,n,t])=>[v,n,Math.round(t*1000)]),[
-      [true,2,0],[false,4,25],[false,4,50],[true,2,75]
+      [true,2,0],[false,4,25],[false,4,50],[true,2,75],[true,2,100],[true,2,125]
     ]);
   }
 });

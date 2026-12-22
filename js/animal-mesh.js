@@ -223,7 +223,7 @@
           comb[k+1]=Math.round(255*j/rings);
         }
       }
-      return {...rig,vertices,comb,indices:new Format(indices),coarse:new Format(coarse),animate};
+      return {...rig,vertices,comb,locks,indices:new Format(indices),coarse:new Format(coarse),animate};
     }
     return {...rig,loft,subdivision,oval,tube,portrait,finish,mix,blend,smooth,mound};
   };

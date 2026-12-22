@@ -127,7 +127,7 @@
       if(!s.volume && ctx.canvas.width!==832) ctx.canvas.width=ctx.canvas.height=832;
       raster=ctx.canvas;
       actor.focus=s.volume && s.face ? {...IB.projectAnimal(s,s.face),size:s.size} : null;
-      const renderer=s.volume?'webgl':'canvas';
+      const renderer=s.volume?IB.animalRenderer():'canvas';
       if (stage.dataset.renderer!==renderer) stage.dataset.renderer=renderer;
       if(!s.volume && explore) motion ??= IB.locomotion(actor.species,sprite.dataset.stage);
       if (s.volume || motion && motion.ready()) {
