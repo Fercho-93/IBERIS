@@ -71,10 +71,11 @@
       const tip=bone('tip'+suffix,ear,[d*89,315,-21]);
       const cheek=bone('cheek'+suffix,head,[d*66,191,25]);
       const upper=bone('arm'+suffix,chest,[d*48,134,3]);
-      const hand=bone('hand'+suffix,upper,[d*78,97,23]);
+      const elbow=bone('elbow'+suffix,upper,[d*78,97,23]);
+      const hand=bone('hand'+suffix,elbow,[d*90,88,37]);
       const foot=bone('foot'+suffix,null,[d*44,0,15]);
       const knee=bone('knee'+suffix,null,[d*39,46,1]);
-      arms.push({d,ear,tip,cheek,upper,hand,foot,knee});
+      arms.push({d,ear,tip,cheek,upper,elbow,hand,foot,knee});
       const mirror=rows=>rows.map(([x,...r])=>[x*d,...r]);
       // Oreja de sección triangular. La cuenca rojiza y el reborde
       // negro se modelan sobre una única piel.
@@ -105,7 +106,7 @@
       // Brazos, con codo curvado y mitón de tres dedos.
       tube(mirror([[34,135,0,8,9],[54,131,1,21,21],[70,112,12,18,17],
         [79,97,24,17,17],[91,87,38,21,20],[98,81,46,16,17],[102,76,51,.1,.1]]),
-        [0,0,1],j=>[upper,hand,smooth(j,2,4)],(_,u,v)=>{
+        [0,0,1],j=>j<4?[upper,elbow,smooth(j,2,4)]:[elbow,hand,smooth(j,4,4.8)],(_,u,v)=>{
           const a=u+.013*cos(v*6*PI);
           const base=blend(rust,gold,smooth(u,.06,.42));
           return blend(base,ink,max(smooth(a,.56,.61),.83*smooth(a,.34,.37)*smooth(a,.49,.45)));
@@ -159,17 +160,20 @@
       const brakeLean=brake*free,stretchUp=stretch*(1-hips);
       const spring=free*(.7*compression+.6*guard+.42*hit+.42*stalk);
       const {touchRoll=0,touchPitch=0,touchDrop=0}=s;
-      const bounce=load*load*3.2;
+      // Hundirse al recibir el peso y recuperar altura al pasar sobre el pie.
+      const bounce=3.2*load*load-4.2*stride*stride;
       const roll=.017*idle-.034*load+.075*turn+.037*greet;
       const shift=6*load+7*dodge-4*greet-5*wind+6*swipe;
       // La cadera avanza con el pie de su lado y el hombro con el pie
       // opuesto. Al cruzarse las manos, las muñecas aún llevan impulso.
-      const trail=(s.arm??stride)-stride;
+      const gait=walk*free*(1-bound);
+      // En el visor solo se reproduce la fase, sin el muelle del claro.
+      const trail=s.arm==null?.45*load-.12*stride:s.arm-stride;
       pelvis.rotate(-.04*hips+.055*spring,-.064*stride+.094*turn,roll*quiet,
         [shift+4*idle-2*touchRoll,1.35*breath*quiet-37*hips+bounce-14*spring-8*stretchUp-4*wind+2*prick-6*touchDrop,
-          -18*hips-5*spring+8*swipe-6*hit+3*brakeLean]);
+          9*gait-18*hips-5*spring+8*swipe-6*hit+3*brakeLean]);
       const bend=1.09*fold+.36*stretchUp+.13*spring+.135*eat+.09*investigate+.11*stalk;
-      const twist=.17*wind-(.31*swipe+.104*cross)*attack+.05*settle+.1*turn+.119*stride;
+      const twist=.17*wind-(.31*swipe+.104*cross)*attack+.05*settle+.1*turn+(.119+.055*gait)*stride;
       chest.rotate(bend+.026*breath*quiet-.061*bound-.087*soar-.13*hit+.07*concern*awake+.084*brakeLean
           +.088*touchPitch,
         twist+.067*shake-.09*tuck,-.56*roll+.09*dodge+.057*hit-.088*touchRoll);
@@ -198,7 +202,7 @@
       brush.rotate((.12*follow+.125*flickTail)*loose+.09*soar+.087*brakeLean,
         .16*follow*loose-.16*turn-.08*load-.51*hips,
         (.125*follow-.23*flickTail)*loose-.255*cross-.42*hips+.16*joy*awake);
-      for(const {d,ear,tip,cheek,upper,hand,foot,knee} of arms){
+      for(const {d,ear,tip,cheek,upper,elbow,hand,foot,knee} of arms){
         // La oreja más próxima al estímulo se orienta primero. En las
         // sacudidas espontáneas el pincel flexa y rebota al final.
         const tick=(t+.43*sin(t*.71+d)+1.9*d+4)%(d<0?7.46:5.72);
@@ -215,14 +219,23 @@
         const claw=d>0?strike*attack:0,followThrough=d>0?cross*attack:0,hello=d<0?greet:0;
         const reach=stretchUp*.54+fold*1.36+guard*.48+eat*.29;
         const swing=(.25+.17*d)*bound+.11*d*soar;
-        upper.rotate(d*(.284*stride+.096*trail)-.67*claw+(.21+.15*d)*wind-reach-.64*hello-swing-
+        // De pie, la malla ya lleva las manos adelantadas. Al andar las
+        // dejamos caer bajo el hombro antes de trazar el arco del paso.
+        const curl=gait*max(0,-d*stride)**2;
+        const pendulum=.57*gait+d*(.284+.145*gait)*stride-.12*curl;
+        const spread=.025*gait-.16*curl+.049*breath*quiet*(1-.64*gait);
+        upper.rotate(pendulum-.67*claw+(.21+.15*d)*wind-reach-.64*hello-swing-
             .093*brakeLean+.11*followThrough-.12*ready-.16*pet-.33*paw*(d>0?1:0)+.16*hit,
           -d*(.61*claw+.32*followThrough+.46*eat+.46*guard+.13*ready+.35*hello+.19*bound)+.068*idle,
-          d*(.049*breath*quiet+.04+.16*wind+(.29+.12*d)*swipe-.16*followThrough-.23*fold-.3*stretchUp+
+          d*(spread+.04+.16*wind+(.29+.12*d)*swipe-.16*followThrough-.23*fold-.3*stretchUp+
             (.36+.2*d)*bound+.32*hello-.27*eat-.16*pet-.22*sit+.09*shake));
-        hand.rotate(-.13+.061*breath*quiet+d*(.29*trail-.067*load)+.18*wind-.22*claw-.62*hello-.27*guard-
+        // El codo se recoge al avanzar y se abre al retroceder.
+        // La mano conserva el impulso al invertir el sentido del arco.
+        const flexion=.32*gait-.54*curl+d*(.09*gait*stride+.195*trail-.067*load*(1-gait));
+        elbow.rotate(-.13+flexion+.061*breath*quiet+.18*wind-.22*claw-.62*hello-.27*guard-
           .54*eat-.1*stretchUp+.16*tuck+.23*soar-.14*brakeLean,
           -.2*followThrough,d*(.083*idle+.31*hello*sin(9*t)));
+        hand.rotate(.16*d*trail,-.085*d*gait,.08*trail);
         const step=s.steps?.[d<0?0:1];
         const rise=max(0,d*sin(phase))*walk;
         const x=step?.x??(7*d*hips), y=step?.y??(15*rise);
@@ -233,11 +246,14 @@
         // sube el suelo o se recoge el pie, la rodilla avanza y se abre.
         const hip=pelvis.at([d*35,66,-7]),ankle=foot.at([d*44,19,14]);
         const length=Math.hypot(hip[0]-ankle[0],hip[1]-ankle[1],hip[2]-ankle[2]);
-        const flex=1-smooth(length,24,53);
+        const flex=1-smooth(length,24,53+7*gait);
+        // Al oscilar la pierna, doblar la rodilla en perpendicular al
+        // eje cadera-tobillo. El pie apoyado conserva su posición exacta.
+        const arc=gait*flex*17/Math.max(1,length);
         knee.rotate(0,0,0,[
           .5*(hip[0]+ankle[0])-d*39+d*(3*flex+9*hips),
-          .5*(hip[1]+ankle[1])-43+9*flex,
-          .5*(hip[2]+ankle[2])-3+13*flex+7*hips]);
+          .5*(hip[1]+ankle[1])-43+9*flex*(1-gait)+arc*(ankle[2]-hip[2]),
+          .5*(hip[2]+ankle[2])-3+13*flex*(1-gait)+arc*(hip[1]-ankle[1])+7*hips]);
       }
     });
   };

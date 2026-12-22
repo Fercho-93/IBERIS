@@ -2,7 +2,7 @@
 
 ## Decisión de tecnología
 
-En la versión 0.23 seguimos usando **WebGL 2, JavaScript y Capacitor**. La app de iPhone ya ejecuta el juego en [WKWebView mediante Capacitor](https://capacitorjs.com/docs/ios). La misma lógica de movimiento sirve en el navegador. El proyecto incluye iOS y la versión web. Para distribuir una app Android aún habría que preparar y probar el proyecto nativo de esa plataforma.
+En la versión 0.24 seguimos usando **WebGL 2, JavaScript y Capacitor**. La app de iPhone ya ejecuta el juego en [WKWebView mediante Capacitor](https://capacitorjs.com/docs/ios). La misma lógica de movimiento sirve en el navegador. El proyecto incluye iOS y la versión web. Para distribuir una app Android aún habría que preparar y probar el proyecto nativo de esa plataforma.
 
 El objetivo es que un apoyo tenga peso, que se entienda dónde mira cada personaje y que la reacción empiece al tocarlo. Los tres espíritus conservan sus proporciones de personajes bípedos. La marcha y los gestos toman referencias distintas según la función de cada parte del cuerpo.
 
@@ -11,15 +11,30 @@ El objetivo es que un apoyo tenga peso, que se entienda dónde mira cada persona
 3. **Detalle.** Las pupilas y los reflejos se dibujan dentro del contorno del ojo. El párpado lo va cubriendo y la pupila conserva su forma. La mandíbula se articula sobre la cabeza. Estos cambios se comparten entre Témpera, Tinta y Arcilla.
 4. **Coste gráfico.** El motor mantiene dos niveles de geometría y puede bajar la superficie WebGL de 704 a 448 píxeles por lado. [MDN recomienda ajustar la resolución interna y evitar lecturas síncronas frecuentes](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices). Para detectar una caricia se muestrea una zona de 5 × 5 del lienzo compuesto al comenzar y al comprobar el final de un arrastre. Durante el recorrido se usan los puntos proyectados del esqueleto.
 
-Recuento local de las mallas de la versión 0.23, a partir de sus índices y articulaciones.
+Recuento local de las mallas de la versión 0.24, a partir de sus índices y articulaciones.
 
 | Espíritu | Huesos | Triángulos en detalle alto | Triángulos en detalle bajo |
 |---|---:|---:|---:|
-| Ascua | 21 | 26 156 | 8 558 |
+| Ascua | 23 | 26 156 | 8 558 |
 | Selene | 36 | 46 608 | 15 096 |
-| Brezal | 27 | 37 600 | 12 620 |
+| Brezal | 29 | 37 600 | 12 620 |
 
-Cada modelo gana un hueso para la mandíbula. El recuento de triángulos se mantiene o baja respecto a 0.22. El nuevo cálculo de las pupilas también consume tiempo de GPU. Hace falta medirlo en dispositivo para conocer el coste total.
+Ascua y Brezal ganan una articulación por brazo para separar el codo de la muñeca. Se conservan los triángulos de la versión 0.23. Hace falta medir el coste total en dispositivo.
+
+## Cómo se ajustó el paso en la versión 0.24
+
+En dos entrevistas sobre la animación de Pokémon, el equipo de Creatures explica cómo adapta [la marcha al carácter y la anatomía](https://recruit.creatures.co.jp/cr_people/nzih4t8lw3xy/) y cómo usa [el ritmo para expresar el peso](https://recruit.creatures.co.jp/cr_people/3dcg_animator_oy/). En IBERIS se aplican esos criterios con parámetros propios. El lince recupera la altura con más elasticidad, el toro pasa más tiempo sobre cada pezuña y el búho usa las alas para equilibrarse al pivotar.
+
+En recta se midió el avance del cuerpo entre dos apoyos alternos, en unidades del modelo. La simulación se hizo a 60 Hz con el personaje de perfil, ritmo 1, profundidad 0,72 y un claro de 393 × 506 píxeles. La comparación usa la parte del trayecto a velocidad estable.
+
+| Espíritu | Avance por paso en 0.23 | Avance por paso en 0.24 | Pasos/s en 0.23 | Pasos/s en 0.24 |
+|---|---:|---:|---:|---:|
+| Ascua | 41,8 | 65,6 | 4,62 | 2,94 |
+| Brezal | 34,7 | 55,1 | 3,53 | 2,22 |
+
+El cuerpo conserva su velocidad de avance. El pie de apoyo queda fijo en el terreno mientras la rodilla del otro se flexiona. Si el usuario cambia de rumbo a mitad de paso, la pata exterior puede tener que recorrer un arco mayor. El motor estima la extensión de esa pierna y adelanta el relevo. Al frenar, limita la proyección de la siguiente huella al espacio que queda hasta el destino.
+
+Las [pruebas de apoyos](../test/apoyos.test.js) repiten la marcha a 15, 60 y 120 Hz en una recta más larga. Las [pruebas de brazos](../test/brazos.test.js) comprueban que la mano pase por detrás del hombro sin invadir la rodilla. Las [pruebas de Selene](../test/equilibrio-buho.test.js) miden la posición de las alas y la recuperación del pecho al aterrizar.
 
 ## Qué observar en cada personaje
 

@@ -388,7 +388,9 @@
     let yaw = s.yaw;
     const goal = s.goal;
     let remaining=0;
-    const extent=s.volume ? (bull?.609:owl?.615:.574) : .54;
+    // Los espíritus bípedos ocupan menos ancho que los modelos clásicos.
+    // El margen incluye la cola extendida, las astas y el arco de las manos.
+    const extent=s.mini && !owl && !s.combat ? .45 : s.volume ? (bull?.609:owl?.615:.574) : .54;
     if (goal && !s.rest && !s.air && !play && s.sit<.06 && s.greet<.06) {
       const margin = Math.min(.49,(width*(1-.41*goal.depth)*extent+4)/w);
       goal.u = IB.clamp(goal.u,margin,1-margin);

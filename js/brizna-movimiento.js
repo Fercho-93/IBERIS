@@ -17,6 +17,11 @@
       gaze:['cabeza',[0,201,87]],strike:['pico',[0,175,102]]}
   };
 
+  // Distancia entre dos apoyos alternos, en unidades del esqueleto.
+  // Al acelerar, primero se alarga el paso y después aumenta la cadencia.
+  const feline={reach:65,pace:193,shortest:.25,longest:.455,pivot:.205,lift:20,setback:9};
+  const bovine={reach:55,pace:122,shortest:.31,longest:.55,pivot:.26,lift:15,setback:4};
+
   // El cuello inicia el cambio de rumbo. La pelvis espera a que se
   // descargue la primera pata y acelera en la mitad del giro.
   IB.miniTurn=(s,yaw,limit)=>{
@@ -59,6 +64,9 @@
     s.speed=hypot(s.vx,s.vz);
     s.u+=s.vx*scale*dt/s.w;
     s.depth=unit(s.depth-s.vz*scale*dt/(s.h*.16*depthScale));
+    // Tiempo hasta el destino a la velocidad actual. Evita proyectar
+    // la última huella más allá del punto donde se va a detener.
+    s.horizon=distance ? Math.max(0,distance/(scale*Math.max(.001,s.speed))-dt) : s.speed/(2*brake);
     // Un último desplazamiento al frenar. La inclinación desaparece
     // después de la pisada, en lugar de cortarse al alcanzar el destino.
     const impulse=(speed-s.speed)/Math.max(.0001,dt*(slowing?brake:advance));
@@ -176,6 +184,12 @@
     const speed=free?0:hypot(vx,vz);
     const forward=vx*d+vz*c, sideways=vx*c-vz*d;
     const drive=Math.max(speed,abs(spin)*a.x);
+    const gaitType=bull?bovine:feline;
+    const pivot=unit(abs(spin)*a.x/Math.max(1,drive));
+    const travel=owl?0:smooth(forward/(.71*gaitType.pace))*(1-.82*pivot);
+    // Desde parado, descargar el primer pie en cuanto arranca la pelvis.
+    // Esperar al umbral de una marcha estable estiraría la pierna de apoyo.
+    const starting=!owl && forward>1 && pivot<.4 && speed<.65*gaitType.pace && s.brake<0 && s.horizon>.2;
     // Selene abre la base y adelanta una garra al frenar. Proyectarla
     // ya en el aire conserva esa posición al fijar la planta en tierra.
     const flare=owl && s.air && flight>0 ? smooth((s.airTime-.69)/.157) : 0;
@@ -185,7 +199,7 @@
     for(let i=0;i<2;i++){
       const sign=i?1:-1,foot=feet[i];
       const tx=sign*(a.x+fold*(bull?5:7)+3*flare);
-      const tz=a.z+fold*(bull?32:29)+(4+6*sign)*flare;
+      const tz=a.z+fold*(bull?32:29)+(4+6*sign)*flare-gaitType.setback*travel;
       if(free || foot.x==null) {
         plant(s,foot,scale,c,d,tx,tz);
         foot.swing=null;
@@ -199,7 +213,8 @@
       // recta alternar y anticipar el avance de la pelvis durante el apoyo.
       const trail=-(dx*(sideways+spin*tz)+dz*(forward-spin*tx))/Math.max(drive,1);
       const score=error+.54*trail+(i!==gait.last?3:0);
-      if(error>(drive>22?6:fold>0?2.6:4.2) && score>largest){
+      const tolerance=starting?0:fold>0?2.6:drive>22?6:owl?4.2:11;
+      if(error>tolerance && score>largest){
         largest=score;
         next=i;
       }
@@ -207,38 +222,50 @@
     const settling=owl && s.air && s.airTime>.846;
     if(active<0 && next>=0 && !free && !settling && dt>0){
       const foot=feet[next];
-      const reach=bull?38:owl?26:44;
-      const pivot=unit(abs(spin)*a.x/Math.max(1,drive));
-      const length=IB.clamp(reach/Math.max(1,drive),bull?.152:.133,bull?.287:.248);
-      // Más tiempo sobre el apoyo exterior de la curva. Un paso de
-      // ajuste cerca del destino apenas despega los dedos del suelo.
-      const duration=length*(1-.12*pivot+.048*(next?1:-1)*s.turn-.083*smooth(speed/190));
-      const amount=smooth(largest/41);
-      const height=(bull?13:owl?10:17)*(.32+.68*amount)*(1-.55*fold)*(1-.29*pivot);
+      const {reach,pace,shortest,longest}=gaitType;
+      const length=reach*IB.clamp(.78+.22*speed/pace,.84,1.09);
+      const period=IB.clamp(length/Math.max(1,speed),shortest,longest);
+      // Durante un pivote o el último ajuste no hay que esperar una
+      // zancada completa. Así la pata exterior no se queda atrás al girar.
+      const curve=.048*(next?1:-1)*s.turn;
+      const duration=owl ? IB.clamp(26/Math.max(1,drive),.133,.248)*(1-.12*pivot+curve-.083*smooth(speed/190)) :
+        starting ? (bull?.425:.35) : (gaitType.pivot+(period-gaitType.pivot)*travel)*(1+curve);
+      const amount=starting?.75:smooth(largest/41);
+      const height=(owl?10:gaitType.lift)*(.32+.68*amount)*(1-.55*fold)*(1-.29*pivot);
       // La cadera tiene que llegar al lado de apoyo antes de alzar la
       // otra pata. Compensar el retardo del filtro de peso a esta cadencia.
       const lead=Math.atan(PI/(duration*transfer))/PI;
-      foot.swing={elapsed:0,duration,height,lead,goal:{},landing:{}};
+      foot.swing={elapsed:0,duration,height,lead,starting,goal:{},landing:{}};
       active=next;
       gait.last=next;
     }
     const steps=gait.steps??=[{},{}];
-    let load=0,walk=0;
+    let load=0,walk=0,stride=0;
     for(let i=0;i<2;i++){
       const foot=feet[i], sign=i?1:-1, step=steps[i];
       const {tx,tz,swing}=foot;
       let x=foot.dx, z=foot.dz, pitch=0, y=0;
       let twist=angle(foot.heading-yaw);
       if(swing){
-        const f=unit((swing.elapsed+=dt)/swing.duration);
+        // Si cambia el rumbo a mitad de paso, la pata exterior recorre
+        // un arco más largo. Acelerar el relevo antes de estirarla de más.
+        const support=feet[1-i];
+        const rate=forward-spin*support.tx;
+        const extension=(swing.duration-swing.elapsed)*rate-support.dz;
+        const hurry=owl?0:smooth((extension/gaitType.reach-.57)/.43);
+        const f=unit((swing.elapsed+=dt*(1+hurry))/swing.duration);
         // Anticipar la posición del cuerpo a mitad del próximo apoyo.
         // Filtrar el destino en coordenadas del claro, no en las del
         // tobillo. Al frenar o girar no se arrastra el pie a medio paso.
         const {goal,landing}=swing;
-        const lead=(1.49-f)*swing.duration;
+        // Aunque el paso en curso sea de ajuste, colocar la planta para
+        // poder recuperar una zancada completa en el siguiente apoyo.
+        const extra=owl?0:travel*Math.max(0,gaitType.reach/Math.max(1,speed)-swing.duration);
+        const lead=(1.49-f)*swing.duration+.49*extra;
         const pivot=IB.clamp(spin*lead,-.86,.86);
-        const u=tx*cos(pivot)+tz*sin(pivot)+sideways*lead;
-        const v=tz*cos(pivot)-tx*sin(pivot)+forward*lead;
+        const ahead=owl?lead:Math.min(lead,s.horizon);
+        const u=tx*cos(pivot)+tz*sin(pivot)+sideways*ahead;
+        const v=tz*cos(pivot)-tx*sin(pivot)+forward*ahead;
         plant(s,goal,scale,c,d,u,v);
         if(landing.x==null) Object.assign(landing,goal);
         const steer=(1-exp(-dt*28))*(1-smooth((f-.65)/.35));
@@ -247,7 +274,7 @@
         const end=local(s,landing,scale,c,d);
         // Transferir el peso con ambos pies en tierra, levantar la punta
         // y frenar el avance horizontal antes de ceder el peso al talón.
-        const stance=bull?.15:.12;
+        const stance=bull?.13:owl?.12:.095;
         const swingTime=unit((f-stance)/(1-stance));
         const ease=smooth(swingTime);
         x+=(end.x-tx-x)*ease;
@@ -260,8 +287,11 @@
         x+=sign*y*(owl?.31:bull?.18:.24);
         // Mantener la punta de la pata por encima del suelo incluso
         // durante los pasos cortos al girar y recoger las patas.
-        pitch=.17*sin(PI*2*swingTime)*arc*arc*Math.min(1,swing.height/8);
+        pitch=(owl?.17:.31)*sin(PI*2*swingTime)*arc*arc*Math.min(1,swing.height/(owl?8:12));
         load=-sign*sin(PI*(f+swing.lead))*(.48+.52*smooth(swing.height/11));
+        // El hombro describe un arco continuo entre los dos contactos.
+        // Adelantar la fase compensa la inercia del torso al cruzar el pie.
+        stride=sign*(swing.starting?sin(PI*f*.5):-cos(PI*(f+.075)))*travel;
         walk=arc;
         if(f===1){
           plant(s,foot,scale,c,d,tx+x,tz+z);
@@ -288,13 +318,13 @@
     }
     const follow=1-exp(-dt*transfer);
     gait.load+=(IB.clamp(load,-1,1)-gait.load)*follow;
-    const stride=IB.clamp((steps[1].z-steps[0].z)/45,-1,1)*(1-.42*abs(s.turn))*
+    if(owl) stride=IB.clamp((steps[1].z-steps[0].z)/45,-1,1)*(1-.42*abs(s.turn))*
       unit(Math.max(walk,drive/26));
     gait.stride+=(stride-gait.stride)*follow;
     // El antebrazo tarda más en invertir su marcha que el hombro. Su
     // inercia pertenece al actor y se disipa también al interrumpir el paso.
-    if(!owl) IB.followMotion(gait,'arm',stride,bull?18:26,dt);
-    gait.walk+=(unit(Math.max(walk*.76,drive/(bull?105:145)))-gait.walk)*follow;
+    if(!owl) IB.followMotion(gait,'arm',stride,bull?16:21,dt);
+    gait.walk+=((owl?unit(Math.max(walk*.76,drive/145)):travel)-gait.walk)*follow;
     s.turn+=(IB.clamp(spin*.36,-1,1)-s.turn)*(1-exp(-dt*10));
     if(owl && free) gait.walk=0;
   };

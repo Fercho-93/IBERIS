@@ -22,12 +22,12 @@ IB.mini.draw=(_,species,pose)=>{
   return true;
 };
 
-function walk(species,hz){
+function walk(species,hz,initial={}){
   const model=models[species]??=IB.briznas[species]();
   const joints=Object.fromEntries(model.bones.map(b=>[b.name,b]));
   const actor={species,pace:1,offset:1.75,until:0,start:0,mood:'normal'};
   const s=Object.assign(IB.newMotion(actor),{w:393,h:506,width:232,base:448,
-    ceiling:122,volume:true,slope:.185,mini:true,next:1e6});
+    ceiling:122,volume:true,slope:.185,mini:true,next:1e6,...initial});
   IB.advanceHabitat(s,actor,0,1000);
   s.goal={u:.5,depth:.91};
   function frame(){
@@ -61,13 +61,60 @@ for(const [species,chest] of Object.entries({lince:'chest',toro:'tronco',buho:'p
 }
 
 for(const species of ['lince','toro']){
+  test(species+' avanza con pasos amplios y alternos sin cambiar la velocidad del recorrido',()=>{
+    const bull=species==='toro';
+    const {span}=IB.miniAnchors[species];
+    for(const hz of [15,60,120]){
+      const {s,frame}=walk(species,hz,{w:1200,u:.16,depth:.35,yaw:Math.PI/2,head:Math.PI/2});
+      s.goal={u:.88,depth:s.depth};
+      const contacts=[];
+      let extension=0;
+      for(let i=0;i<5*hz;i++){
+        frame();
+        for(const step of s.gait.steps) extension=Math.max(extension,Math.hypot(step.x,step.z));
+        if(s.t<.8) continue;
+        assert.ok(Math.abs(s.speed-(bull?.272:.41))<.001);
+        for(const {index,x} of s.contacts){
+          const last=contacts.at(-1);
+          if(last) assert.notEqual(index,last.index,'dos huellas consecutivas del mismo pie');
+          contacts.push({index,x,t:s.t});
+        }
+      }
+      const first=contacts[0],last=contacts.at(-1);
+      const cadence=(contacts.length-1)/(last.t-first.t);
+      const length=(last.x-first.x)*span/(s.size*(contacts.length-1));
+      assert.ok(Math.abs(cadence-(bull?2.22:2.94))<.16,'cadencia '+cadence);
+      assert.ok(Math.abs(length-(bull?55:65))<3,'avance por apoyo '+length);
+      assert.ok(extension<(bull?55:65),'la primera zancada estira demasiado la pierna');
+    }
+  });
+
+  test(species+' pivota sin bombear los brazos y tiene espacio para caminar en un móvil',()=>{
+    const {s,frame}=walk(species,60,{width:290});
+    let turns=0;
+    for(let i=0;i<80;i++){
+      frame();
+      if(Math.abs(s.turn)>.4 && s.speed<.01){
+        assert.ok(Math.abs(s.gait.arm)<.05 && s.gait.walk<.05);
+        turns++;
+      }
+    }
+    assert.ok(turns>4);
+    s.goal={u:1,depth:0};
+    for(let i=0;i<360 && s.goal;i++) frame();
+    assert.equal(s.goal,null);
+    assert.ok(s.x-s.w/2>55 && s.w-s.x>.41*s.size);
+  });
+
   test(species+' transfiere el peso antes del despegue y adelanta el brazo opuesto al pie',()=>{
     const {hands,palm:[x,y,z]}=IB.miniAnchors[species];
     for(const hz of [15,60,120]){
       const {actor,s,joints,frame}=walk(species,hz);
       let leads=0,lag=0;
       const planted=[true,true];
-      for(let i=0;i<5*hz;i++){
+      // Tras el giro inicial hay que observar al menos ocho apoyos de
+      // crucero. Brezal tarda más en transferir el peso entre pezuñas.
+      for(let i=0;i<(species==='toro'?6.5:5)*hz;i++){
         frame();
         const {steps,load,arm,stride}=s.gait;
         for(const [j,step] of steps.entries()){

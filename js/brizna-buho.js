@@ -267,7 +267,7 @@
       return {d,hip,toe};
     });
     return mesh.finish(s=>{
-      const {t,action:a,rest,pet,walk,lookX,lookY,eat}=s;
+      const {t,action:a,rest,pet,walk=0,lookX,lookY,eat}=s;
       const hip=s.hipFold??smooth(rest,0,.63);
       const fold=s.chestFold??smooth(rest,.23,.82);
       const tuck=s.tuck??smooth(rest,.56,1);
@@ -304,9 +304,15 @@
       // vuelve a extender las remeras antes del golpe descendente.
       const recover=(flying||play) ? smooth(flap-trailing,.015,.51)*(1-.7*brake) : 0;
       const still=awake*(1-wing);
-      const shift=sway*still;
-      const bank=.09*turn+.063*lift*sin(2*PI*f)+.064*dodge+.041*load+.038*shift;
+      // Durante el pivote manda la garra que sostiene el peso. El balanceo
+      // de reposo y la inclinación de vuelo ceden para no vencer ese apoyo.
+      const pivot=turn*still;
+      const shift=sway*still*(1-walk);
+      const bank=.09*turn-.064*pivot+.063*lift*sin(2*PI*f)+.064*dodge+.041*load+.038*shift;
       const nod=(flying?.5:.29)*lift-.24*brake+.15*compress+.15*peck+.055*fold;
+      // Al tomar tierra el pecho avanza sobre las garras mientras ceden
+      // las caderas. Las manos terminan de recogerse después del contacto.
+      const landing=(flying||play) && f>.5 ? dip:0;
       // La caja torácica se ensancha durante la inspiración. El apoyo
       // cambia debajo del cuello sin arrastrar el disco facial al mismo ritmo.
       const inhale=breath*(1-.54*wing);
@@ -317,10 +323,10 @@
 
       root.rotate();
       body.rotate(nod+.063*ruffle+.045*eat-.097*hit-.034*stretch+.045*ready+.08*touchPitch,
-        .08*swing+.045*gaze+.021*shift+.09*shake+.13*dodge,
+        .08*swing+.05*pivot+.045*gaze+.021*shift+.09*shake+.13*dodge,
         -.064*lean-bank-.08*touchRoll,
-        [5*lean+9*dodge+6*load+5*shift-1.6*touchRoll,1.43*inhale+bounce-drop-3*trailing+4*prick-4*ready,
-          5*watch+6*peck-5*fold],[1+.012*inhale,1+.008*inhale,1+.016*inhale]);
+        [5*lean+9*dodge+8*load+5*shift-1.6*touchRoll,1.43*inhale+bounce-drop-3*trailing+4*prick-4*ready,
+          5*watch+6*peck-5*fold+7*landing],[1+.012*inhale,1+.008*inhale,1+.016*inhale]);
 
       // Contrarrotación del cuello. El disco facial sigue el punto de
       // interés mientras el esternón bascula bajo las alas.
@@ -328,7 +334,7 @@
         +.11*concern+.098*watch-.078*prick-.15*stretch-.87*nod-.012*inhale,
         .59*gaze-.053*swing-.55*tuck+.12*shake-.08*turn-.018*shift,
         .163*pet-.071*gaze+.124*tuck+.83*bank+tilt+.084*shake+.093*aim,
-        [-4*tuck-3*shift+3*aim,neck+.29*inhale-25*fold-19*tuck-5*bob+7*stretch,
+        [-4*tuck-3*shift+3*aim-4*load,neck+.29*inhale-25*fold-19*tuck-5*bob+7*stretch,
           4*pet+11*peck+10*reach+6*watch+4*eat]);
       eyes.forEach(fn=>fn(max(s.blink,tuck,.65*ruffle),tuck));
       const opening=max(reach,s.expression?.jaw??eat);
@@ -342,10 +348,16 @@
       crest.rotate(.051*inhale+.28*lift-.12*brake+.09*trailing+.41*tuck,.25*gaze,
         .04*sin(t*1.49-1.21)*still-.13*shake-.12*turn+.18*pet-.16*aim);
       tail.rotate(-.039*inhale-.14*lift+.16*brake+.075*compress-.074*tuck-.055*trailing,
-        .14*shift+.078*gaze+.27*turn-.135*shake,bank);
+        .14*shift+.078*gaze+.27*turn-.05*pivot-.135*shake,bank);
       for(const {vane,i} of fan) {
         vane.rotate(.038*abs(i)*flap,-i*(.18*brake+.088*wing+.052*ruffle-.038*fold),0);
       }
+      // El hombro acompaña la garra opuesta. El codo y la palma siguen
+      // la zancada ya amortiguada por el actor, sin memoria en la malla.
+      const stepLead=s.steps?.[0]?.z!=null && s.steps[1]?.z!=null
+        ? walk*IB.clamp((s.steps[1].z-s.steps[0].z)/45,-1,1) : swing;
+      const trail=still*swing;
+      const sweep=.15*still*stepLead+.06*trail-.043*shift;
       for(const {d,arm,elbow,palm,primaries} of arms) {
         // El codo y las remeras invierten el golpe más tarde que el hombro.
         // En vuelo recto hay un pequeño desfase, al virar se inclina el ala.
@@ -353,19 +365,24 @@
         const late=trailing-.25*d*bank*wing;
         const flexion=down-late;
         const fanOut=wing+.39*ruffle+.52*stretch;
-        const open=.061+.04*inhale+.88*fanOut+.62*down+.17*brake
-          +.21*compress-.22*fold+.064*joy+.086*prick+.13*peck+d*(.061*turn-.065*shift);
-        arm.rotate(-.28*swing*d-.043*d*shift-.63*fold-.35*guard-.13*pet-.27*eat-.15*ready-.14*flexion,
-          d*(.25*glide-.27*brake-.51*fold+.072*down-.24*guard+.14*flexion),d*open);
+        const open=.061+.04*inhale+.88*fanOut+.62*down+.17*brake+.085*walk*still
+          +.21*compress-.22*fold+.064*joy+.086*prick+.13*peck+d*(.061*turn-.11*pivot-.065*shift);
+        // Frenar el hombro al final de la subida deja espacio al disco
+        // facial. Las remeras continúan el arco por encima de la mano.
+        const high=flying||play ? max(0,open-.86):0;
+        const raise=open-high*high/(.6+high);
+        arm.rotate(d*sweep-.63*fold-.35*guard-.13*pet-.27*eat-.15*ready-.14*flexion,
+          d*(.25*glide-.27*brake-.51*fold+.072*down-.24*guard+.14*flexion),d*raise);
         elbow.rotate(-.075+.037*inhale-.28*eat-.22*pet-.38*fold-.63*guard-.15*flexion
+          +d*(.14*trail-.08*pivot)-.17*landing
           -.37*reach-.17*peck-.27*ready,-d*(.125+.14*pet+.31*fold+.16*eat+.25*guard),
           d*(.05*d*shift+.29*late-.24*fanOut-.19*fold-.21*recover));
-        palm.rotate(.048*inhale-.16*pet-.21*fold+.06*bob+.15*late,d*.24*recover,
-          -d*(.074+.15*guard+.14*recover));
+        palm.rotate(.048*inhale-.16*pet-.21*fold+.06*bob+.15*late+d*(.14*trail-.12*pivot)-.14*landing,
+          d*.24*recover,-d*(.074+.15*guard+.14*recover));
         primaries.forEach((vane,j)=>{
           const flex=wing && wing*stroke(keys,f-delay*(1.55+.21*j));
           // La lámina que permanecía solapada en reposo sale al desplegar.
-          vane.rotate(.14*flex,d*(.15*wing-.2*brake+.18*flexion+.21*recover),
+          vane.rotate(.14*flex,d*(.15*wing-.2*brake+.18*flexion+.21*recover)-.09*pivot,
             d*(.16*flex+.089*(1-j)*fanOut*(1-.65*recover)-.19*wing),
             [0,0,0],[1+.49*wing-.18*max(0,flexion),1,1]);
         });
@@ -382,7 +399,7 @@
         const x=pad?.x??0;
         const z=(pad?.z??19*step)-23*gather+(flying && pad?11:15+3*d)*land;
         const y=(pad?.y??13*max(0,d*cos(2*PI*s.phase))*walk)+22*gather+3*land;
-        thigh.rotate(-.24*step+.21*gather,0,0,[.24*x+2.7*shift,-.71*drop+.24*y-1.6*d*shift,.26*z]);
+        thigh.rotate(-.24*step+.21*gather,0,0,[.24*x+2.7*shift,-.71*drop+.24*y-1.6*d*shift,.26*z+3*landing]);
         toe.rotate((pad?.pitch??.16*max(0,d*cos(2*PI*s.phase))*walk)+.47*gather-.09*land,
           pad?.yaw??0,0,[x,y,z]);
       }
