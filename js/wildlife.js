@@ -7,6 +7,7 @@
     uniform vec3 lightDir;
     uniform float slope, clearance;
     uniform bool groundPass;
+    uniform float illustration;
     vec3 fromSun(vec3 pos) {
       vec3 sun=normalize(lightDir);
       vec3 right=normalize(cross(vec3(0,1,0),sun));
@@ -90,6 +91,10 @@
       if(contour) {
         vec3 axis=normalize(n);
         float weight=kind==10.?.02:lineWidth*(kind==2.?.49:1.)*(.96-.19*max(0.,axis.y));
+        if(illustration>0. && kind!=10.) {
+          float pressure=1.-.24*axis.y+.11*sin(.11*point.y+.071*point.x);
+          weight=lineWidth*(kind==2.||kind==9.?1.01:1.77)*pressure;
+        }
         camera.xy+=vec2(axis.x,axis.y-slope*axis.z)*weight;
         camera.z+=11.;
       }
@@ -109,10 +114,11 @@
     out vec4 pixel;
     // Variaciones de carga y dirección de la pincelada. La posición de
     // enlace hace que el trazo permanezca en la piel al girar y respirar.
-    uniform sampler2D brushes;
+    uniform sampler2D brushes,daubs;
     vec3 paint;
     ${IB.faceShader}
     ${IB.markingShader}
+    ${IB.gouacheShader}
     // Sombras con borde suave y luz rebotada desde el suelo.
     float visibility(float diffuse) {
       vec3 uvw=lightPos*.5+.5;
@@ -184,6 +190,13 @@
       vec3 haze=mix(vec3(.77,.807,.699),vec3(.22,.38,.54),weather.y);
       if(contour){
         float glint=smoothstep(.04,.8,dot(N,L))*clear;
+        if(illustration>0.) {
+          vec3 tone=illustration==2.?mix(vec3(.102,.144,.212),vec3(.41,.536,.591),glint):
+            mix(vec3(.197,.106,.114),vec3(.48,.195,.079),glint);
+          float dry=smoothstep(.19,.68,glint)*smoothstep(-.4,.51,N.y);
+          pixel=vec4(mix(mix(tone,vec3(1.,.727,.319),dry*.96)*tint,haze,mist),1.);
+          return;
+        }
         vec3 line=mix(vec3(.70,.56,.27),vec3(.42,.58,.72),weather.y);
         vec3 ink=mix(vec3(.205,.159,.177),vec3(.13,.21,.258),weather.y)+line*glint;
         pixel=vec4(mix(ink*tint,haze,mist),1.);return;
@@ -201,6 +214,10 @@
       if(material==1. || material==3.) base=hide(color,fur,false);
       // Agrupar medios tonos, sombra fría y sol en tres valores pintados.
       float diffuse=dot(N,L), lit=visibility(diffuse)*clear;
+      if(illustration>0.) {
+        pixel=vec4(mix(tempera(N,L,V,base,lit,clear),haze,mist),1.);
+        return;
+      }
       float bend=clamp(.5+.5*N.y,0.,1.);
       float longHair=material==2.?1.:0.;
       float fiber=dot(paint,vec3(.31,.9,.52));
@@ -320,6 +337,7 @@
     gl.useProgram(program);
     let vegetation;
     const uniform=name=>gl.getUniformLocation(program,name);
+    const illustration=uniform('illustration');
     const bones=uniform('bones[0]'), yaw=uniform('yaw'), zoom=uniform('zoom'), pass=uniform('depthPass');
     const clearance=uniform('clearance'), slope=uniform('slope'), line=uniform('lineWidth');
     const groundPass=uniform('groundPass'), floorRect=uniform('floorRect'), actor=uniform('actor');
@@ -339,7 +357,7 @@
     gl.drawBuffers([gl.NONE]);
     gl.readBuffer(gl.NONE);
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) throw Error('Sombra 3D no disponible');
-    // Los dos mapas son locales, sin descargas ni lecturas de píxeles.
+    // Los mapas son locales, sin descargas ni lecturas de píxeles.
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
     gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,256,256,0,gl.RED,gl.UNSIGNED_BYTE,IB.canopyTexture());
@@ -352,6 +370,12 @@
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.uniform1i(uniform('brushes'),2);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,256,256,0,gl.RGB,gl.UNSIGNED_BYTE,IB.daubTexture());
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.uniform1i(uniform('daubs'),3);
     gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.DEPTH_TEST);
     const models=new Map();
@@ -365,8 +389,10 @@
         gl.bufferData(target,data,gl.STATIC_DRAW);
         return buf;
       }
-      const {vertices,comb}=model;
-      const verts=buffer(gl.ARRAY_BUFFER,comb?vertices.byteLength+comb.byteLength:vertices);
+      const {comb}=model;
+      const tips=IB.brushTips(model);
+      const {vertices}=tips;
+      const verts=buffer(gl.ARRAY_BUFFER,comb?vertices.byteLength+2*(tips.start+tips.count):vertices);
       if(comb) {
         gl.bufferSubData(gl.ARRAY_BUFFER,0,vertices);
         gl.bufferSubData(gl.ARRAY_BUFFER,vertices.byteLength,comb);
@@ -387,7 +413,7 @@
       });
       const {animate,matrices}=model;
       const type=indices.BYTES_PER_ELEMENT===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
-      const item={vao,animate,matrices,type,count:indices.length,offset:indices.byteLength,reduced:coarse.length,dispose(){
+      const item={vao,animate,matrices,type,tipStart:tips.start,tipCount:tips.count,count:indices.length,offset:indices.byteLength,reduced:coarse.length,dispose(){
         gl.deleteVertexArray(vao);
         gl.deleteBuffer(verts);
         gl.deleteBuffer(idx);
@@ -421,6 +447,7 @@
       const count=simple?model.reduced:model.count;
       const offset=simple?model.offset:0;
       gl.uniform1f(line,env?1.32:1.75);
+      gl.uniform1f(illustration,IB.paintMode(s));
       gl.uniform4f(actor,s.x,s.ground,s.size/480,env?1:0);
       if(env?.firefly) gl.uniform4fv(firefly,env.firefly.point);
       else gl.uniform4f(firefly,0,0,0,0);
@@ -456,6 +483,7 @@
       gl.uniform1i(pass,0);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.drawElements(gl.TRIANGLES,count,model.type,offset);
+      if(IB.painted && !simple) gl.drawArrays(gl.TRIANGLES,model.tipStart,model.tipCount);
       gl.uniform1i(contour,1);
       gl.drawElements(gl.TRIANGLES,count,model.type,offset);
       gl.uniform1i(contour,0);

@@ -34,6 +34,7 @@
           <button class="album-roam">Explorar</button>
           <button class="album-pose" aria-label="Cambiar postura"></button>
           <button class="album-light" aria-label="Cambiar luz"></button>
+          <button class="album-style" type="button"></button>
         </div>
       </div>
       ${switcher(Object.fromEntries(Object.entries(stages).map(([id, level]) =>
@@ -74,6 +75,19 @@
     document.addEventListener('keydown', escape);
     scene.onpointermove = event => IB.lookAt(actor, event);
     const roam = box.querySelector('.album-roam');
+    const style=scene.querySelector('.album-style');
+    function showStyle() {
+      const current=IB.painted?'Pintado':'Clásico';
+      const next=IB.painted?'Clásico':'Pintado';
+      style.textContent=current+' ⇄';
+      style.setAttribute('aria-label','Estilo '+current+'. Cambiar a '+next);
+    }
+    style.onclick=()=>{
+      IB.painted=!IB.painted;
+      showStyle();
+      IB.refreshPortraits();
+    };
+    showStyle();
     const lighting = box.querySelector('.album-light');
     function illuminate() {
       scene.dataset.light = light;

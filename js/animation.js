@@ -336,6 +336,10 @@
     if(!portrait(sprite,current?.getContext('2d')||surface(384))) current?.remove();
   };
 
+  IB.refreshPortraits=()=>{
+    document.querySelectorAll('.species-card:not(.selected) .portrait').forEach(IB.stillSprite);
+  };
+
   function start(sprite, actor) {
     const img = sprite.querySelector('img');
     if (!sprite.isConnected) return;
@@ -344,7 +348,7 @@
     if (!ctx) return;
     ctx.canvas.setAttribute('aria-hidden', 'true');
     const home = !!sprite.closest('#sprite-holder');
-    let last = -Infinity, habitat, stillMood, stillScene, stillRenderer;
+    let last = -Infinity, habitat, stillMood, stillScene, stillRenderer, stillPaint;
     const scenic = home || !!sprite.closest('.album-scene');
     const fps = home || sprite.closest('[data-explore=true]') ? 60 : 30;
     const preview = !scenic && displayMotion(actor);
@@ -381,8 +385,9 @@
         habitat = null;
         if (!sprite.isConnected) return;
         if(scenic) stillScene??=IB.landscape(sprite.parentElement.parentElement,actor.species,true);
-        if(stillMood!==actor.mood || stillRenderer!==IB.animalRenderer() || stillScene?.changed()) {
+        if(stillMood!==actor.mood || stillRenderer!==IB.animalRenderer() || stillPaint!==IB.painted || stillScene?.changed()) {
           stillRenderer=IB.animalRenderer();
+          stillPaint=IB.painted;
           stillMood=actor.mood;
           if(!portrait(sprite,ctx,stillScene)) ctx.canvas.remove();
         }

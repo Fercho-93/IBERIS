@@ -472,11 +472,12 @@ details.server summary { font-size: 14px; }
   background: rgba(255,251,238,.95); border-radius: 22px; box-shadow: 0 2px 6px #3828143d; padding: 3px;
 }
 .scene-controls button { position: static; border: 0; box-shadow: none; font-size: 15px; line-height: 1.2;
-  background: transparent; padding: 6px 11px; border-radius: 20px; color: var(--ink); }
-.scene-controls button[hidden] { display: none; }
+  background: transparent; padding: 6px 8px; border-radius: 20px; color: var(--ink); white-space: nowrap; }
+.scene-controls .album-style { color: var(--accent-2); font-weight: 700; }
+.scene-controls button[hidden], .album-scene[data-renderer=canvas] .album-style { display: none; }
 .scene-controls .album-roam { background: var(--accent); color: white; }
 @media (max-width: 375px) {
-  .scene-controls button { font-size: 14px; padding: 6px 7px; }
+  .scene-controls button { font-size: 13px; padding: 6px 4px; }
 }
 .scene-expand {
   position: absolute; z-index: 4; top: 6px; right: 6px; width: 40px; height: 40px;
@@ -511,7 +512,7 @@ details.server summary { font-size: 14px; }
   margin-bottom: max(calc(80px + env(safe-area-inset-bottom)), 18dvh);
 }
 .landscape-view .scene-controls { bottom: calc(15px + env(safe-area-inset-bottom)); }
-.landscape-view .scene-controls button { min-height: 42px; padding-inline: 16px; font-size: 16px; }
+.landscape-view .scene-controls button { min-height: 42px; padding-inline: clamp(5px, 2.45vw, 16px); font-size: clamp(14px, 4vw, 16px); }
 @media (prefers-reduced-motion: reduce) {
   .habitat-front, .habitat-base, .habitat-back, .album-light, .album-roam { display: none; }
 }

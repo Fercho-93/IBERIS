@@ -14,7 +14,7 @@
       const barb=blend(base,tip,smooth(t,.23,.88));
       const shaft=smooth(x,.46,.04)*smooth(u,.21,.56)*smooth(u,.96,.58);
       return blend(barb,walnut,shaft*streak);
-    },0,16,3);
+    },9,16,3);
   }
 
   function ruff(mesh,body,y,age,coat) {
@@ -127,16 +127,20 @@
       const f=i/4;
       feather([44+f*62,10,-22+21*f],[92+67*f,8,-101+61*f],19,coat,walnut,false);
     }
-    return (s,pitch)=>{
+    return (s,pitch,perched,shift)=>{
       const u=s.spread, fold=1-u, wave=sin(s.flap);
       const clearance=smooth(s.flight/s.size,.008,.126);
+      // Las puntas se acomodan después del hombro. El ala del lado
+      // opuesto a la mirada se abre ligeramente para hacer contrapeso.
+      const shoulder=.036*s.breath-.031*d*shift;
+      const settle=perched*sin(s.breathPhase-.71-.15*d);
       const r=q.create();
       q.rotateX(r,r,.583*fold-pitch-.148*u);
-      q.rotateZ(r,r,d*((-1.459+.036*s.breath+.076*s.listen+.105*s.pet+.285*s.stretch+.42*s.ruffle)*fold+u*(.57*wave*clearance+.54*(1-clearance))));
+      q.rotateZ(r,r,d*((-1.459+shoulder+.076*s.listen+.105*s.pet+.285*s.stretch+.42*s.ruffle)*fold+u*(.57*wave*clearance+.54*(1-clearance))));
       const length=(.778+.107*age)*fold+u;
       arm.pose(r,[d*fold*7,9*u,0],[length,1,.818+.182*u]);
       elbow.rotate(0,-d*.074*fold,d*(.011*fold+.16*u*sin(s.flap-.31)));
-      wrist.rotate(0,d*.12*fold,d*(-.246*fold+u*(.34*sin(s.flap-.84)-.102)));
+      wrist.rotate(0,d*.12*fold,d*(-.246*fold+.034*settle+u*(.34*sin(s.flap-.84)-.102)));
       fan.rotate(-.16*cos(s.flap)*u,0,d*.15*u*sin(s.flap-1.2));
     };
   }
@@ -282,10 +286,16 @@
       const sink=23*s.tuck+16*s.compression+7*s.pet+7*s.concern-9*s.stretch-6*s.prick+9*s.guard;
       const peck=s.special?0:s.drive;
       const pitch=.948*u+.12*s.investigate+.164*peck-.27*s.strike-.112*s.hit;
-      body.rotate(pitch,.146*s.dodge,.03*sin(2*s.t)*u+.139*s.hit,
-        [0,-sink+3*s.breath+5*u*sin(s.flap),0],[1+.02*s.breath,1,1]);
       const turn=IB.clamp(s.head-s.yaw,-2.36,2.36);
-      neck.rotate(-pitch+.08*s.tuck,0,0,[0,-s.tuck*23,0]);
+      // Posado, desplaza la cabeza para observar desde otro ángulo.
+      // El cuello absorbe parte de la respiración y las garras no se mueven.
+      const busy=Math.max(u,s.rest,s.investigate,s.pet,s.stretch,s.ruffle,s.guard,s.strike,
+        s.hit,s.dodge,s.compression);
+      const perched=smooth(s.t,0,.42)*smooth(busy,1,0);
+      const shift=perched*sin(turn);
+      body.rotate(pitch,.146*s.dodge,.03*sin(2*s.t)*u+.139*s.hit-.018*shift,
+        [3*shift,-sink+3*s.breath+5*u*sin(s.flap),0],[1+.02*s.breath,1,1]);
+      neck.rotate(-pitch+.08*s.tuck,0,.018*shift,[7*shift,-s.tuck*23-2*s.breath*perched,0]);
       const gaze=.2*s.guard-.137*s.strike+.334*peck+.21*s.pitch+.342*s.investigate+.095*s.tuck-
         .12*s.pet-.11*s.stretch+.121*s.ruffle*cos(12*s.t)+.115*s.chew*sin(s.actionTime*19);
       const tilt=.119*s.listen+1.47*s.tilt-.142*s.pet-.122*s.lean*s.pet+.022*sin(s.t*1.65);
@@ -295,7 +305,7 @@
       animateRuff(s);
       tail.rotate(-.43*u+.036*sin(3*s.t)+.384*s.tuck,0,.083*sin(s.t)+.18*s.ruffle);
       feet.forEach(fn=>fn(s));
-      wings.forEach(fn=>fn(s,pitch));
+      wings.forEach(fn=>fn(s,pitch,perched,shift));
     });
   };
 })();

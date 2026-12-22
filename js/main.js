@@ -301,7 +301,7 @@
     button.onclick=()=>IB.gpu.toggle();
     IB.gpu.onChange=()=>{
       update();
-      document.querySelectorAll('.species-card:not(.selected) .portrait').forEach(IB.stillSprite);
+      IB.refreshPortraits();
     };
   }
 

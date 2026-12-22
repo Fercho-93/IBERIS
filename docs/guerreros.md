@@ -41,6 +41,19 @@ En **Cuidar**, junto a la versión, se ve el motor activo. Cuando aparece ⇄ pu
 
 Para reproducir la comparación, abrir el mismo paisaje y elegir la misma hora y postura. El parámetro `?gpu=webgl` desactiva WebGPU. Con `?gpu=webgpu` se admite también un adaptador de software para pruebas. Si el navegador no ofrece la API, ese parámetro no la habilita. Comprobar la etiqueta tras volver de segundo plano y al abrir la aplicación instalada.
 
+## Acabado pintado en la versión 0.17
+
+El botón **Pintado ⇄** del paisaje y de Evoluciones cambia entre el nuevo acabado y **Clásico** sin reiniciar la escena. El cambio se aplica también en Cuidar y Combate hasta la próxima recarga. Para iniciar una prueba con el material anterior, abrir `?style=classic#paisaje`. El selector de motor en Cuidar sigue siendo independiente.
+
+El diseño toma como referencias el [control de luz y sombra en animación 3D de Arc System Works](https://media.gdcvault.com/gdc2015/presentations/Motomura_Junya_GuiltyGearXrd.pdf#page=18) y los [trazos que sobresalen de la superficie de Disney Research y ETH Zürich](https://la.disneyresearch.com/wp-content/uploads/Fin-Textures-for-Real-Time-Painterly-Aesthetics-Paper.pdf). En IBERIS se combinan varias técnicas de renderizado no fotorrealista.
+
+- La luz del claro se reparte en grupos de color. La inclinación del trazo varía por zona y el contorno se afina hacia el sol. El frente de la cara tiene un tratamiento propio para que la expresión siga siendo legible.
+- La tesela de témpera guarda manchas, trazos y cerdas en tres canales. El dibujo sigue las coordenadas del animal en reposo y las de cada mechón. WebGL 2 y WebGPU leen la misma textura.
+- En primer plano, pequeñas puntas triangulares comparten los pesos de huesos del pelo y las plumas. Quedan fuera del pase de contorno para mantener el extremo fino. Se omiten en calidad reducida y en combate.
+- Al mirar, los mamíferos desplazan el peso y flexionan los antebrazos. El búho compensa el giro con las alas. Las patas conservan sus apoyos.
+
+Para comparar materiales en móvil, cambiar el acabado durante un giro y después al atardecer y de noche. Comprobar la continuidad de las manchas, la mirada y el contacto con la hierba en los dos motores.
+
 ## Alternativas para móvil
 
 Para mantener la distribución en GitHub Pages conviene distinguir el motor de las funciones gráficas disponibles en el navegador. [Godot 4](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html) exporta a la web con WebGL 2 y su renderizador de compatibilidad. [Unity 6](https://docs.unity3d.com/6000.0/Documentation/Manual/webgl-browsercompatibility.html) también admite navegadores móviles con requisitos de compatibilidad. Una migración tendría sentido si necesitáramos sus editores de animación o un flujo de producción de modelos más amplio. Para mejorar el pelo podemos aprovechar directamente las mallas y el motor de IBERIS.

@@ -403,7 +403,7 @@
     }
     oval(hand,local(-26,-13,15),[12*k,18*k,14*k],paw,0,[23,0,-31*d],14);
 
-    return (s,fold,cycle)=>{
+    return (s,fold,cycle,standing,shift)=>{
       const lead=d===s.dir;
       const block=.5+.5*d*IB.clamp(sin(s.yaw)/.41,-1,1);
       const slash=!bull && lead && s.special ? s.drive : 0;
@@ -417,6 +417,11 @@
       const wrist=[p[0]+d*(15-42*block-guard*46),
         p[1]+high+guard*64+62*greet+18*s.jump+7*s.prick+3*s.breath,
         p[2]+49*block+21*ready+48*swing+16*guard+19*greet];
+      // El antebrazo sigue al pecho con retraso y gira sobre el codo sin
+      // estirarse. La mano adelantada se aligera al levantar la mirada.
+      const trail=sin(s.breathPhase-(bull?.79:.46)-.28*block);
+      const flex=standing*(bull?.059:.086)*(trail-block*s.pitch)-.061*d*shift;
+      if(flex) v.rotateX(wrist,wrist,elbow,-flex);
       // Replegar las manos sobre las rodillas y abrir la guardia al jugar.
       const offset=chest.at(a);
       for(let j=0;j<3;j++) {
@@ -449,7 +454,7 @@
       lower.aim(p,wrist);
       const twist=q.create();
       q.rotateY(twist,twist,d*(-.35+.48*slash-.24*guard));
-      q.rotateX(twist,twist,mix(.18-.48*block-.6*guard-.63*greet-.19*ready,.31,fold)-.43*slash);
+      q.rotateX(twist,twist,mix(.18-.48*block-.6*guard-.63*greet-.19*ready,.31,fold)-.43*slash-.56*flex);
       q.rotateZ(twist,twist,d*(.17+.24*guard));
       m.fromQuat(hand.skin,twist);
       anchor(hand,wrist);
@@ -652,16 +657,22 @@
     return mesh.finish(s=>{
       const cycle=s.phase*2*PI;
       const fold=Math.max(s.sit,s.hipFold);
+      // Al seguir algo con la cabeza, transferir un poco de peso al lado
+      // de la mirada. Las piernas siguen resolviéndose desde los apoyos.
+      const busy=Math.max(fold,s.rest,s.weight,s.jump,s.greet,s.paw,s.pet,s.investigate,
+        s.compression,s.stretch,s.prick,s.drive,s.guard,s.dodge,s.hit);
+      const standing=mesh.smooth(s.t,0,.42)*mesh.smooth(busy,1,0);
+      const shift=standing*IB.clamp(.62*sin(s.head-s.yaw)+5*s.tilt,-1,1);
       const bounce=s.weight*5*cos(2*cycle-.35);
-      const sway=6*s.hindLoad-8*s.turn+12*s.dodge;
+      const sway=6*s.hindLoad-8*s.turn+12*s.dodge+(bull?6:9)*shift;
       const high=mix(y-5+bounce-18*s.compression-12*s.ready-9*s.investigate+10*s.jump,
         bull?47:39,fold)+s.breath*2.54;
-      const twist=s.shoulders+.13*s.turn+s.dir*(.26*s.windup-.35*s.drive);
+      const twist=s.shoulders+.13*s.turn+s.dir*(.26*s.windup-.35*s.drive)+.087*shift;
       const bite=bull || s.special ? 0 : s.drive;
       const bend=.055+.084*s.ready+.213*s.investigate+.11*s.guard-.112*s.hit+
         (bull?.51:.17)*s.drive+.12*s.windup+.66*s.tuck+.11*s.pet+.017*s.breath+.21*bite;
-      hip.rotate(0,s.hips,-.039*s.hindLoad,[sway,high-y,-(39+9*s.rest)*fold-8*s.windup+15*s.drive]);
-      spine.rotate(.54*bend,.39*(twist-s.hips),.073*s.dodge+.032*s.hindLoad);
+      hip.rotate(0,s.hips,-.039*s.hindLoad-.028*shift,[sway,high-y,-(39+9*s.rest)*fold-8*s.windup+15*s.drive]);
+      spine.rotate(.54*bend,.39*(twist-s.hips),.073*s.dodge+.032*s.hindLoad+.043*shift);
       chest.rotate(.46*bend,.61*(twist-s.hips),-.036*s.foreLoad+.076*s.lean,
         [0,1.58*s.breath+4*s.stretch,1],[1+.017*s.breath,1+.012*s.breath,1]);
       const look=IB.clamp(s.head-s.yaw-twist,-1,1);
@@ -683,7 +694,7 @@
       s.hands=[];
       if(s.special && bull) s.attackPoint=head.at([0,y+260,77]);
       legs.forEach((leg,i)=>leg.pose(s,s.feet[i],fold));
-      arms.forEach(animate=>animate(s,fold,cycle));
+      arms.forEach(animate=>animate(s,fold,cycle,standing,shift));
       mane(s,bend);
       animateTail(s,fold);
     });

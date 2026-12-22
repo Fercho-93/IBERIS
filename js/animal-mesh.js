@@ -69,7 +69,7 @@
   const mound=(x,y,w,h)=>exp(-((x/w)**2+(y/h)**2));
 
   IB.animalMesh=()=>{
-    const rig=skeleton(), data=[], indices=[], coarse=[], locks=[];
+    const rig=skeleton(), data=[], indices=[], coarse=[], locks=[], plumes=[];
     // Posición, normal, pigmento sRGB, material y pesos de piel.
     function vertex(p,n,col,id,joints) {
       const [a,b=a,w=0]=joints;
@@ -117,6 +117,7 @@
       // En el pelo largo el segundo nivel mantiene raíz, cresta y punta.
       const lock=id===2;
       if(lock) locks.push({start,rings,steps});
+      if(id===9) plumes.push({start,rings,steps});
       join(coarse,steps>=16||lock?2:1,subdiv>=3||lock?2:1);
     }
     // Dos pasadas de Catmull-Clark. Las caras de la primera pasada
@@ -223,7 +224,7 @@
           comb[k+1]=Math.round(255*j/rings);
         }
       }
-      return {...rig,vertices,comb,locks,indices:new Format(indices),coarse:new Format(coarse),animate};
+      return {...rig,vertices,comb,locks,plumes,indices:new Format(indices),coarse:new Format(coarse),animate};
     }
     return {...rig,loft,subdivision,oval,tube,portrait,finish,mix,blend,smooth,mound};
   };

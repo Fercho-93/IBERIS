@@ -36,6 +36,7 @@
       data.set([env.wind,env.travel,blast,0],48);
       IB.grassForces(s,forces);
     }
+    data[51]=IB.paintMode(s);
     data.set([0,resolution-h,w,h],52);
     data.set(matrices,frameVectors*4);
   }
@@ -107,14 +108,16 @@
 
   function uploadAnimal(device,species,age) {
     const m=species==='buho'?IB.owl3D(age):IB.mammal3D(species==='toro',age);
-    const {vertices,comb,indices,coarse,matrices,animate}=m;
+    const {comb,indices,coarse,matrices,animate}=m;
+    const tips=IB.brushTips(m);
+    const vertices=tips.vertices;
     // Un único búfer intercalado. WebGPU alinea el paso de vértice a 4 bytes.
     const count=vertices.length/13;
     const packed=new Float32Array(count*14);
     const bytes=new Uint8Array(packed.buffer);
     for(let i=0;i<count;i++) {
       packed.set(vertices.subarray(i*13,i*13+13),i*14);
-      if(comb) {
+      if(comb && i<tips.start) {
         bytes[i*56+52]=comb[i*2];
         bytes[i*56+53]=comb[i*2+1];
       }
@@ -126,7 +129,7 @@
     const faces=staticBuffer(device,all,GPUBufferUsage.INDEX);
     const strands=filaments(m);
     const hairs=strands?staticBuffer(device,strands,GPUBufferUsage.VERTEX):null;
-    return {verts,faces,matrices,animate,hairs,strands:strands?strands.length/16:0,full:indices.length,low:coarse.length,
+    return {verts,faces,matrices,animate,hairs,tipStart:tips.start,tipCount:tips.count,strands:strands?strands.length/16:0,full:indices.length,low:coarse.length,
       format:indices.BYTES_PER_ELEMENT===2?'uint16':'uint32'};
   }
 
@@ -142,7 +145,8 @@
       {binding:1,visibility:both,sampler:{type:'comparison'}},
       {binding:2,visibility:both,texture:{}},
       {binding:3,visibility:GPUShaderStage.FRAGMENT,texture:{}},
-      {binding:4,visibility:both,sampler:{}}
+      {binding:4,visibility:both,sampler:{}},
+      {binding:5,visibility:GPUShaderStage.FRAGMENT,texture:{}}
     ]});
     const layout=device.createPipelineLayout({bindGroupLayouts:[pose,maps]});
     const lightLayout=device.createPipelineLayout({bindGroupLayouts:[pose]});
@@ -212,7 +216,8 @@
       shadow,device.createSampler({...linear,compare:'less-equal'}),
       uploadTexture(device,IB.canopyTexture(),256,1),
       uploadTexture(device,IB.brushTexture(),128,3),
-      device.createSampler({...linear,addressModeU:'repeat',addressModeV:'repeat',mipmapFilter:'linear'})
+      device.createSampler({...linear,addressModeU:'repeat',addressModeV:'repeat',mipmapFilter:'linear'}),
+      uploadTexture(device,IB.daubTexture(),256,3)
     ];
     const maps=device.createBindGroup({layout:pipeline.maps,entries:resources.map((resource,binding)=>({binding,resource}))});
     // El antialiasing reserva cuatro muestras de color y profundidad por píxel.
@@ -297,9 +302,10 @@
         depthStencilAttachment:{view:depth.createView(),...depthClear,depthStoreOp:'discard'}});
       actor.setBindGroup(1,maps);
       drawAnimal(actor,pipeline.body);
+      if(!low && IB.painted) actor.draw(m.tipCount,1,m.tipStart);
       actor.setPipeline(pipeline.outline);
       actor.drawIndexed(count,1,first);
-      if(!low && m.hairs) {
+      if(!low && m.hairs && !IB.painted) {
         actor.setPipeline(pipeline.hair);
         actor.setVertexBuffer(0,m.hairs);
         actor.draw(6,m.strands);

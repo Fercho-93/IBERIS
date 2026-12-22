@@ -13,6 +13,7 @@ IB.gpuScene=`
   @group(1) @binding(2) var leaves:texture_2d<f32>;
   @group(1) @binding(3) var brushes:texture_2d<f32>;
   @group(1) @binding(4) var repeatLinear:sampler;
+  @group(1) @binding(5) var daubs:texture_2d<f32>;
 
   fn fromSun(p:vec3f)->vec3f {
     let light=normalize(frame.sun.xyz);
@@ -134,7 +135,11 @@ IB.gpuRig=`
     var z=-(world.z+slope*world.y)*.69;
     if(outline){
       let axis=normalize(n);
-      let weight=select(frame.sun.w*select(1.,.46,v.kind==2.)*(.96-.19*max(0.,axis.y)),.02,v.kind==10.);
+      var weight=select(frame.sun.w*select(1.,.46,v.kind==2.)*(.96-.19*max(0.,axis.y)),.02,v.kind==10.);
+      if(frame.breeze.w>0. && v.kind!=10.) {
+        let pressure=1.-.24*axis.y+.11*sin(.11*v.point.y+.071*v.point.x);
+        weight=frame.sun.w*select(1.77,1.01,v.kind==2. || v.kind==9.)*pressure;
+      }
       xy+=vec2f(axis.x,axis.y-slope*axis.z)*weight;
       z+=11.;
     }
@@ -208,8 +213,141 @@ IB.gpuCoat=`
     return vec4f(mix(rgb,hazeColor,frame.bounce.w),1.);
   }
 
+  // Motivos en el propio manto, con el mismo trazo de la frente del lince.
+  // Los centros de hombros y patas se desplazan durante el crecimiento.
+  fn markings(p:vec3f,color:vec3f,kind:f32,grain:vec3f)->vec3f {
+    let age=frame.focus.z;
+    let x=abs(p.x);
+    var hue=color;
+    if(frame.breeze.w==1.) {
+      let y=p.y-170.-20.*age;
+      if(x>53. && y>55. && y<146. && p.z>7. && kind<4.) {
+        let q=vec2f(x-75.+.16*(y-102.),y-100.)+grain.xy*1.7;
+        let primary=sprout(q,vec2f(3,-21),vec2f(-10,22),4.9,1.7);
+        let small=sprout(q,vec2f(5,-16),vec2f(11,14),3.7,-1.7);
+        let spot=sprout(q,vec2f(7,-20),vec2f(21,-2),3.23,.5);
+        let front=smoothstep(7.,20.,p.z);
+        hue=mix(hue,vec3f(.199,.122,.114),max(primary,max(small,spot))*front*.89);
+      }
+      if(kind==1. || kind==3.) {
+        let pale=smoothstep(.35,1.,color.r);
+        let inner=1.-smoothstep(8.,39.,x+.05*(p.y-95.)+grain.x*8.);
+        let bib=smoothstep(1.,23.,p.z)*smoothstep(94.,184.,p.y);
+        hue=mix(hue,vec3f(1.,.844,.621),pale*inner*bib*.91);
+      }
+    } else if(frame.breeze.w==2.) {
+      if(kind==9.) {
+        let light=smoothstep(.37,.84,hue.r);
+        let ice=smoothstep(.02,.23,hue.b-hue.r);
+        hue=mix(hue,vec3f(.2,.48,.64),ice*.48);
+        hue=mix(hue,vec3f(1.,.88,.659),light*.48);
+      }
+    } else {
+      if(kind==2. || kind==9.) {
+        let copper=smoothstep(.03,.24,hue.r-hue.b);
+        hue=mix(hue,vec3f(.627,.282,.122),copper*.59);
+      }
+    }
+    return hue;
+  }
+
+  // Coordenadas de pigmento antes de articular la malla. Los trazos rotan
+  // alrededor de la cabeza y se ciñen al eje de cada mechón.
+  fn tempera(v:Surface,N:vec3f,L:vec3f,V:vec3f,coat:vec3f,lit:f32,clear:f32)->vec4f {
+    let p=v.rest;
+    let hair=v.kind==2.;
+    let head=v.kind>=11.;
+    let bone=v.kind==5. || v.kind==7.;
+    let mask=select(0.,smoothstep(.21,.89,v.pigment.z),head);
+    let sweep=clamp(p.x*.024,-1.,1.)*(.23+.25*sin(p.y*.025));
+    let flank=smoothstep(.35,.84,abs(v.fiber.x));
+    let face=vec2f(p.x+sweep*p.y*.27+.18*p.z,p.y+.33*p.z);
+    let side=vec2f(p.z-.47*p.y,p.y-.58*p.x);
+    let comb=v.fiber.xy*vec2f(52.,78.)+p.xy*.34;
+    let front=select(face,comb,hair);
+    let wide=textureSample(daubs,repeatLinear,front/183.).rgb;
+    let wrap=textureSample(daubs,repeatLinear,side/183.).rgb;
+    let daub=mix(wide,wrap,select(flank,.14,hair))-vec3f(.5);
+    let stroke=dot(daub,vec3f(.69,.73,.32))+.16*paint.g;
+    // Agrupar las superficies en sombra, medio tono, luz y toques de sol.
+    let up=.5+.5*N.y;
+    let facing=clamp(dot(N,V),0.,1.);
+    let incidence=dot(N,L);
+    let tilt=mix(incidence,.51+.32*v.pigment.y-.24*v.pigment.x,mask*.89);
+    let rough=stroke*select(.29,.41,hair);
+    let value=.78*tilt+.67*(lit-.58)+.125*(up-.5)+rough;
+    let light=smoothstep(.197,.278,value);
+    let wash=smoothstep(-.375,.009,value);
+    let shine=smoothstep(.714,.801,value);
+    let base=markings(p,coat,v.kind,daub);
+    let lum=dot(base,vec3f(.27,.63,.1));
+    let blue=smoothstep(-.04,.22,base.b-base.r);
+    let owl=frame.breeze.w==2.;
+    let ochre=vec3f(.99,.74,.34);
+    let sky=vec3f(.48,.72,.83);
+    let hue=mix(vec3f(lum),base,1.226);
+    let under=hue*vec3f(.501,.439,.548)+vec3f(.034,.026,.057);
+    let shadow=select(under,hue*vec3f(.564,.614,.704)+vec3f(.024,.055,.092),owl);
+    let halfTone=hue*vec3f(.79,.653,.57)+vec3f(.065,.033,.055);
+    let middle=select(halfTone,hue*vec3f(.907,.892,.932)+vec3f(.041,.045,.045),owl);
+    let bright=hue*vec3f(1.038,.97,.898)+vec3f(.033,.022,.008);
+    let yellow=mix(vec3f(1.,.844,.535),vec3f(.78,.93,.91),blue);
+    var rgb=mix(mix(shadow,middle,wash),bright,light);
+    rgb=mix(rgb,yellow,shine*(.052+.27*lum));
+    let cool=vec3f(.17,.295,.418)*smoothstep(.39,.92,up);
+    rgb+=cool*(1.-light)*.33;
+    // Los ojos conservan su esmalte y su contorno incluso a contraluz.
+    rgb=mix(rgb,base*(.87+.13*light),mask*.79);
+    let paper=(1.-.86*mask)*select(1.,.29,bone);
+    rgb+=(rgb+vec3f(.21))*stroke*.165*paper;
+    let dry=smoothstep(.32,.44,daub.y+.34*daub.z+.16*paint.b);
+    rgb=mix(rgb,yellow,dry*(.106+.1*light)*paper);
+    let edge=1.-facing;
+    let ink=smoothstep(.7,.91,edge+.14*daub.y);
+    rgb*=1.-ink*(.26-.17*light);
+    let rim=smoothstep(.48,.685,edge+.18*daub.y)*smoothstep(-.05,.42,incidence)*clear;
+    let glint=smoothstep(.865,.955,incidence+.092*daub.r)*lit;
+    let reflected=mix(ochre,sky,blue);
+    rgb+=reflected*glint*select(.063,.22,bone);
+    let band=smoothstep(.551,.734,value-.37*facing+.23*stroke);
+    let sunstroke=mix(vec3f(1.07,.75,.34),vec3f(1.08,.985,.79),smoothstep(.36,.86,lum));
+    rgb=mix(rgb,sunstroke,(.086+.481*lum)*band*paper);
+    rgb=mix(rgb,sunstroke,rim*.79);
+    let reflectedSky=smoothstep(.43,.64,edge+.28*daub.x)*(1.-light)*smoothstep(.28,.65,up);
+    rgb=mix(rgb,sky,.31*reflectedSky*paper);
+    // El pigmento marfil de la gorguera recoge la luz de la pradera.
+    let ivory=(1.-mask)*smoothstep(.59,.86,lum)*smoothstep(.35,.68,base.b);
+    let shade=smoothstep(-.4,.51,value+.22*daub.g);
+    let linen=mix(vec3f(.51,.477,.514),vec3f(1.,.876,.678),shade);
+    let tuft=mix(linen,vec3f(1.,.968,.854),smoothstep(.35,.69,value));
+    rgb=mix(rgb,tuft,ivory*.53);
+    let cut=smoothstep(.66,.82,edge+daub.g*.21);
+    rgb=mix(rgb,mix(vec3f(.325,.157,.133),vec3f(.106,.182,.238),blue),cut*paper*.21*(1.-rim));
+    // Las hojas dejan pequeñas islas de luz que atraviesan el dibujo.
+    let fleck=smoothstep(.81,.928,clear-.119*daub.x+.088*daub.g);
+    let pollen=mix(vec3f(1.05,.829,.466),vec3f(.963,.967,.738),blue);
+    rgb=mix(rgb,pollen,fleck*paper*light*.09*lit);
+    let key=vec3f(1.,.81,.445);
+    let top=smoothstep(.7,.82,up+.174*daub.g);
+    let honey=smoothstep(.19,.62,incidence)*top;
+    rgb+=key*(.087+.04*lum)*honey*clear*(1.-.84*mask);
+    let height=max(0.,v.world.y+frame.view.w);
+    let ground=1.-smoothstep(1.,39.,height);
+    rgb+=frame.bounce.rgb*(1.-up)*(.56-.23*ground)*exp(-height*.005);
+    rgb*=1.-.36*ground;
+    rgb*=mix(vec3f(.78,.838,.915),vec3f(1.),clear);
+    let lamp=glowAt(v.world,N)*(vec3f(.5)+base*.84);
+    return atmospheric(rgb*frame.tint.rgb+lamp);
+  }
+
   @fragment fn lineColor(v:Surface)->@location(0) vec4f {
     let glint=smoothstep(.04,.8,dot(normalize(v.n),normalize(frame.sun.xyz)))*canopy(v.world);
+    if(frame.breeze.w>0.) {
+      let ink=select(mix(vec3f(.197,.106,.114),vec3f(.48,.195,.079),glint),
+        mix(vec3f(.102,.144,.212),vec3f(.41,.536,.591),glint),frame.breeze.w==2.);
+      let dry=smoothstep(.19,.68,glint)*smoothstep(-.4,.51,normalize(v.n).y);
+      return atmospheric(mix(ink,vec3f(1.,.727,.319),dry*.96)*frame.tint.rgb);
+    }
     let edge=mix(vec3f(.70,.56,.27),vec3f(.42,.58,.72),frame.weather.y);
     let shade=mix(vec3f(.205,.159,.177),vec3f(.13,.21,.258),frame.weather.y);
     return atmospheric((shade+edge*glint)*frame.tint.rgb);
@@ -226,6 +364,7 @@ IB.gpuCoat=`
     let base=surfaceColor(v);
     let diffuse=dot(N,L);
     let lit=visibility(v.light,diffuse)*clear;
+    if(frame.breeze.w>0.) {return tempera(v,N,L,V,base,lit,clear);}
     let bend=clamp(.5+.5*N.y,0.,1.);
     let longHair=select(0.,1.,v.kind==2.);
     let feather=v.kind==4. || v.kind==8.;
