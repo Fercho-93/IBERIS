@@ -40,8 +40,12 @@
       ${switcher(Object.fromEntries(Object.entries(stages).map(([id, level]) =>
         [id, `${IB.STAGE_NAMES[id]}<small>Nv. ${level}</small>`])), 'age')}
       <button class="album-special" type="button">${IB.icon('combatir')}<b></b><span>Probar ▶</span></button>
-      <button class="open-ideas" type="button">Bocetos vivos <span aria-hidden="true">›</span></button>
+      <div class="art-catalog">
+        <button class="open-studio" type="button">Espíritus 3D <span aria-hidden="true">›</span></button>
+        <button class="open-ideas" type="button">Bocetos vivos <span aria-hidden="true">›</span></button>
+      </div>
       <p class="album-caption"></p><div class="album-bond"></div></div>`;
+    box.querySelector('.open-studio').onclick = () => IB.openStudio(species);
     box.querySelector('.open-ideas').onclick = () => IB.openIdeas(species);
     const actor = box.querySelector('.album-actor');
     const poseButton = box.querySelector('.album-pose');
@@ -78,13 +82,25 @@
     scene.onpointermove = event => IB.lookAt(actor, event);
     const roam = box.querySelector('.album-roam');
     const style=scene.querySelector('.album-style');
+    // La comparación en el álbum es temporal. El visor guarda el acabado.
     function showStyle() {
+      if (scene.dataset.finish != null && IB.miniStyle?.(species) != null) {
+        const labels=IB.mini.finishes, index=Number(scene.dataset.finish);
+        style.textContent=labels[index]+' ⇄';
+        style.setAttribute('aria-label','Estilo '+labels[index]+'. Cambiar a '+labels[(index+1)%labels.length]);
+        return;
+      }
       const current=IB.painted?'Pintado':'Clásico';
       const next=IB.painted?'Clásico':'Pintado';
       style.textContent=current+' ⇄';
       style.setAttribute('aria-label','Estilo '+current+'. Cambiar a '+next);
     }
     style.onclick=()=>{
+      if (scene.dataset.finish != null && IB.miniStyle?.(species) != null) {
+        scene.dataset.finish=(Number(scene.dataset.finish)+1)%IB.mini.finishes.length;
+        showStyle();
+        return;
+      }
       IB.painted=!IB.painted;
       showStyle();
       IB.refreshPortraits();
@@ -111,6 +127,13 @@
       poseButton.setAttribute('aria-label', explore ? poseButton.textContent : 'Cambiar postura');
     }
     function draw() {
+      if (scene.dataset.species !== species) {
+        scene.dataset.species=species;
+        const finish=IB.miniStyle?.(species);
+        if(finish==null) delete scene.dataset.finish;
+        else scene.dataset.finish=finish;
+        showStyle();
+      }
       scene.dataset.explore = explore;
       roam.setAttribute('aria-pressed',explore);
       roam.textContent = explore ? 'Parar' : 'Explorar';
@@ -147,7 +170,7 @@
       explore = false;
       const keys = Object.keys(poses);
       mood = keys[(keys.indexOf(mood) + 1) % keys.length];
-      if (['webgl','webgpu'].includes(scene.dataset.renderer) && !reduced.matches) {
+      if (['webgl','webgpu','brizna'].includes(scene.dataset.renderer) && !reduced.matches) {
         IB.changeMood(actor,mood);
         IB.animateSprite(actor,mood==='feliz' ? 'jugar' : '');
         labelPose();

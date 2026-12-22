@@ -4,11 +4,15 @@
   const {sin,cos,abs,PI}=Math;
   const {oval}=IB.sceneArt;
   const heads=new Map();
+  // Las corolas y la franja se reutilizan como imágenes. Pedir superficies
+  // 2D de lectura frecuente permite al navegador dibujar las curvas en
+  // memoria sin cargar la GPU durante la pasada de profundidad.
+  const flowerContext=canvas=>canvas.getContext('2d',{willReadFrequently:true});
   function flower(name) {
     if(heads.has(name)) return heads.get(name);
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=96;
-    const c=canvas.getContext('2d');
+    const c=flowerContext(canvas);
     c.scale(3,3);
     c.translate(16,16);
     if(name==='bell') {
@@ -110,7 +114,7 @@
     }
     stems.sort((a,b)=>a.v-b.v);
     const canvas=document.createElement('canvas');
-    const ctx=canvas.getContext('2d');
+    const ctx=flowerContext(canvas);
     let last;
     return (front,s)=>{
       const {w,h,t,base,size}=s;

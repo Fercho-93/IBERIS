@@ -79,12 +79,20 @@
   let chosen={};
   try {
     const data=JSON.parse(localStorage.getItem(key));
-    for(const id of Object.keys(sketches)) if([0,1,2].includes(data?.[id])) chosen[id]=data[id];
+    for(const id of Object.keys(sketches)) if([-1,0,1,2,3,4,5].includes(data?.[id])) chosen[id]=data[id];
   } catch { /* En navegación privada se puede elegir durante la sesión. */ }
-  IB.papelChoice=id=>chosen[id]??null;
+  // -1 conserva el modelo clásico, 0..2 el relieve y 3..5 el nuevo 3D.
+  IB.papelChoice=id=>chosen[id]>=0 && chosen[id]<3?chosen[id]:null;
+  IB.miniChoice=id=>chosen[id]===undefined?0:chosen[id]>=3?chosen[id]-3:null;
+  IB.setMini=(id,style)=>{
+    if(!Object.hasOwn(sketches,id) || ![-1,0,1,2].includes(style)) return;
+    saveStyle(id,style===-1?-1:3+style);
+  };
   function choose(id,index) {
-    if(chosen[id]===index) delete chosen[id];
-    else chosen[id]=index;
+    saveStyle(id,chosen[id]===index?-1:index);
+  }
+  function saveStyle(id,index) {
+    chosen[id]=index;
     try { localStorage.setItem(key,JSON.stringify(chosen)); }
     catch { /* La selección sigue en memoria. */ }
   }
@@ -141,7 +149,7 @@
     function choiceLabel() {
       const current=IB.papelChoice(animal)===variant;
       const label=companion===animal?'Usar a '+sketches[animal][variant][0]+' en Cuidar':
-        'Guardar para el '+speciesNames[animal].toLowerCase();
+        'Guardar para Cuidar · '+speciesNames[animal];
       use.textContent=current?'Volver al modelo original':label;
       use.setAttribute('aria-pressed',String(current));
       use.hidden=!back || !current && (!IB.papel || IB.papel.unavailable);
@@ -239,7 +247,7 @@
       focusUntil=clock+1.5;
     };
     actor.onclick=trigger.onclick=gesture;
-    use.onclick=()=>{ choose(animal,variant); previous=onPaper=false; show(); };
+    use.onclick=()=>{ choose(animal,variant); IB.refreshPortraits(); previous=onPaper=false; show(); };
     compare.onclick=()=>{ previous=!previous; show(); };
     mode.onclick=()=>{ onPaper=!onPaper; show(); };
     forms.forEach((b,i)=>b.onclick=()=>{ variant=i; show(); });

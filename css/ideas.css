@@ -1,12 +1,12 @@
 /* Cuaderno de pruebas. Los bocetos y las criaturas animadas comparten
    espacio para poder compararlos sin mover los controles. */
-.open-ideas {
+.art-catalog button {
   display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
   border: 1px solid var(--line); background: var(--card); color: var(--accent);
   font-weight: 700; border-radius: 12px; min-height: 43px; margin-top: 10px;
 }
-.open-ideas span { font-size: 21px; line-height: 1; }
-.landscape-view .open-ideas { display: none; }
+.art-catalog span { font-size: 21px; line-height: 1; }
+.landscape-view .art-catalog { display: none; }
 .ideas { --tint: #90451f; --paper: #fcf4e7; position: relative; }
 .ideas[data-origin=buho] { --tint: #3a4873; }
 .ideas[data-origin=toro] { --tint: #77402a; }
@@ -100,3 +100,48 @@
 }
 
 .ideas .idea-choose:disabled { background: transparent; color: var(--muted); opacity: 1; cursor: default; }
+
+.art-catalog { display: flex; gap: 7px; }
+.art-catalog .open-studio { background: var(--accent-2); color: #fff9eb; }
+.studio-scene {
+  display: grid; position: relative; isolation: isolate; overflow: hidden;
+  border-radius: 17px; width: 100%; aspect-ratio: 1;
+  background: #d3d394 50% 81% / cover;
+}
+.studio-scene::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: -1;
+  background: radial-gradient(ellipse at 42% 28%,transparent 36%,rgba(62,42,18,.12));
+}
+.studio-scene[data-time="1"]::before { background: linear-gradient(#ffd28142,#94341655); }
+.studio-scene[data-time="2"]::before { background: linear-gradient(#0b164ea8,#142743b5); }
+.studio .studio-actor {
+  display: grid; place-items: center; position: absolute; inset: 0; width: 100%; height: 100%;
+  touch-action: pan-y; cursor: grab; -webkit-tap-highlight-color: transparent;
+}
+.studio .studio-actor:active { cursor: grabbing; }
+.studio-actor canvas { display: block; position: absolute; width: 100%; height: 100%; object-fit: contain; }
+.studio .studio-light,.studio .studio-turn {
+  display: inline-flex; gap: 5px; align-items: center; position: absolute; top: 9px;
+  min-height: 36px; border-radius: 24px; padding: 5px 10px; font-size: 15px;
+  background: #fff9ebeb; color: #4b372a; box-shadow: 0 1px 5px #34200635;
+}
+.studio-light { right: 9px; }
+.studio-turn { left: 9px; }
+.studio .studio-error { position: absolute; inset: 25% 7% auto; padding: 14px; border-radius: 10px; color: #3e291f; background: var(--card); }
+.studio svg { width: 18px; height: 18px; }
+.studio .idea-info { margin-block: 9px; }
+.studio-options button { position: relative; }
+.studio-options [data-current]::after {
+  content: "✓"; position: absolute; top: 5px; right: 5px;
+  font: bold 13px/19px sans-serif; color: white; background: var(--tint);
+  width: 19px; height: 19px; border-radius: 50%;
+}
+.studio-options canvas { width: 100%; max-width: 120px; margin: auto; display: block; }
+.studio-options button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3px var(--tint); }
+@media (max-width: 355px) {
+  .art-catalog button { font-size: 15px; gap: 4px; padding: 4px; }
+}
+@media (max-height: 710px) {
+  .overlay-panel .studio-scene { max-height: max(215px,calc(100dvh - 336px)); }
+  .overlay-panel .studio-options canvas { max-width: 86px; }
+}

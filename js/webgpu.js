@@ -347,9 +347,15 @@
 // Compilar sin bloquear la partida. Si el dispositivo se pierde o rechaza
 // algún recurso, el próximo fotograma conserva el estado y usa WebGL 2.
 (function(){
-  let device,render;
+  // Solo los modelos clásicos usan WebGPU. Los espíritus y
+  // los bocetos pueden usar WebGL 2 sin reservar un segundo dispositivo.
+  let device,render,ready;
+  function prepare() {
+    return ready ??= start().catch(error=>{stop(error);return false;});
+  }
   const gpu=IB.gpu={
-    draw:null,stop,
+    draw:null,stop,prepare,
+    get ready(){return prepare();},
     get available(){return !!render;},
     toggle(){
       if(!render) return;
@@ -387,5 +393,4 @@
     gpu.onChange?.();
     return true;
   }
-  gpu.ready=start().catch(error=>{stop(error);return false;});
 })();

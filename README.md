@@ -3,11 +3,17 @@
 Juego de mascotas virtuales basadas en la fauna ibérica: **cuida** a tu criatura, **entrénala** con minijuegos y
 **combate en tiempo real** contra las criaturas de otras personas. Objetivo: app móvil para Google Play y App Store.
 
-[Jugar en GitHub Pages](https://fercho-93.github.io/IBERIS/) · [Ver todas las evoluciones](https://fercho-93.github.io/IBERIS/#evoluciones) · [Explorar los hábitats](https://fercho-93.github.io/IBERIS/#habitat) · [Ver el paisaje a pantalla completa](https://fercho-93.github.io/IBERIS/#paisaje)
+[Jugar en GitHub Pages](https://fercho-93.github.io/IBERIS/) · [Probar los espíritus 3D](https://fercho-93.github.io/IBERIS/#espiritus) · [Ver todas las evoluciones](https://fercho-93.github.io/IBERIS/#evoluciones) · [Explorar los hábitats](https://fercho-93.github.io/IBERIS/#habitat) · [Ver el paisaje a pantalla completa](https://fercho-93.github.io/IBERIS/#paisaje)
 
 La criatura pasa a joven en el nivel 5 y a adulta en el 10. El atributo que más entrenes influye en el color de su pelaje o plumaje.
 Toca la barra de vínculo para ver su carácter, su actividad favorita y las tres etapas. El álbum permite probar posturas sin alterar la partida.
 En GitHub Pages puedes practicar contra la máquina. Las salas online requieren configurar un servidor de combate accesible por HTTPS.
+
+## Espíritus 3D
+
+Ascua, Selene y Brezal se inspiran en el lince, el búho y el toro. En **Estilos** o **Evoluciones → Espíritus 3D**, arrastra para girar, toca para ver el ataque y prueba la luz del día, el ocaso y la noche. La marca ✓ indica el acabado que usa cada especie. Puedes cambiar entre Témpera, Tinta y Arcilla, y volver al modelo clásico. La elección se guarda en este dispositivo.
+
+Los [criterios de arte y rendimiento](docs/pequenos-en-ios.md) explican cómo se han adaptado las superficies para pantallas pequeñas. Las variantes de **Bocetos vivos** seleccionadas en versiones anteriores se conservan en **Cuidar**.
 
 ## El paisaje
 

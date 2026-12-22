@@ -284,11 +284,10 @@
   function graphicsSettings() {
     const button=$('#graphics');
     function update() {
-      if ($('#stage').dataset.renderer==='papel') {
-        button.hidden=false;
-        button.disabled=true;
-        button.textContent='Relieve';
-        button.title='Relieve en WebGL 2. Puedes cambiar de modelo en Bocetos vivos.';
+      if (['brizna','papel'].includes($('#stage').dataset.renderer)) {
+        button.hidden=button.disabled=false;
+        button.textContent='Estilos ›';
+        button.title='Cambiar el estilo del espíritu';
         button.setAttribute('aria-label',button.title);
         return;
       }
@@ -305,8 +304,11 @@
     update();
     // Una pérdida de contexto WebGL también puede dejar la partida en 2D.
     new MutationObserver(update).observe($('#stage'),{attributeFilter:['data-renderer']});
+    button.onclick=()=>{
+      if(['brizna','papel'].includes($('#stage').dataset.renderer)) IB.openStudio(C.especie);
+      else IB.gpu?.toggle();
+    };
     if(!IB.gpu) return;
-    button.onclick=()=>IB.gpu.toggle();
     IB.gpu.onChange=()=>{
       update();
       IB.refreshPortraits();
@@ -326,6 +328,13 @@
     holder.onclick = pet;
     $('#stage').onpointermove = (event) => IB.lookAt(holder, event);
     const album = () => openOverlay(box => IB.album(box, C));
+    IB.openStudio = species => {
+      if (cleanup) cleanup();
+      openOverlay(box => IB.studio(box, species, selection => {
+        if (cleanup) cleanup();
+        openOverlay(next => IB.album(next, C, false, false, selection));
+      }, C?.especie));
+    };
     IB.openIdeas = species => {
       if (cleanup) cleanup();
       openOverlay(box => IB.ideas(box, species, selection => {
@@ -367,6 +376,7 @@
     if (C && IB.SPECIES[C.especie]) showGame();
     else { C = null; renderStart(); }
     graphicsSettings();
+    if (location.hash === '#espiritus') IB.openStudio(C?.especie);
     if (location.hash === '#criaturas') IB.openIdeas(C?.especie);
     if (location.hash === '#evoluciones') album();
     if (location.hash === '#habitat') openOverlay(box => IB.album(box, C, true));

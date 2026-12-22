@@ -532,6 +532,7 @@
   IB.canDrawAnimal3D=()=>!!IB.gpu?.draw || !disabled && !gl?.isContextLost();
   IB.animalRenderer=()=>IB.gpu?.draw?'webgpu':IB.canDrawAnimal3D()?'webgl':'canvas';
   IB.drawAnimal3D=(ctx,species,stage,s)=>{
+    IB.gpu?.prepare();
     if(IB.gpu?.draw) {
       try {
         IB.gpu.draw(ctx,species,stage,s);

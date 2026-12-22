@@ -33,6 +33,18 @@ function engine({search='',supported=true,software=false,valid=true,compile,draw
   return {IB,gpu:IB.gpu,device,loss,stats:()=>[requests,devices,destroyed]};
 }
 
+test('consultar el motor no reserva WebGPU hasta pedir un modelo clásico',async()=>{
+  const {IB,gpu,stats}=engine();
+  assert.equal(IB.animalRenderer(),'webgl');
+  assert.equal(gpu.available,false);
+  assert.deepEqual(stats(),[0,0,0]);
+  const request=gpu.prepare();
+  assert.equal(gpu.prepare(),request);
+  assert.equal(gpu.ready,request);
+  assert.equal(await request,true);
+  assert.deepEqual(stats(),[1,1,0]);
+});
+
 test('El motor anterior permanece activo sin WebGPU, por elección o al detectar software',async()=>{
   for(const options of [{supported:false},{search:'?gpu=webgl'},{software:true}]) {
     const {IB,gpu,stats}=engine(options);
@@ -70,10 +82,11 @@ test('Un fallo de compilación o validación descarta el motor incompleto',async
 test('Una pérdida durante la compilación no reactiva el dispositivo al terminar',async()=>{
   const compiling=Promise.withResolvers(),result=Promise.withResolvers();
   const {IB,gpu,loss}=engine({compile:()=>{compiling.resolve();return result.promise;}});
+  const ready=gpu.prepare();
   await compiling.promise;
   loss.resolve({message:'lost'});
   result.resolve(()=>{});
-  assert.equal(await gpu.ready,false);
+  assert.equal(await ready,false);
   assert.equal(IB.animalRenderer(),'webgl');
 });
 

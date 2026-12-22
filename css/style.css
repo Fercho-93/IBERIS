@@ -422,8 +422,8 @@ details.server summary { font-size: 14px; }
 .album-special .icon { width: 19px; height: 19px; color: var(--accent); }
 .album-special span { margin-left: auto; font-size: 14px; color: var(--accent); font-weight: 700; }
 @media (prefers-reduced-motion: no-preference) {
-  .album-scene:is([data-renderer=webgl],[data-renderer=webgpu])[data-explore=false] ~ .album-special { display: flex; }
-  .album-scene:is([data-renderer=webgl],[data-renderer=webgpu])[data-explore=false] ~ .album-bond .ability-label { display: none; }
+  .album-scene:is([data-renderer=webgl],[data-renderer=webgpu],[data-renderer=brizna])[data-explore=false] ~ .album-special { display: flex; }
+  .album-scene:is([data-renderer=webgl],[data-renderer=webgpu],[data-renderer=brizna])[data-explore=false] ~ .album-bond .ability-label { display: none; }
   .album-scene:has([data-motion=special]) ~ .album-special { background: #e6dbc5; }
 }
 .album-actor { width: min(74%, clamp(140px, calc(38dvh - 81px), 260px)); margin-bottom: 59px; }
@@ -458,11 +458,11 @@ details.server summary { font-size: 14px; }
 [data-motion] .sprite::before, .sprite:has([data-shadow])::before,
 :is(.stage,.album-scene):has(.habitat-still) .sprite::before { display: none; }
 /* El salto y el descanso del hábitat se resuelven en el esqueleto. */
-#sprite-holder[data-motion] .sprite canvas, .album-scene:is([data-renderer=webgl],[data-renderer=webgpu]) .sprite canvas { animation: none; }
-.album-scene:is([data-renderer=webgl],[data-renderer=webgpu])[data-explore=false] { cursor: grab; }
-.album-scene:is([data-renderer=webgl],[data-renderer=webgpu])[data-explore=false]:active { cursor: grabbing; }
+#sprite-holder[data-motion] .sprite canvas, .album-scene:is([data-renderer=webgl],[data-renderer=webgpu],[data-renderer=brizna]) .sprite canvas { animation: none; }
+.album-scene:is([data-renderer=webgl],[data-renderer=webgpu],[data-renderer=brizna])[data-explore=false] { cursor: grab; }
+.album-scene:is([data-renderer=webgl],[data-renderer=webgpu],[data-renderer=brizna])[data-explore=false]:active { cursor: grabbing; }
 @media (prefers-reduced-motion: no-preference) {
-  .album-scene:is([data-renderer=webgl],[data-renderer=webgpu])[data-explore=false] ~ .album-caption::before {
+  .album-scene:is([data-renderer=webgl],[data-renderer=webgpu],[data-renderer=brizna])[data-explore=false] ~ .album-caption::before {
     content: "Desliza sobre el animal para girarlo en 3D. ";
     font-weight: 700;
   }

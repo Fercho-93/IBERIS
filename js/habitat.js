@@ -104,8 +104,9 @@
       const base=holder.offsetTop+holder.offsetHeight;
       const elapsed=last===undefined?0:Math.max(0,(now-last)/1000);
       last=now;
-      const form=home ? IB.papelHomeForm?.(actor.species) : null;
-      const volume=form!=null || IB.canDrawAnimal3D();
+      const style=IB.miniStyle?.(actor.species,stage);
+      const form=home && style==null ? IB.papelHomeForm?.(actor.species) : null;
+      const volume=style!=null || form!=null || IB.canDrawAnimal3D();
       if(s.w!==w || s.h!==h || s.width!==width || s.base!==base || s.volume!==volume) {
         s.feet=[];
         s.bladeMemory=[];
@@ -117,8 +118,9 @@
       world.prepare(s);
       const resolution=s.environment.low && s.volume?448:832;
       if(ctx.canvas.width!==resolution) ctx.canvas.width=ctx.canvas.height=resolution;
+      const mini=style!=null && IB.drawMiniGame(ctx,actor,s,style);
       const paper=form!=null && IB.drawPaperHome(ctx,actor,s,form);
-      if(s.volume && !paper && !IB.drawAnimal3D(ctx,actor.species,sprite.dataset.stage,s)) {
+      if(s.volume && !mini && !paper && !IB.drawAnimal3D(ctx,actor.species,sprite.dataset.stage,s)) {
         // La creación del contexto puede fallar en este mismo fotograma.
         // Volver a los apoyos del dibujo sin avanzar dos veces el reloj.
         s.volume=false;
@@ -128,8 +130,8 @@
       }
       if(!s.volume && ctx.canvas.width!==832) ctx.canvas.width=ctx.canvas.height=832;
       raster=ctx.canvas;
-      actor.focus=paper || (s.volume && s.face ? {...IB.projectAnimal(s,s.face),size:s.size} : null);
-      const renderer=paper?'papel':s.volume?IB.animalRenderer():'canvas';
+      actor.focus=mini || paper || (s.volume && s.face ? {...IB.projectAnimal(s,s.face),size:s.size} : null);
+      const renderer=mini?'brizna':paper?'papel':s.volume?IB.animalRenderer():'canvas';
       if (stage.dataset.renderer!==renderer) stage.dataset.renderer=renderer;
       if(!s.volume && explore) motion ??= IB.locomotion(actor.species,sprite.dataset.stage);
       if (s.volume || motion && motion.ready()) {

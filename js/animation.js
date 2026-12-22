@@ -223,9 +223,9 @@
   // Al girar el álbum los rastros que se alejan pasan por detrás del modelo.
   IB.battleTrails=(ctx,s)=>{
     const t=s.actionTime;
-    if(!s.special || !s.attackPoint || t<.079 || t>.618) return;
+    if(!s.special || !(s.miniStrike || s.attackPoint) || t<.079 || t>.618) return;
     const f=(t-.079)/.539;
-    const point=IB.projectAnimal(s,s.attackPoint);
+    const point=s.miniStrike || IB.projectAnimal(s,s.attackPoint);
     const x=size*.5+(point.x-s.x)*size/s.size;
     const y=size-(s.ground-s.flight-point.y)*size/s.size;
     const tint=s.owl?'#78b7ff':s.bull?'#ff8b28':'#ffc448';
@@ -301,11 +301,11 @@
 
   // Para las fichas y la preferencia de movimiento reducido se dibuja
   // una pose del mismo modelo una sola vez. La ilustración queda de reserva.
-  function portrait(sprite,ctx,scene,form) {
+  function portrait(sprite,ctx,scene,form,style) {
     if(!ctx) return false;
     const {species,mood,stage}=sprite.dataset;
     const fighter=!!sprite.closest('.fighter');
-    const actor={species,mood,pace:1,offset:1,start:0,until:0,combat:fighter};
+    const actor={species,mood,pace:1,offset:1,start:0,until:0,combat:fighter,enemy:!!sprite.closest('.enemy')};
     const s=displayMotion(actor,true);
     if(scene) {
       const holder=sprite.parentElement, field=holder.parentElement;
@@ -318,12 +318,13 @@
     IB.advanceMotion(s,actor,0,0);
     if(scene) scene.prepare(s);
     else IB.smallScene(s,sprite,ctx);
+    const mini=style!=null && IB.drawMiniGame(ctx,actor,s,style);
     const paper=form!=null && IB.drawPaperHome(ctx,actor,s,form,true);
-    s.volume=!!paper || IB.drawAnimal3D(ctx,species,stage,s);
+    s.volume=!!mini || !!paper || IB.drawAnimal3D(ctx,species,stage,s);
     if(scene) {
       const field=sprite.parentElement.parentElement;
-      if(paper) field.dataset.renderer='papel';
-      else if(field.dataset.renderer==='papel') delete field.dataset.renderer;
+      if(mini || paper) field.dataset.renderer=mini?'brizna':'papel';
+      else if(['papel','brizna'].includes(field.dataset.renderer)) delete field.dataset.renderer;
     }
     if(s.volume && s.environment?.compact) ctx.canvas.dataset.shadow='';
     scene?.frame(s);
@@ -339,7 +340,9 @@
     const sprite=holder.querySelector('.sprite');
     if(!sprite) return;
     const current=sprite.querySelector('canvas[data-still]');
-    if(!portrait(sprite,current?.getContext('2d')||surface(384))) current?.remove();
+    const style=IB.miniStyle?.(sprite.dataset.species);
+    if(IB.miniCard?.(sprite,style) ||
+       !portrait(sprite,current?.getContext('2d')||surface(384),null,null,style)) current?.remove();
   };
 
   IB.refreshPortraits=()=>{
@@ -349,12 +352,13 @@
   function start(sprite, actor) {
     const img = sprite.querySelector('img');
     if (!sprite.isConnected) return;
+    if(sprite.closest('.species-card')) IB.miniCard?.(sprite,IB.miniStyle?.(actor.species));
     actor.img = img;
     const ctx = surface(size + margin * 2);
     if (!ctx) return;
     ctx.canvas.setAttribute('aria-hidden', 'true');
     const home = !!sprite.closest('#sprite-holder');
-    let last = -Infinity, habitat, stillMood, stillScene, stillRenderer, stillPaint, stillForm;
+    let last = -Infinity, habitat, stillMood, stillScene, stillRenderer, stillPaint, stillForm, stillStyle;
     const scenic = home || !!sprite.closest('.album-scene');
     const fps = home || sprite.closest('[data-explore=true]') ? 60 : 30;
     const preview = !scenic && displayMotion(actor);
@@ -362,7 +366,10 @@
       if (!preview) return false;
       IB.advanceMotion(preview,actor,dt,now);
       if(!preview.environment) IB.smallScene(preview,sprite,ctx);
-      if (!IB.drawAnimal3D(ctx,actor.species,sprite.dataset.stage,preview)) {
+      const style=IB.miniStyle?.(actor.species);
+      preview.miniStrike=null;
+      const mini=style!=null && IB.drawMiniGame(ctx,actor,preview,style);
+      if (!mini && !IB.drawAnimal3D(ctx,actor.species,sprite.dataset.stage,preview)) {
         ctx.canvas.style.translate='';
         delete ctx.canvas.dataset.shadow;
         delete ctx.canvas.dataset.fighter;
@@ -378,6 +385,7 @@
       return true;
     }
     function idle(ctx, actor, now) {
+      if(img.dataset.poster!==undefined) IB.miniCard(sprite,null);
       if (!actor.parts && actor.pose && img.complete && img.naturalWidth) actor.parts = rig(img, actor.pose);
       if (actor.parts) draw(ctx, actor, now);
     }
@@ -391,13 +399,16 @@
         habitat = null;
         if (!sprite.isConnected) return;
         if(scenic) stillScene??=IB.landscape(sprite.parentElement.parentElement,actor.species,true);
-        const form=home && stillScene ? IB.papelHomeForm?.(actor.species) : null;
-        if(stillMood!==actor.mood || stillForm!==form || stillRenderer!==IB.animalRenderer() || stillPaint!==IB.painted || stillScene?.changed()) {
+        const style=IB.miniStyle?.(actor.species,scenic ? sprite.parentElement.parentElement : null);
+        const form=home && stillScene && style==null ? IB.papelHomeForm?.(actor.species) : null;
+        if(stillMood!==actor.mood || stillForm!==form || stillStyle!==style ||
+            stillRenderer!==IB.animalRenderer() || stillPaint!==IB.painted || stillScene?.changed()) {
+          stillStyle=style;
           stillForm=form;
           stillRenderer=IB.animalRenderer();
           stillPaint=IB.painted;
           stillMood=actor.mood;
-          if(!portrait(sprite,ctx,stillScene,form)) ctx.canvas.remove();
+          if(!portrait(sprite,ctx,stillScene,form,style)) ctx.canvas.remove();
         }
       }
       // No repintar la mascota detrás de los minijuegos ni del combate.
