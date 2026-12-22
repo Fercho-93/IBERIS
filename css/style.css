@@ -342,8 +342,6 @@ details.server summary { font-size: 14px; }
   .sprite:is([data-action=jugar], [data-action=win])::before { animation: ground .92s; }
   .sprite[data-species=buho]:is([data-action=jugar], [data-action=win]) canvas { animation: glide 1.15s; }
   .sprite[data-species=toro]:is([data-action=jugar], [data-action=win]) canvas { animation: buck .82s; }
-  .sprite[data-action=dormir] canvas { animation: settle 1.2s; }
-  .sprite[data-action=despertar] canvas { animation: stretch .85s; }
   .sprite[data-action=curar] canvas { animation: recover 1.2s; }
   .sprite[data-action=basico] canvas { animation: strike .45s; }
   .sprite[data-action=especial][data-species=lince] canvas { animation: pounce .52s; }
@@ -367,8 +365,6 @@ details.server summary { font-size: 14px; }
 @keyframes ground { 41% { opacity: .44; scale: .74; } }
 @keyframes glide { 28%, 64% { translate: 0 -13%; rotate: -3deg; } 48% { translate: 0 -10%; } }
 @keyframes buck { 14%, 72% { scale: 1.03 .94; } 40% { translate: 2% -8%; rotate: -8deg; } }
-@keyframes settle { from { translate: 0 -4%; } 55% { scale: 1.02 .96; } }
-@keyframes stretch { 0% { scale: 1 .9; } 46% { scale: .97 1.05; } }
 @keyframes recover { 45% { filter: brightness(1.24) drop-shadow(0 0 10px #e6ffac); } }
 @keyframes strike { 22% { translate: -4% 1%; } 55% { translate: 16% -8%; rotate: 5deg; } }
 @keyframes pounce { 18% { scale: 1 .9; } 49% { translate: 31% -24%; rotate: -9deg; } }
@@ -423,8 +419,19 @@ details.server summary { font-size: 14px; }
 .habitat-back, .habitat-front { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 .habitat-front { z-index: 2; }
 .album-actor { position: relative; z-index: 1; pointer-events: none; }
+.album-scene[data-explore=false] { touch-action: pan-y; }
 .album-actor, .sprite-holder { transform-origin: 50% 100%; }
 [data-motion] .sprite::before { display: none; }
+/* El salto y el descanso del hábitat se resuelven en el esqueleto. */
+#sprite-holder[data-motion] .sprite canvas, .album-scene[data-renderer=webgl] .sprite canvas { animation: none; }
+.album-scene[data-renderer=webgl][data-explore=false] { cursor: grab; }
+.album-scene[data-renderer=webgl][data-explore=false]:active { cursor: grabbing; }
+@media (prefers-reduced-motion: no-preference) {
+  .album-scene[data-renderer=webgl][data-explore=false] ~ .album-caption::before {
+    content: "Desliza sobre el animal para girarlo en 3D. ";
+    font-weight: 700;
+  }
+}
 .scene-controls {
   position: absolute; bottom: 8px; z-index: 3; display: flex; align-items: center;
   background: rgba(255,251,238,.95); border-radius: 22px; box-shadow: 0 2px 6px #3828143d; padding: 3px;
@@ -438,5 +445,4 @@ details.server summary { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .habitat-front, .habitat-back, .album-light, .album-roam { display: none; }
-  .scene-controls .album-pose[hidden] { display: block; }
 }

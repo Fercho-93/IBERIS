@@ -42,6 +42,7 @@
     const poseButton = box.querySelector('.album-pose');
 
     const scene = box.querySelector('.album-scene');
+    scene.onpointermove = event => IB.lookAt(actor, event);
     const roam = box.querySelector('.album-roam');
     const lighting = box.querySelector('.album-light');
     function illuminate() {
@@ -59,20 +60,26 @@
       mood = 'normal';
       draw();
     };
+    function labelPose() {
+      poseButton.textContent = explore ? (mood === 'dormido' ? 'Despertar' : 'Dormir') : poses[mood] + '  ›';
+      poseButton.setAttribute('aria-label', explore ? poseButton.textContent : 'Cambiar postura');
+    }
     function draw() {
       scene.dataset.explore = explore;
       roam.setAttribute('aria-pressed',explore);
       roam.textContent = explore ? 'Parar' : 'Explorar';
-      poseButton.hidden = explore && !reduced.matches;
+      labelPose();
       const companion = c?.especie === species ? c : null;
       const coat = companion && stage !== 'cria' ? IB.coat(companion) : 'natural';
       box.querySelector('.album-scene').style.backgroundImage = `url(${IB.scene(species)})`;
       box.querySelectorAll('[data-animal]').forEach(b => b.setAttribute('aria-pressed', b.dataset.animal === species));
       box.querySelectorAll('[data-age]').forEach(b => b.setAttribute('aria-pressed', b.dataset.age === stage));
+      actor.style.removeProperty('transform');
+      delete actor.dataset.motion;
       actor.innerHTML = IB.sprite(species, mood, stage, companion);
       IB.animateSprite(actor, mood === 'feliz' ? 'jugar' : '');
-      poseButton.textContent = poses[mood] + '  ›';
-      box.querySelector('.album-caption').textContent = explore ? 'Toca el paisaje para indicar adónde ir. Cambia la luz para ver el entorno a distintas horas.' : coat === 'natural'
+      const caption = box.querySelector('.album-caption');
+      caption.textContent = explore ? 'Toca el paisaje para indicar adónde ir. Cambia la luz para ver el entorno a distintas horas.' : coat === 'natural'
         ? 'Desde el nivel 5, el atributo más entrenado cambia el color de la criatura.'
         : `Tono ${IB.COATS[coat].toLowerCase()} por tu entrenamiento de ${IB.STAT_NAMES[coat].toLowerCase()}.`;
       box.querySelector('.album-bond').innerHTML = companion ? bondInfo(companion) :
@@ -81,9 +88,22 @@
     box.querySelectorAll('[data-animal]').forEach(b => b.onclick = () => { species = b.dataset.animal; draw(); });
     box.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { stage = b.dataset.age; draw(); });
     poseButton.onclick = () => {
+      if (explore && !reduced.matches) {
+        mood = mood === 'dormido' ? 'normal' : 'dormido';
+        IB.changeMood(actor,mood);
+        IB.animateSprite(actor,mood === 'dormido' ? 'dormir' : 'despertar');
+        labelPose();
+        return;
+      }
       explore = false;
       const keys = Object.keys(poses);
       mood = keys[(keys.indexOf(mood) + 1) % keys.length];
+      if (scene.dataset.renderer==='webgl' && !reduced.matches) {
+        IB.changeMood(actor,mood);
+        IB.animateSprite(actor,mood==='feliz' ? 'jugar' : '');
+        labelPose();
+        return;
+      }
       draw();
     };
     draw();

@@ -221,6 +221,23 @@
     const home = !!sprite.closest('#sprite-holder');
     let last = -Infinity, habitat;
     const scenic = home || !!sprite.closest('.album-scene');
+    const fps = home || sprite.closest('[data-explore=true]') ? 60 : 30;
+    const preview = !scenic && Object.assign(IB.newMotion(actor), {
+      stationary:true, heading:sprite.closest('.fighter') ? 1.24 : .75,
+      w:960, h:640, base:560, width:480, ceiling:0
+    });
+    function model(now,dt) {
+      if (!preview) return false;
+      IB.advanceMotion(preview,actor,dt,now);
+      if (!IB.drawAnimal3D(ctx,actor.species,sprite.dataset.stage,preview)) return false;
+      ctx.setTransform(1,0,0,1,96,96);
+      effects(ctx,actor.action,preview.actionTime,actor.species);
+      return true;
+    }
+    function idle(ctx, actor, now) {
+      if (!actor.parts && img.complete && img.naturalWidth) actor.parts = rig(img, actor.pose);
+      if (actor.parts) draw(ctx, actor, now);
+    }
     function frame(now) {
       if (!sprite.isConnected || reduced.matches) {
         habitat?.destroy();
@@ -228,21 +245,42 @@
         if (!sprite.isConnected) return;
       }
       // No repintar la mascota detrás de los minijuegos ni del combate.
-      if (now - last >= 1000 / 30 - 1 && !document.hidden && !reduced.matches &&
+      if (now - last >= 1000 / fps - 1 && !document.hidden && !reduced.matches &&
           (!home || document.getElementById('overlay').classList.contains('hidden'))) {
+        const dt = now-last<250 ? (now-last)/1000 : 0;
         last = now;
-        if (!actor.parts) {
-          actor.parts = rig(img, actor.pose);
-          if (!actor.parts) return;
-        }
         if (scenic && !habitat) habitat = IB.habitat(sprite, actor);
-        if (!habitat?.frame(ctx, now, draw)) draw(ctx, actor, now);
+        if (!habitat?.frame(ctx, now, idle, effects) && !model(now,dt)) idle(ctx, actor, now);
         if (!ctx.canvas.isConnected) sprite.append(ctx.canvas);
       }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
   }
+
+  // Mantener el reloj, el rumbo y los apoyos al cambiar el ánimo o el pelaje.
+  IB.companionSprite = (holder, c, mood, stage) => {
+    const sprite = holder.querySelector('.sprite');
+    if (!actors.has(sprite) || sprite.dataset.species !== c.especie || sprite.dataset.stage !== stage) {
+      holder.innerHTML = IB.sprite(c.especie, mood, stage, c);
+      IB.animateSprite(holder);
+      return;
+    }
+    sprite.dataset.coat = stage === 'cria' ? 'natural' : IB.coat(c);
+    IB.changeMood(holder, mood);
+  };
+
+  IB.changeMood = (holder, mood) => {
+    const sprite = holder.querySelector('.sprite');
+    const actor = actors.get(sprite);
+    if (actor.mood === mood) return;
+    const { species, stage } = sprite.dataset;
+    sprite.classList.replace('mood-' + actor.mood, 'mood-' + mood);
+    sprite.dataset.mood = actor.mood = mood;
+    actor.pose = IB.poseFor(species, stage, mood);
+    actor.parts = null;
+    sprite.querySelector('img').src = `img/${species}-${stage}-${mood}.webp`;
+  };
 
   IB.animateSprite = (holder, action = '') => {
     const sprite = holder.querySelector('.sprite');
@@ -266,9 +304,9 @@
     const actor = actors.get(holder.querySelector('.sprite'));
     if (!actor || reduced.matches) return;
     const rect = holder.getBoundingClientRect();
-    const facing = holder.dataset.facing === 'left' ? -1 : 1;
-    actor.gaze = IB.clamp((event.clientY - rect.top) / rect.height * 2 - 1 +
-      facing * ((event.clientX - rect.left) / rect.width - .5), -1, 1);
+    if (!rect.width || !rect.height) return;
+    actor.horizontal = IB.clamp(((event.clientX - rect.left) / rect.width - .5)*3,-1.45,1.45);
+    actor.gaze = IB.clamp((event.clientY - rect.top) / rect.height * 2 - .65,-1,1);
     actor.until = performance.now() + 1000;
   };
 })();

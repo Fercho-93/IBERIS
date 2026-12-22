@@ -82,9 +82,8 @@
     $('#companion').setAttribute('aria-label', `${IB.NATURES[C.caracter].name}, vínculo ${C.vinculo} de 100. Ver evoluciones`);
     const holder = $('#sprite-holder'), key = C.especie + mood + stage + IB.coat(C);
     if (holder.dataset.key !== key) {
-      holder.innerHTML = IB.sprite(C.especie, mood, stage, C);
+      IB.companionSprite(holder, C, mood, stage);
       holder.dataset.key = key;
-      IB.animateSprite(holder);
     }
     holder.setAttribute('aria-label', C.durmiendo ? C.nombre + ' está durmiendo' : 'Acariciar a ' + C.nombre);
     holder.disabled = C.durmiendo;

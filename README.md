@@ -13,7 +13,9 @@ En GitHub Pages puedes practicar contra la máquina. Las salas online requieren 
 
 Toca el suelo para guiar al animal o toca su cuerpo para acariciarlo. Cuando está contento o tranquilo, explora por su cuenta. Si está triste, enfermo o dormido, descansa. El monte, la dehesa y el bosque cambian de luz según la hora local del dispositivo.
 
-En **Evoluciones → Explorar** puedes ver cualquier edad y alternar entre día, ocaso y noche sin cambiar tu partida. Con la opción de accesibilidad de reducir movimiento, el juego mantiene las ilustraciones estáticas.
+En **Evoluciones → Explorar** puedes guiar a cada especie a cualquier edad, probar **Dormir** y **Despertar** y alternar entre día, ocaso y noche sin cambiar tu partida. Con la opción de accesibilidad de reducir movimiento, el juego mantiene las ilustraciones estáticas.
+
+En **Evoluciones**, antes de activar **Explorar**, desliza horizontalmente sobre el animal para verlo desde cualquier ángulo. Los modelos 3D se generan en el dispositivo y se animan con WebGL 2. Si el dispositivo no lo admite, se usan las ilustraciones articuladas.
 
 ## Cómo jugar
 
@@ -67,11 +69,17 @@ css/fonts/            Tipografías Alegreya y Alegreya Sans (licencia libre OFL)
 js/album.js           Vista previa de especies, etapas y posturas
 js/companion.js       Carácter, vínculo y tonos del pelaje o plumaje
 js/poses.js           Articulaciones de cada ilustración
-js/animation.js       Gestos, caricias y reacciones en el lienzo 2D
+js/animation.js       Reloj de animación, gestos y efectos
+js/movement.js        Giros, apoyos, saltos, vuelo y descanso
+js/animal-mesh.js     Mallas, huesos y pesos de los vértices
+js/mammals.js         Anatomía y cinemática inversa del lince y el toro
+js/owl.js             Esqueleto, plumaje y vuelo del búho
+js/wildlife.js        Renderizado WebGL 2, materiales y sombras
+js/locomotion.js      Animación 2D de respaldo
 js/training.js        Minijuegos de entrenamiento
 js/battle.js          Interfaz de combate y combate contra la máquina
 js/online.js          Combate online (cliente)
-js/vendor/            Librería cliente de Socket.io
+js/vendor/            Socket.io y gl-matrix (npm run vendor)
 ios/                  Proyecto de Xcode de la app de iPhone
 scripts/build-web.js  Copia el juego a www/ para meterlo en la app
 server/index.js       Servidor de combates en tiempo real

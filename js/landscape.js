@@ -168,7 +168,7 @@
     let seed=339;
     const random=()=> (seed=seed*16807%2147483647)/2147483647;
     const tufts=Array.from({length:86},()=>[random(),random(),random()]).sort((a,b)=>a[1]-b[1]);
-    let dust=[], lastStep=0, insect;
+    let dust=[], insect;
     // Hojas que cruzan el claro a distintas distancias de la cámara.
     function drift(ctx,w,h,t,i) {
       const f=(t/(9+i*2)+i*.37)%1;
@@ -191,7 +191,8 @@
       ctx.globalAlpha=1;
     }
     function frame(state) {
-      const { w,h,t,x,size,ground,dir,flight,owl,bull,moving,phase,investigate }=state;
+      const { w,h,t,x,size,ground,dir,flight,owl,bull,moving,investigate,feet,rest }=state;
+      const yaw=state.yaw+(state.orbit||0);
       const dpr=Math.min(window.devicePixelRatio || 1,2);
       for (const ctx of [back,front]) {
         if (ctx.canvas.width!==Math.round(w*dpr) || ctx.canvas.height!==Math.round(h*dpr)) {
@@ -205,14 +206,28 @@
       const night=light==='noche', warm=light==='dorado';
       sky(back,state,night,warm);
       const altitude=flight/h;
-      const center=x-(moving && !owl ? dir*size*.1 : 0);
+      const center=x-(owl ? 0 : sin(yaw)*size*.06);
+      const radius=owl ? .39 : .29+.29*abs(sin(yaw));
       back.globalAlpha=Math.max(.15,1-2*altitude);
-      glow(back,center,ground-1,size*(.58+altitude),size*(.073+altitude*.15),'#21190b9e');
-      if(!flight) glow(back,center,ground-2,size*(owl ? .28 : .45),size*.03,'#1a120a85');
+      glow(back,center,ground-1,size*(radius+altitude),size*(.073+altitude*.15),'#21190b9e');
+      if (!flight) {
+        glow(back,center,ground-2,size*radius*.8,size*(.03+.032*rest),'#1a120a85');
+        for (const foot of feet) {
+          back.globalAlpha=Math.max(0,1-foot.lift/35);
+          let px=foot.x,py=foot.y;
+          if (state.volume && foot.anchor) {
+            const [a,,b]=foot.anchor;
+            const depth=b*cos(yaw)-a*sin(yaw);
+            const scale=size/480*(1+depth*.00026);
+            px=x+scale*(a*cos(yaw)+b*sin(yaw));
+            py=ground+scale*depth*.105;
+          }
+          glow(back,px,py,size*.087,size*.021,'#190e09cb');
+        }
+      }
       back.globalAlpha=1;
-      if (bull && moving && Math.floor(phase*4)!==lastStep) {
-        lastStep=Math.floor(phase*4);
-        for(let i=0;i<7;i++) dust.push({x:x+size*dir*(lastStep%2 ? .18 : -.31),y:ground,
+      if (bull && moving) for (const contact of state.contacts) {
+        for(let i=0;i<7;i++) dust.push({x:contact.x,y:contact.y,
           time:t,dx:random()*40-20-dir*12,dy:6+random()*27,r:random()*6});
       }
       dust=dust.filter(p=>t-p.time<.76);
@@ -247,7 +262,8 @@
         const follow=1-Math.exp(-state.dt*(moving ? 8 : 3.5));
         insect.x+=(bx-insect.x)*follow;
         insect.y+=(by-insect.y)*follow;
-        butterfly(front,IB.clamp(insect.x+9*cos(t*4),12,w-12),insect.y+9*sin(t*5),t,dir);
+        state.butterfly={x:IB.clamp(insect.x+9*cos(t*4),12,w-12),y:insect.y+9*sin(t*5)};
+        butterfly(front,state.butterfly.x,state.butterfly.y,t,dir);
       }
       if (state.marker) {
         const f=t-state.marker.time;
