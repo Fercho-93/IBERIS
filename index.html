@@ -44,8 +44,8 @@
     </header>
 
     <div id="stage" class="stage">
-      <div id="bubble" class="bubble"></div>
-      <div id="sprite-holder" class="sprite-holder"></div>
+      <div id="bubble" class="bubble" aria-live="polite"></div>
+      <button id="sprite-holder" class="sprite-holder" type="button" aria-label="Acariciar"></button>
     </div>
     </div>
 
@@ -67,7 +67,7 @@
 
       <div id="tab-entrenar" class="tab hidden">
         <div id="stats" class="stats"></div>
-        <p class="note">Cada entrenamiento gasta energía y algo de hambre. Mejor puntuación = más mejora.</p>
+        <p id="training-tip" class="note"></p>
         <div id="games" class="games"></div>
       </div>
 
@@ -119,6 +119,8 @@
 <script src="js/native.js"></script>
 <script src="js/state.js"></script>
 <script src="js/sprites.js"></script>
+<script src="js/poses.js"></script>
+<script src="js/animation.js"></script>
 <script src="js/training.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/battle.js"></script>

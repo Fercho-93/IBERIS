@@ -57,6 +57,15 @@
 
   IB.avgNeeds = (n) => (n.hambre + n.energia + n.alegria + n.higiene) / 4;
 
+  // Las caricias siempre tienen respuesta. La alegría sólo se recupera una vez por minuto.
+  IB.pet = (c, now = Date.now()) => {
+    if (c.durmiendo || (c.ultimaCaricia != null && now - c.ultimaCaricia < 60000)) return 0;
+    const before = c.nec.alegria;
+    c.nec.alegria = IB.clamp(c.nec.alegria + 2);
+    c.ultimaCaricia = now;
+    return Math.round(c.nec.alegria) - Math.round(before);
+  };
+
   IB.mood = (c) => {
     if (c.durmiendo) return 'dormido';
     const n = c.nec;
@@ -76,6 +85,7 @@
     if (n.energia < 20) return 'Estoy agotado…';
     if (n.higiene < 25) return 'Necesito un baño…';
     if (n.alegria < 25) return '¿Jugamos un rato?';
+    if (m === 'feliz' && c.ultimaCaricia == null) return '¡Tócame para acariciarme!';
     if (m === 'feliz') return '¡Me siento genial!';
     return 'Todo bien por aquí.';
   };

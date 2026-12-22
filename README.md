@@ -18,8 +18,8 @@ Para probar desde el móvil en la misma red wifi, abre `http://IP-DE-TU-ORDENADO
 
 Sin servidor también puedes abrir `index.html` directamente: funciona todo menos el combate online.
 
-- **Cuidar:** comer, jugar, lavar, dormir y curar. Las necesidades bajan con el tiempo real.
-- **Entrenar:** minijuegos de memoria, precisión, lógica y fuerza que suben las estadísticas.
+- **Cuidar:** toca a tu compañero para acariciarlo. También puedes darle de comer, jugar, lavarlo, dejarlo dormir y curarlo. Las necesidades bajan con el tiempo real.
+- **Entrenar:** el primer minijuego potencia el ataque especial de tu especie. El lince destaca en Precisión, el búho en Memoria y el toro en Fuerza. Los cuatro juegos siguen disponibles.
 - **Combatir:** online contra otras personas (rival aleatorio o sala privada con código) o práctica contra la máquina.
 
 ## App de iPhone
@@ -36,7 +36,7 @@ Cada vez que se sube código, GitHub compila la app en un Mac y la abre en el si
 ## Pruebas
 
 ```bash
-npm test           # pruebas del servidor de combates
+npm test           # pruebas de criaturas y del servidor de combates
 ```
 
 ## Estructura
@@ -52,6 +52,8 @@ js/state.js           Estado, paso del tiempo, guardado y rivales de la máquina
 js/sprites.js         Ilustraciones de las criaturas, paisajes e iconos
 img/                  Ilustraciones (especie-etapa-estado.webp) y paisajes (fondo-*.webp)
 css/fonts/            Tipografías Alegreya y Alegreya Sans (licencia libre OFL)
+js/poses.js           Articulaciones de cada ilustración
+js/animation.js       Gestos, caricias y reacciones en el lienzo 2D
 js/training.js        Minijuegos de entrenamiento
 js/battle.js          Interfaz de combate y combate contra la máquina
 js/online.js          Combate online (cliente)

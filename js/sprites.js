@@ -7,7 +7,7 @@
   // Devuelve la ilustración de una criatura. mood: feliz | normal | triste | dormido | enfermo
   IB.sprite = (especie, mood = 'normal', stage = 'cria') => {
     const art = ART[especie].includes(stage) ? stage : 'cria';
-    return `<div class="sprite mood-${mood}" style="--s:${SCALE[stage]}">
+    return `<div class="sprite mood-${mood}" data-species="${especie}" data-mood="${mood}" style="--s:${SCALE[stage]}">
       <img src="img/${especie}-${art}-${mood}.webp" alt="${IB.SPECIES[especie].nombre}" draggable="false"></div>`;
   };
 

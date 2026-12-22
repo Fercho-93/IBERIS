@@ -5,9 +5,7 @@
 
 ## 1. Concepto
 
-Adoptas una criatura basada en un animal de la fauna española (lince ibérico, búho real, toro…), con estética
-*chibi* propia: cabeza grande, ojos expresivos y rasgos reconocibles del animal real (los pinceles negros del lince,
-los penachos y ojos naranjas del búho, los cuernos del toro).
+Adoptas una criatura basada en un animal de la fauna española (lince ibérico, búho real, toro…), con proporciones naturales y rasgos reconocibles como los pinceles negros del lince, los penachos y ojos naranjas del búho o los cuernos del toro.
 
 El juego tiene **tres grandes bloques**:
 
@@ -21,6 +19,17 @@ Los tres bloques están conectados: **cuidar bien** da ventaja en combate (+10 %
 que se usan al luchar, y tanto entrenar como combatir **gastan energía y hambre**, lo que te devuelve al cuidado.
 
 ## 2. Criaturas
+
+### Gestos y caricias (v0.5)
+
+Al adoptar, toca un retrato para ver la postura de juego. En el paisaje, mueve el dedo para atraer la atención de
+la criatura y tócala para acariciarla. Cada caricia recibe una respuesta mientras está despierta. La primera
+suma hasta dos puntos de alegría y la siguiente puede sumar pasado un minuto. El guardado recuerda ese intervalo.
+Dormir bloquea las caricias. El jugador puede reducir el movimiento desde los ajustes de accesibilidad del sistema.
+
+El primer minijuego de Entrenar mejora el atributo del especial. Precisión aumenta la agilidad del lince,
+Memoria la mente del búho y Fuerza la potencia del toro. Las estadísticas y las reglas de daño siguen siendo
+las mismas en práctica y en salas privadas.
 
 ### Estadísticas
 - **Fuerza** 💪 — daño de los ataques básicos (y del especial del toro).
@@ -38,7 +47,7 @@ y no puede entrenar ni combatir hasta curarla. **No muere**: la idea es que el c
 |---|---|---|
 | Cría | 1–4 | Tamaño pequeño |
 | Joven | 5–9 | Crece |
-| Adulto | 10+ | Tamaño completo y rasgos más marcados (cuernos, penachos) |
+| Adulto | 10+ | Tamaño completo |
 
 Futuro: formas adultas distintas según cómo lo hayas entrenado (p. ej. un lince entrenado en Mente evoluciona a una
 variante diferente que uno entrenado en Fuerza).
@@ -150,3 +159,14 @@ Pendiente para la versión de las stores:
 - Todas las ilustraciones miran a la derecha y comparten escala; en combate el rival se refleja.
 - Interfaz de papel: panel claro bajo el paisaje, tipografía Alegreya, iconos de línea propios (sin emojis).
 - Hecho: crías y paisajes de día. Pendiente: joven y adulto (de momento usan la cría a mayor tamaño) y paisajes de noche.
+
+### Cómo animar otra especie
+
+En `js/poses.js` cada postura define los pivotes y contornos de sus partes móviles en coordenadas de 640 × 640.
+El eje de cada pieza cae dentro de la unión con el cuerpo. Deja espacio entre el contorno y las extremidades
+vecinas. Las orejas heredan el giro de la cabeza. Un objeto vacío permite animar sólo la respiración.
+Si cambia el dibujo de una etapa habrá que definir sus propios puntos de articulación.
+
+En `js/animation.js` el lienzo reutiliza los recortes durante toda la postura. Los efectos de los ataques
+siguen los eventos del motor. El reflejo del rival se aplica al conjunto en CSS. Comprueba los cinco estados,
+los dos lados de la arena, el cambio de postura durante los cuidados y el modo de movimiento reducido.

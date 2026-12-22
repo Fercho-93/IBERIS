@@ -41,7 +41,11 @@
       root.querySelector('.hp-txt').textContent = `${Math.max(0, Math.ceil(F.hp))} / ${F.hpMax} PS`;
       const mood = F.hp <= 0 ? 'dormido' : pct < 30 ? 'enfermo' : 'normal';
       const s = root.querySelector('.f-sprite');
-      if (s.dataset.mood !== mood) { s.innerHTML = IB.sprite(F.especie, mood, IB.stageOf(F.nivel)); s.dataset.mood = mood; }
+      if (s.dataset.mood !== mood) {
+        s.innerHTML = IB.sprite(F.especie, mood, IB.stageOf(F.nivel));
+        s.dataset.mood = mood;
+        IB.animateSprite(s);
+      }
     }
     const anim = (node, cls) => { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); };
 
@@ -76,13 +80,16 @@
           shown[a].hp = ev.hp;
           api.log(`${nm(a)} se pone en guardia.`);
           draw(a);
+          IB.animateSprite(el[side(a)], 'guard');
         } else {
-          el[side(a)].classList.add('lunge');
+          IB.animateSprite(el[side(a)], ev.special ? 'especial' : 'basico');
           IB.beep(ev.special ? 520 : 400, 90);
           await sleep(250);
-          el[side(a)].classList.remove('lunge');
-          if (ev.miss) api.log(`${nm(a)} usa ${ev.name}… ¡${nm(d)} lo esquiva!`);
-          else {
+          if (!api.alive) return;
+          if (ev.miss) {
+            IB.animateSprite(el[side(d)], 'dodge');
+            api.log(`${nm(a)} usa ${ev.name}… ¡${nm(d)} lo esquiva!`);
+          } else {
             shown[d].hp = ev.hp;
             anim(el[side(d)], 'hit');
             if (d === me) IB.haptic(ev.crit ? 'heavy' : 'medium');
@@ -103,6 +110,7 @@
       api.timer(null);
       api.status('');
       api.log(msg || (win ? `¡${nm(me)} ha ganado!` : `${nm(me)} ha caído…`));
+      IB.animateSprite(el[win ? 'P' : 'E'], 'win');
       await sleep(1300);
     };
     // Ajustar la vida mostrada al estado real (tras una reconexión).

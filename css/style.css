@@ -86,8 +86,6 @@ textarea { font-family: ui-monospace, monospace; font-size: 12px; resize: none; 
 .sprite-holder .sprite { width: 100%; height: auto; display: block; }
 .bubble { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: #fff; padding: 6px 14px; border-radius: 99px; font-weight: 600; font-size: 14px; white-space: nowrap; z-index: 2; box-shadow: 0 2px 0 rgba(0,0,0,.08); }
 
-.jump { animation: jump .5s ease; }
-@keyframes jump { 0%,100% { transform: translateX(-50%) translateY(0); } 40% { transform: translateX(-50%) translateY(-28px); } }
 
 /* Cuidar */
 .needs { background: var(--card); border-radius: var(--radius); padding: 12px; display: grid; gap: 8px; }
@@ -171,8 +169,6 @@ textarea { font-family: ui-monospace, monospace; font-size: 12px; resize: none; 
 .f-sprite .sprite { width: 100%; height: auto; display: block; }
 .fighter.hit .f-sprite { animation: hitflash .4s; }
 @keyframes hitflash { 0%,100% { transform: translateX(0); filter: none; } 25% { transform: translateX(-8px); filter: brightness(1.8); } 75% { transform: translateX(8px); } }
-.fighter.enemy.lunge .f-sprite { transform: translate(-14px, 10px); transition: transform .15s; }
-.fighter.player.lunge .f-sprite { transform: translate(14px, -10px); transition: transform .15s; }
 .b-log { background: #fff; border-radius: 12px; padding: 8px 12px; min-height: 104px; font-size: 13px; }
 .b-log p { margin: 3px 0; }
 .b-moves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -210,10 +206,6 @@ h1, h2, h3, .logo { font-family: var(--display); font-weight: 800; letter-spacin
 .sprite { position: relative; aspect-ratio: 1; width: 100%; animation: none; }
 .sprite img { position: relative; display: block; width: 100%; height: 100%; transform: scale(var(--s, 1)); transform-origin: 50% 100%; }
 .sprite::before { content: ""; position: absolute; left: 14%; right: 14%; bottom: -2.5%; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(38,34,18,.5), rgba(38,34,18,0)); }
-.sprite-holder .sprite img, .f-sprite .sprite img { animation: respirar 3.6s ease-in-out infinite; }
-.sprite-holder .mood-dormido img { animation-duration: 5s; }
-.sprite-holder .mood-feliz img { animation-duration: 2.6s; }
-@keyframes respirar { 0%,100% { transform: scale(var(--s, 1)); } 50% { transform: scale(calc(var(--s, 1) * 1.004), calc(var(--s, 1) * 1.016)); } }
 
 /* Inicio */
 .cover { margin: calc(-16px - env(safe-area-inset-top)) -16px 18px; padding: calc(40px + env(safe-area-inset-top)) 16px 72px; text-align: center;
@@ -326,10 +318,59 @@ details.server summary { font-size: 14px; }
 .toast { border-radius: 10px; font-size: 16px; max-width: calc(100% - 32px); white-space: normal; text-align: center; width: max-content; }
 
 @media (max-width: 360px) { .ring { width: 44px; height: 44px; } .act span, .need { font-size: 13px; } .act { font-size: 14px; } }
-@media (prefers-reduced-motion: reduce) { .sprite img, .jump { animation: none !important; } }
 
 /* Con poco paisaje visible (Entrenar, Combatir) manda el animal, no el rótulo */
 @container (max-height: 260px) {
   .bubble { display: none; }
   .sprite-holder { bottom: 32px; width: calc(100cqh - 112px - env(safe-area-inset-top)); }
 }
+
+/* La sombra se queda en el suelo. El lienzo tiene 96 px de margen por lado
+   sobre una ilustración de 640, para que las alas y colas no se corten. */
+.sprite-holder { border: 0; padding: 0; background: none; touch-action: none; }
+.sprite-holder:disabled { opacity: 1; }
+.sprite-holder:focus-visible { border-radius: 30%; }
+.sprite canvas {
+  position: absolute; inset: -15%; width: 130%; height: 130%;
+  transform: scale(var(--s)); transform-origin: 50% 88.46154%; pointer-events: none;
+}
+.game-card.featured { border-color: var(--accent-2); background: #f5f6e5; box-shadow: inset 0 0 0 1px var(--accent-2); }
+@media (prefers-reduced-motion: no-preference) {
+  .sprite:has(canvas) img { visibility: hidden; }
+  .sprite:is([data-action=jugar], [data-action=win]) canvas { animation: leap .92s; }
+  .sprite:is([data-action=jugar], [data-action=win])::before { animation: ground .92s; }
+  .sprite[data-species=buho]:is([data-action=jugar], [data-action=win]) canvas { animation: glide 1.15s; }
+  .sprite[data-species=toro]:is([data-action=jugar], [data-action=win]) canvas { animation: buck .82s; }
+  .sprite[data-action=dormir] canvas { animation: settle 1.2s; }
+  .sprite[data-action=despertar] canvas { animation: stretch .85s; }
+  .sprite[data-action=curar] canvas { animation: recover 1.2s; }
+  .sprite[data-action=basico] canvas { animation: strike .45s; }
+  .sprite[data-action=especial][data-species=lince] canvas { animation: pounce .52s; }
+  .sprite[data-action=especial][data-species=buho] canvas { animation: glide .65s; }
+  .sprite[data-action=especial][data-species=toro] canvas { animation: charge .58s; }
+  .sprite[data-action=guard] canvas { animation: brace .56s; }
+  .sprite[data-action=dodge] canvas { animation: sidestep .46s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sprite canvas { display: none; }
+  .fighter.hit .f-sprite { animation: none; }
+  .stage::after { transition: none; }
+}
+
+@keyframes leap {
+  13% { scale: 1.03 .93; }
+  41% { translate: 4% -13%; rotate: -6deg; }
+  65% { translate: 0 0; scale: 1.04 .92; }
+  82% { translate: 0 -3%; }
+}
+@keyframes ground { 41% { opacity: .44; scale: .74; } }
+@keyframes glide { 28%, 64% { translate: 0 -13%; rotate: -3deg; } 48% { translate: 0 -10%; } }
+@keyframes buck { 14%, 72% { scale: 1.03 .94; } 40% { translate: 2% -8%; rotate: -8deg; } }
+@keyframes settle { from { translate: 0 -4%; } 55% { scale: 1.02 .96; } }
+@keyframes stretch { 0% { scale: 1 .9; } 46% { scale: .97 1.05; } }
+@keyframes recover { 45% { filter: brightness(1.24) drop-shadow(0 0 10px #e6ffac); } }
+@keyframes strike { 22% { translate: -4% 1%; } 55% { translate: 16% -8%; rotate: 5deg; } }
+@keyframes pounce { 18% { scale: 1 .9; } 49% { translate: 31% -24%; rotate: -9deg; } }
+@keyframes charge { 20% { translate: -6% 0; } 46% { translate: 32% -12%; rotate: 8deg; } }
+@keyframes brace { 42%, 65% { scale: 1.04 .9; filter: drop-shadow(0 0 6px #bdeaff); } }
+@keyframes sidestep { 38% { translate: -14% -6%; rotate: -10deg; } }

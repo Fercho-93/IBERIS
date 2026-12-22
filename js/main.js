@@ -30,6 +30,12 @@
       const b = e.target.closest('.species-card');
       if (!b) return;
       chosen = b.dataset.id;
+      const portrait = b.querySelector('.portrait');
+      portrait.innerHTML = IB.sprite(chosen, 'feliz', 'adulto');
+      IB.animateSprite(portrait, 'jugar');
+      list.querySelectorAll('.selected').forEach((prev) => {
+        if (prev !== b) prev.querySelector('.portrait').innerHTML = IB.sprite(prev.dataset.id, 'normal', 'adulto');
+      });
       list.querySelectorAll('.species-card').forEach((x) => x.classList.toggle('selected', x === b));
       $('#name-input').placeholder = IB.SPECIES[chosen].sugerido;
       $('#btn-born').disabled = false;
@@ -48,6 +54,7 @@
 
   function showGame() {
     $('#screen-start').classList.add('hidden');
+    $('#species-list').replaceChildren();
     $('#screen-game').classList.remove('hidden');
     $('#stage').style.backgroundImage = `url(${IB.scene(C.especie)})`;
     IB.preloadArt(C.especie);
@@ -66,8 +73,15 @@
     $('#c-xp').style.width = (C.xp / IB.xpNext(C)) * 100 + '%';
     $('#c-xp-txt').textContent = `${C.xp} / ${IB.xpNext(C)} XP`;
     const holder = $('#sprite-holder'), key = C.especie + mood + stage;
-    if (holder.dataset.key !== key) { holder.innerHTML = IB.sprite(C.especie, mood, stage); holder.dataset.key = key; }
-    $('#bubble').textContent = IB.moodText(C, mood);
+    if (holder.dataset.key !== key) {
+      holder.innerHTML = IB.sprite(C.especie, mood, stage);
+      holder.dataset.key = key;
+      IB.animateSprite(holder);
+    }
+    holder.setAttribute('aria-label', C.durmiendo ? C.nombre + ' está durmiendo' : 'Acariciar a ' + C.nombre);
+    holder.disabled = C.durmiendo;
+    const message = IB.moodText(C, mood);
+    if ($('#bubble').textContent !== message) $('#bubble').textContent = message;
     $('#stage').className = 'stage ' + (C.durmiendo ? 'night' : '');
     $('#needs').innerHTML = NEEDS.map(([k, l]) => {
       const v = Math.round(C.nec[k]);
@@ -80,9 +94,15 @@
     IB.save(C);
   }
 
-  function bounce() {
-    const h = $('#sprite-holder');
-    h.classList.remove('jump'); void h.offsetWidth; h.classList.add('jump');
+  function pet() {
+    if (!C || C.durmiendo) return;
+    IB.tick(C);
+    const gain = IB.pet(C);
+    render();
+    IB.animateSprite($('#sprite-holder'), 'pet');
+    IB.haptic('light');
+    const sound = { lince: 'Ronronea', buho: 'Ulula suavemente', toro: 'Te acaricia con el hocico' };
+    toast(sound[C.especie] + (gain ? ' · +' + gain + ' de alegría' : ''));
   }
 
   // ---------------- Cuidar ----------------
@@ -120,12 +140,18 @@
   function doAction(name) {
     IB.tick(C);
     if (C.durmiendo && name !== 'dormir') return toast(`${C.nombre} está durmiendo…`);
-    if (ACTIONS[name]()) { IB.clampNeeds(C); bounce(); IB.haptic('light'); }
+    const done = ACTIONS[name]();
+    IB.clampNeeds(C);
     render();
+    if (done) {
+      IB.animateSprite($('#sprite-holder'), name === 'dormir' && !C.durmiendo ? 'despertar' : name);
+      IB.haptic('light');
+    }
   }
 
   // ---------------- Overlay (minijuegos y combates) ----------------
   function openOverlay(setup) {
+    $('#toast').classList.remove('show');
     $('#overlay').classList.remove('hidden');
     cleanup = setup($('#overlay-box')) || null;
   }
@@ -136,11 +162,12 @@
     $('#overlay-box').innerHTML = '';
     render();
   }
-  function showResult(title, lines) {
+  function showResult(title, lines, success) {
     if (cleanup) cleanup();
     cleanup = null;
-    $('#overlay-box').innerHTML = `<div class="result"><h2>${title}</h2>${IB.sprite(C.especie, IB.mood(C), IB.stage(C))}
+    $('#overlay-box').innerHTML = `<div class="result"><h2>${title}</h2>${IB.sprite(C.especie, success ? 'feliz' : 'triste', IB.stage(C))}
       ${lines.map((l) => `<p>${l}</p>`).join('')}<button class="btn big" id="res-ok">Volver</button></div>`;
+    IB.animateSprite($('.result'), success ? 'win' : '');
     $('#res-ok').onclick = closeOverlay;
   }
 
@@ -161,8 +188,12 @@
 
   // ---------------- Entrenar ----------------
   function renderGames() {
-    $('#games').innerHTML = IB.GAMES.map((g) => `
-      <button class="game-card" data-id="${g.id}"><span class="gi">${IB.icon(g.icon)}</span>
+    const move = IB.SPECIES[C.especie].especial;
+    const featured = IB.GAMES.find((g) => g.stat === move.stat);
+    $('#training-tip').textContent = `Entrena ${featured.nombre} para potenciar ${move.nombre}. Cada sesión cuesta 12 de energía y 6 de comida.`;
+    const games = [featured, ...IB.GAMES.filter((g) => g !== featured)];
+    $('#games').innerHTML = games.map((g) => `
+      <button class="game-card ${g === featured ? 'featured' : ''}" data-id="${g.id}"><span class="gi">${IB.icon(g.icon)}</span>
         <strong>${g.nombre}</strong><small>${g.desc}</small><em>+ ${IB.STAT_NAMES[g.stat]}</em></button>`).join('');
     $('#games').onclick = (e) => {
       const b = e.target.closest('.game-card');
@@ -188,7 +219,7 @@
         detail,
         gain ? `+${gain} ${IB.STAT_NAMES[g.stat]} · +${xp} XP` : `Sin mejora esta vez · +${xp} XP`,
         ...levelLines(ups, stageBefore),
-      ]);
+      ], gain > 0);
       IB.save(C);
     }));
   }
@@ -206,7 +237,7 @@
       win ? `${IB.esc(C.nombre)} ha vencido a ${IB.esc(rival.nombre)}.` : `${IB.esc(rival.nombre)} ha sido más fuerte. ¡Entrena y vuelve a intentarlo!`,
       `+${xp} XP`,
       ...levelLines(ups, stageBefore),
-    ]);
+    ], win);
     IB.save(C);
   }
 
@@ -230,6 +261,9 @@
       document.querySelectorAll('nav [data-tab]').forEach((x) => x.classList.toggle('active', x === b));
       document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== 'tab-' + b.dataset.tab));
     }));
+    const holder = $('#sprite-holder');
+    holder.onclick = pet;
+    $('#stage').onpointermove = (event) => IB.lookAt(holder, event);
     $('#overlay-close').onclick = closeOverlay;
     $('#btn-wild').onclick = () => startFight(IB.rival(C.nivel));
     $('#btn-online').onclick = () => startOnline('queue');
