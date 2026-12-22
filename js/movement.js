@@ -337,13 +337,21 @@
     follow(s,'sick',actor.mood==='enfermo'?1:0,8,dt);
     s.tuck = smooth((s.rest-.56)/.44)*(1-.39*s.sick);
     // Completar el arco balístico aunque se reciba otra orden en el aire.
+    // Una orden durante el vuelo espera al aterrizaje. Si ya está
+    // cogiendo impulso para jugar y se le manda dormir, no despega.
+    const queued=s.mini && IB.miniPreparing(s);
+    if(queued && (asleep || lie)) s.playTime=10;
     if (s.rest && s.playTime<.21) s.playTime=lie ? 10 : 0;
-    const playTime = s.playTime += dt;
+    const wait=queued && (s.air || s.rest || s.sit>.08) && s.playTime<1.3;
+    const playTime = wait ? (s.playTime=0) : (s.playTime+=dt);
     const play = playTime<1.3;
-    const duration = owl ? .86 : bull ? .42 : .56;
-    const j = clamp((playTime-.21)/duration);
-    s.jump = play ? 4*j*(1-j) : 0;
-    s.compression = play ? pulse(playTime/.27)+pulse((playTime-.21-duration)/.32) : 0;
+    if(s.mini) IB.miniJump(s);
+    else {
+      const duration = owl ? .86 : bull ? .42 : .56;
+      const j = clamp((playTime-.21)/duration);
+      s.jump = play ? 4*j*(1-j) : 0;
+      s.compression = play ? pulse(playTime/.27)+pulse((playTime-.21-duration)/.32) : 0;
+    }
     follow(s,'stroke',actor.touching && !asleep ? 1 : 0,13,dt);
     follow(s,'lean',actor.touching ? actor.horizontal : 0,8,dt);
     const caress=s.held ? 1-smooth(a/.91) : pulse(a/1.48);
@@ -370,7 +378,9 @@
       const aligned = smooth(1-abs(s.yaw-yaw)/1.07);
       const max = width*(terrain?1-.41*s.depth:1)*(bull ? .43 : .65)*(goal.speed || actor.pace);
       // Frenar con la distancia restante y esperar a tener los apoyos orientados.
-      const speed = aligned*Math.min(max,Math.sqrt(4*max*distance));
+      const speed=s.mini && !owl ?
+        IB.miniSpeed(s,goal.speed||actor.pace,aligned,distance,width*(1-.41*s.depth),dt) :
+        aligned*Math.min(max,Math.sqrt(4*max*distance));
       if (distance<1.5) {
         s.goal = null;
         s.inspect = t;
@@ -394,25 +404,32 @@
         yaw=nearest(direction*(angle+(centered?.04:.084)*sin(t*.81))+aim,s.yaw);
       }
     }
+    if(!s.goal || s.rest || play) s.speed=0;
     if (s.stationary) yaw=s.heading;
     const feline=s.lynx && s.volume && !s.combat;
-    const maxTurn=owl?2.16:bull?1.39:feline?1.16:1.55;
+    const maxTurn=s.mini ? (owl?.81:bull?.59:.77) : owl?2.16:bull?1.39:feline?1.16:1.55;
     follow(s,'yaw',s.yaw+IB.clamp(yaw-s.yaw,-maxTurn,maxTurn),bull ? 6.4 : feline?7.34:8.5,dt);
     let flight = 0, spread = 0;
     if (s.air) {
       const air = s.air, f = clamp((t-air.start)/air.duration);
-      const travel = smooth((f-.1)/.8);
+      const travel = s.mini ? smooth((f-.108)/.777) : smooth((f-.1)/.8);
       s.u = mix(air.u,air.target.u,travel);
       s.depth = mix(air.depth,air.target.depth,travel);
-      flight = f<=.1 || f>=.9 ? 0 : sin(PI*(f-.1)/.8);
-      spread = smooth(f/.2)*smooth((1-f)/.22);
-      s.compression += pulse(f/.15)+pulse((f-.88)/.12);
+      if(s.mini) {
+        flight=IB.miniFlight(s,f);
+        spread=s.spread;
+      } else {
+        flight = f<=.1 || f>=.9 ? 0 : sin(PI*(f-.1)/.8);
+        spread = smooth(f/.2)*smooth((1-f)/.22);
+        s.compression += pulse(f/.15)+pulse((f-.88)/.12);
+      }
       if (f===1) {
         s.air = null;
         s.inspect = t;
         s.next = t+3.9+Math.random()*2;
       }
     }
+    s.liftFraction=flight;
     s.spread = Math.max(spread,owl && play ? smooth(playTime/.23)*smooth((1.28-playTime)/.28) : 0);
     s.flap += dt*(owl ? 13.8-6*flight : 0);
     s.size = width*(1-.41*s.depth);
@@ -422,8 +439,13 @@
     s.ground = base-s.depth*h*.16;
     combatPose(s,action,a);
     const rise=s.showcase*s.drive*(owl?.14:bull?0:.055);
-    s.flight = Math.max(flight*h*.29,s.jump*s.size*(owl ? .21 : bull ? .09 : .16),rise*s.size);
-    s.flight = Math.min(s.flight,Math.max(0,s.ground-s.ceiling-s.size*(owl ? 1.01-.335*s.spread : 1.005)));
+    const crown=s.mini?(owl?.795:bull?.786:.814):owl?1.01-.335*s.spread:1.005;
+    const space=Math.max(0,s.ground-s.ceiling-s.size*crown);
+    // Reducir la amplitud del arco entero. Recortar sólo el punto más
+    // alto deja al animal suspendido bajo la barra en pantallas bajas.
+    const amplitude=y=>s.mini?Math.min(space,y):y;
+    s.flight=Math.min(space,Math.max(flight*amplitude(h*.29),
+      s.jump*amplitude(s.size*(owl?.21:bull?.09:.16)),rise*s.size));
     const dx=(s.u-oldU)*w*480/s.size;
     const dz=(oldDepth-s.depth)*h*.16*depthScale*480/s.size;
     const cycles=Math.hypot(dx,dz)/stride(s);
@@ -440,8 +462,12 @@
     s.happy = actor.mood==='feliz';
     follow(s,'joy',s.happy?.51:0,7,dt);
     follow(s,'concern',weak?1:0,7,dt);
-    if (!owl) IB.placeFeet(s,dt,dx,dz);
-    if (!owl && s.volume) balance(s,dt);
+    if(s.mini) IB.advanceMiniFeet(s);
+    else {
+      s.gait=null;
+      if (!owl) IB.placeFeet(s,dt,dx,dz);
+      if (!owl && s.volume) balance(s,dt);
+    }
     s.mode = demo && a<.76 ? 'special' : s.air ? 'flight' : s.rest===1 ? 'sleep' : s.rest ? down ? 'lie' : 'rise' :
       s.jump ? 'jump' : s.moving ? 'walk' : s.investigate>.05 ? 'inspect' :
       abs(s.velocity.yaw)>.5 ? 'turn' : s.sit>.93 ? 'sit' : 'rest';

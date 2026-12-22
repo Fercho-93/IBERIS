@@ -7,7 +7,7 @@ const glMatrix = require('gl-matrix');
 const source = name => fs.readFileSync(require.resolve('../js/'+name), 'utf8');
 const IB = {clamp: require('../js/data').clamp};
 const scope = vm.createContext({IB, glMatrix, EventTarget, Event});
-for (const name of ['animal-mesh','brizna','brizna-lince','brizna-buho','brizna-toro','brizna-juego']) {
+for (const name of ['animal-mesh','brizna','brizna-lince','brizna-buho','brizna-toro','brizna-movimiento','brizna-juego']) {
   vm.runInContext(source(name), scope, {filename: name+'.js'});
 }
 

@@ -14,6 +14,10 @@
     'M20 15A9 9 0 0 1 9 4A9 9 0 1 0 20 15Z'];
   const icon=d=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  const jumpIcon=icon('M12 16V4M6 10L12 4L18 10M5 19Q12 22 19 19');
+  const flyIcon=icon('M2 5Q10 6 12 13Q14 6 22 5Q21 15 12 19Q3 15 2 5Z');
+  const duration={jugar:1.15,vuelo:2.4,especial:1.25,pet:1.38};
+  const pulse=p=>p>0 && p<1 ? sin(PI*p)**2 : 0;
   const pose={t:0,walk:0,phase:0,blink:0,lookX:0,lookY:0,action:0,pulse:0,pet:0,rest:0,eat:0,yaw:-.31};
 
   function atmosphere(name,hour) {
@@ -29,7 +33,7 @@
       ${back?'<button class="idea-back" aria-label="Volver a evoluciones">'+icon('M20 12H4M11 5L4 12L11 19')+'</button>':''}
       <h2>Espíritus 3D</h2>
       <div class="idea-tabs" role="group" aria-label="Especie">
-        ${Object.entries(spirits).map(([k,data])=>`<button data-spirit="${k}">${data[0]}</button>`).join('')}
+        ${Object.entries(spirits).map(([k,data])=>`<button data-spirit="${k}"><b>${data[1]}</b> ${data[0]}</button>`).join('')}
       </div>
       <div class="studio-scene">
         <button class="studio-actor"><canvas width="704" height="704"></canvas></button>
@@ -37,8 +41,9 @@
         <button class="studio-light"></button>
         <p class="studio-error" hidden>Este visor necesita WebGL 2. Puedes seguir jugando con la versión anterior.</p>
       </div>
-      <div class="idea-info">
-        <h3 aria-live="polite"></h3>
+      <div class="idea-info" role="group" aria-label="Movimientos">
+        <button class="studio-sleep"></button>
+        <button class="studio-play"></button>
         <button class="idea-action"></button>
       </div>
       <div role="group" class="idea-forms studio-options" aria-label="Acabado">
@@ -49,14 +54,17 @@
     const get=sel=>box.querySelector(sel);
     const root=get('.studio'), scene=get('.studio-scene'), actor=get('.studio-actor');
     const trigger=get('.idea-action'),light=get('.studio-light'),turn=get('.studio-turn');
+    const sleep=get('.studio-sleep'),play=get('.studio-play');
     const save=get('.idea-choose'),error=get('.studio-error');
     const tabs=box.querySelectorAll('[data-spirit]'),options=box.querySelectorAll('[data-surface]');
     const canvas=actor.querySelector('canvas'), ctx=canvas.getContext('2d');
     ctx.scale(canvas.width/435,canvas.height/435);
-    let frame=0,last=null,t=0,start=null,time=0,nextBlink=2.1,env;
+    let frame=0,last=null,t=0,nextBlink=2.1,env;
+    let sleeping=false,rest=0,rise=-Infinity,current='',pending='',elapsed=0;
     let drag=null,angle=-.31,target=angle,spin=null,ignore=false;
     let focusX=0,focusY=0,until=-1;
-    const state={...pose};
+    const state={...pose,onPose:contact};
+    const restDuration=()=>animal==='toro'?1.78:1.48;
     function label(){
       options.forEach((b,i)=>b.setAttribute('aria-pressed',String(style===i)));
       if(!save) return;
@@ -94,6 +102,77 @@
       ctx.fillRect(-1,-1,2,2);
       ctx.restore();
     }
+    // Proyectar los apoyos de la pose real, incluso con las patas recogidas.
+    // El lienzo del visor aún está vacío cuando llega la malla animada.
+    function contact(bones){
+      if(!IB.miniAnchors) return;
+      const {feet,x,z,hands,palm}=IB.miniAnchors[animal];
+      const lift=state.lift||0, fly=Math.min(1,lift/86);
+      const c=cos(state.yaw), d=sin(state.yaw);
+      ctx.save();
+      ctx.translate(0,lift);
+      shade(217.5-env.sunX*(40+lift*.6),387-(12+lift*.12)*env.sunZ,132,22+10*fly,.31-fly*.1);
+      shade(217.5,387,93,15+6*fly,.47-.35*fly);
+      function support(name,position,radius){
+        const [u,h,v]=bones.find(b=>b.name===name).at(position);
+        const depth=v*c-u*d, scale=1+depth*.00021;
+        const load=IB.clamp(1-(lift+(h-radius)*scale)/13,0,1);
+        if(load>0) shade(217.5+scale*(u*c+v*d),217.5+scale*(170+.12*depth),39,9,.62*load);
+      }
+      for(let i=0;i<2;i++){
+        support(feet[i],[i?x:-x,0,z],0);
+        if(hands && state.chestFold>.3) support(hands[i],[i?palm[0]:-palm[0],palm[1],palm[2]],palm[3]);
+      }
+      ctx.restore();
+    }
+
+    function sleepLabel(){
+      sleep.innerHTML=icon(lightIcon[sleeping?0:2])+(sleeping?'Despertar':'Dormir');
+      sleep.toggleAttribute('data-active',sleeping);
+    }
+    function highlight(){
+      const name=pending||current;
+      play.toggleAttribute('data-active',name==='jugar'||name==='vuelo');
+      trigger.toggleAttribute('data-active',name==='especial');
+    }
+    function gesture(name){
+      if(sleeping && name!=='pet'){
+        sleeping=false;
+        sleepLabel();
+      }
+      rise=-Infinity;
+      if(reduced.matches) {
+        rest=Number(sleeping);
+        current=current===name?'':name;
+      } else pending=current===name?'':name;
+      highlight();
+      refresh();
+    }
+    // Dejar que termine el salto y apoyar las patas antes de tumbarse.
+    // Se puede invertir el movimiento de descanso en cualquier instante.
+    function animate(dt){
+      if(current && !reduced.matches && (elapsed+=dt)>=duration[current]){
+        current='';
+        highlight();
+      }
+      if(!current || current==='pet'){
+        rest=IB.clamp(rest+(sleeping?dt:-dt)/restDuration(),0,1);
+      }
+      if(!current && pending && (!rest || pending==='pet')){
+        current=pending;
+        elapsed=0;
+        pending='';
+      }
+      // Con movimiento reducido el gesto es una pose fija. Otro toque
+      // devuelve al animal al reposo sin reproducir el recorrido.
+      const progress=!current?0:reduced.matches?.48:elapsed/duration[current];
+      const pet=current==='pet'?pulse(progress):0;
+      const action=current==='pet'?0:progress;
+      const blink=reduced.matches?0:Math.max(0,1-Math.abs(t-nextBlink)/.12)*(1-pulse(action));
+      Object.assign(state,{t,dt,env,yaw:angle,species:animal,kind:current,rest,pet,blink,
+        stretch:pulse((t-rise)/1.31),action});
+      IB.miniGesture?.(state);
+    }
     function frameAt(now) {
       frame=0;
       if(document.hidden)return;
@@ -101,43 +180,35 @@
         frame=requestAnimationFrame(frameAt);
         return;
       }
-      const dt=last==null?0:Math.min(.06,(now-last)/1000);
+      const dt=last==null||reduced.matches?0:Math.min(.08,(now-last)/1000);
       last=now;
-      time+=dt;
-      if(!reduced.matches) t+=dt;
+      t+=dt;
       if(spin!=null){
-        const p=Math.min(1,(time-spin.at)/2.9);
+        const p=Math.min(1,(t-spin.at)/2.9);
         target=spin.from+PI*2*(p-sin(2*PI*p)/(2*PI));
         if(p===1) spin=null;
       }
       const k=reduced.matches?1:1-Math.exp(-dt*12.7);
       angle+=(target-angle)*k;
-      const a=start==null?0:Math.min(1,(time-start)/1.65);
-      if(a>=1) start=null;
-      const pulse=sin(PI*a);
       if(t>nextBlink+.22) nextBlink=t+2.35+Math.random()*2.9;
-      const watch=time<until;
+      const watch=t<until;
       state.lookX+=((watch?focusX:.45*sin(t*1.12))-state.lookX)*k;
       state.lookY+=((watch?focusY:.25*sin(t*1.91))-state.lookY)*k;
-      Object.assign(state,{t,env,yaw:angle+.084*sin(t*1.13),blink:Math.max(0,1-Math.abs(t-nextBlink)/.12),
-        action:a,pulse});
-      const fly=animal==='buho' && a>.24 && a<.80?sin(PI*(a-.24)/.56)**2:0;
+      animate(dt);
       ctx.clearRect(0,0,435,435);
-      shade(217.5-env.sunX*40,387-12*env.sunZ,132,22,.31-fly*.12);
-      shade(217.5,387,93,15,.47-fly*.32);
-      for(const d of [-1,1]){
-        const x=d*44*cos(state.yaw)+13*sin(state.yaw),z=13*cos(state.yaw)-d*44*sin(state.yaw);
-        shade(217.5+x,387+z*.15,39,9,.62*(1-fly));
-      }
+      // Reservar el mismo espacio por encima de las orejas en las tres
+      // especies. La cámara no cambia de tamaño en mitad de un salto.
       ctx.save();
-      ctx.translate(0,-18*fly);
+      ctx.translate(217.5,380);
+      ctx.scale(.84,.84);
+      ctx.translate(-217.5,-387.5-(state.lift||0));
       const ok=IB.mini.draw(ctx,animal,state,style);
       ctx.restore();
       if(error.hidden!==ok) {
         error.hidden=ok;
         if(save) save.disabled=!ok;
       }
-      if(ok && (!reduced.matches || start!=null)) frame=requestAnimationFrame(frameAt);
+      if(ok && !reduced.matches) frame=requestAnimationFrame(frameAt);
     }
     function refresh(){
       cancelAnimationFrame(frame);
@@ -155,26 +226,27 @@
     function choose(name){
       if(back && animal!==name) style=IB.miniChoice(name)??0;
       animal=name;
-      start=null;
+      pending=current='';
+      highlight();
+      rest=0;
+      sleeping=false;
+      rise=-Infinity;
+      sleepLabel();
       root.dataset.origin=animal;
-      get('h3').textContent=spirits[name][1];
+      play.innerHTML=animal==='buho'?flyIcon+'Volar':jumpIcon+'Saltar';
       trigger.innerHTML=icon('M10 4Q10 13 2 14Q10 15 10 22Q11 15 18 14Q11 13 10 4Z M19 2V8M16 5H22')+spirits[name][2];
-      actor.setAttribute('aria-label',spirits[name][1]+'. Toca para ver el gesto o arrastra para girar.');
+      actor.setAttribute('aria-label',spirits[name][1]+'. Toca para acariciar o arrastra para girar.');
       scene.style.backgroundImage='url("'+IB.scene(name)+'")';
       tabs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.spirit===animal)));
       label();
       illuminate();
-    }
-    function gesture(){
-      if(start==null) start=time;
-      refresh();
     }
     function look(e){
       if(reduced.matches) return;
       const rect=actor.getBoundingClientRect();
       focusX=IB.clamp((e.clientX-rect.left)*2/rect.width-1,-1,1);
       focusY=IB.clamp((e.clientY-rect.top)*2/rect.height-1,-1,1);
-      until=time+1.6;
+      until=t+1.6;
     }
     actor.onpointerdown=e=>{
       if(!e.isPrimary || e.button!==0) return;
@@ -195,7 +267,7 @@
       }
     };
     actor.onpointercancel=actor.onlostpointercapture=actor.onpointerup=()=>{drag=null;};
-    actor.onclick=e=>{ if(!ignore || !e.detail) gesture(); ignore=false; };
+    actor.onclick=e=>{ if(!ignore || !e.detail) gesture('pet'); ignore=false; };
     actor.onkeydown=e=>{
       if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
         e.preventDefault();
@@ -206,10 +278,23 @@
     };
     turn.onclick=()=>{
       if(reduced.matches) target+=PI*.5;
-      else spin={from:angle,at:time};
+      else spin={from:angle,at:t};
       refresh();
     };
-    trigger.onclick=gesture;
+    sleep.onclick=()=>{
+      sleeping=!sleeping;
+      pending='';
+      rise=!sleeping && rest>.6 ? t+(rest-.45)*restDuration() : -Infinity;
+      if(reduced.matches){
+        rest=Number(sleeping);
+        current='';
+      }
+      highlight();
+      sleepLabel();
+      refresh();
+    };
+    play.onclick=()=>gesture(animal==='buho'?'vuelo':'jugar');
+    trigger.onclick=()=>gesture('especial');
     light.onclick=()=>{hour=(hour+1)%3;illuminate();};
     tabs.forEach(b=>b.onclick=()=>choose(b.dataset.spirit));
     options.forEach((b,i)=>b.onclick=()=>{style=i;label();refresh();});
@@ -221,14 +306,22 @@
         label();
       };
     }
+    function motionPreference(){
+      spin=null;
+      rest=Number(sleeping);
+      rise=-Infinity;
+      pending=current='';
+      highlight();
+      refresh();
+    }
     document.addEventListener('visibilitychange',refresh);
-    reduced.addEventListener('change',refresh);
+    reduced.addEventListener('change',motionPreference);
     IB.mini.events.addEventListener('change',illuminate);
     choose(animal);
     return ()=>{
       cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange',refresh);
-      reduced.removeEventListener('change',refresh);
+      reduced.removeEventListener('change',motionPreference);
       IB.mini.events.removeEventListener('change',illuminate);
     };
   };

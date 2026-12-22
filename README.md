@@ -11,7 +11,7 @@ En GitHub Pages puedes practicar contra la máquina. Las salas online requieren 
 
 ## Espíritus 3D
 
-Ascua, Selene y Brezal se inspiran en el lince, el búho y el toro. En **Estilos** o **Evoluciones → Espíritus 3D**, arrastra para girar, toca para ver el ataque y prueba la luz del día, el ocaso y la noche. La marca ✓ indica el acabado que usa cada especie. Puedes cambiar entre Témpera, Tinta y Arcilla, y volver al modelo clásico. La elección se guarda en este dispositivo.
+Ascua, Selene y Brezal se inspiran en el lince, el búho y el toro. En **Estilos** o **Evoluciones → Espíritus 3D**, arrastra para girar y toca al personaje para acariciarlo. Prueba a dormirlo, despertarlo, saltar o volar y ensayar el ataque. El visor no consume energía ni modifica las necesidades de tu mascota. La marca ✓ indica el acabado que usa cada especie. Puedes cambiar entre Témpera, Tinta y Arcilla, y volver al modelo clásico. La elección se guarda en este dispositivo.
 
 Los [criterios de arte y rendimiento](docs/pequenos-en-ios.md) explican cómo se han adaptado las superficies para pantallas pequeñas. Las variantes de **Bocetos vivos** seleccionadas en versiones anteriores se conservan en **Cuidar**.
 
@@ -20,6 +20,8 @@ Los [criterios de arte y rendimiento](docs/pequenos-en-ios.md) explican cómo se
 Toca el suelo para guiar al animal. Puedes acariciarlo con un toque o mantener el dedo sobre él y deslizarlo. Seguirá tu gesto con la mirada y se inclinará hacia tu mano. Cuando está contento o tranquilo, explora por su cuenta. Si está triste, enfermo o dormido, descansa. El monte, la dehesa y el bosque cambian de luz según la hora local del dispositivo.
 
 Al cruzar el claro, la criatura atraviesa zonas de sol y sombra. Las briznas se doblan bajo sus patas y tardan unos instantes en levantarse. El lince sigue a una mariposa entre las flores, el toro levanta polvo en la hierba seca y el búho remueve la hojarasca al aterrizar.
+
+Desde la versión 0.21 los pies de los espíritus se apoyan en puntos del terreno. Ascua pliega primero la cadera y descansa sobre las manos. Brezal flexiona el pecho antes de bajar la grupa y rasca la tierra con una pezuña. Selene abre las alas al despegar, planea y frena extendiendo las garras. Puedes interrumpir el descanso. Si pides dormir en pleno vuelo, la criatura termina de aterrizar antes de recogerse.
 
 En **Evoluciones → Explorar** puedes guiar a cada especie a cualquier edad, probar **Dormir** y **Despertar** y alternar entre día, ocaso y noche sin cambiar tu partida. Toca el icono de las cuatro esquinas para ampliar el paisaje o volver al álbum. Con la opción de accesibilidad de reducir movimiento, el juego muestra una postura fija del mismo modelo.
 

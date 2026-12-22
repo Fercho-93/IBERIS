@@ -126,7 +126,10 @@
       glow(ctx,hip.x,hip.y,size*.213,size*.048,'#1c130ec9');
       glow(ctx,center,ground+size*.011,size*radius*.84,size*.055,'#271a12b7');
     }
-    for(const p of pads) {
+    // Las manos que sostienen la cabeza también oscurecen la hierba,
+    // pero no deben dejar huellas ni levantar polvo como un paso.
+    const supports=s.environment?.hands;
+    for(const p of supports?pads.concat(supports):pads) {
       if(p.height>68) continue;
       ctx.globalAlpha=exp(-p.height*.035);
       glow(ctx,p.x,p.y,size*(owl?.117:.108),size*.031,'#140d09ee');

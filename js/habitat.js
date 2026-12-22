@@ -114,11 +114,14 @@
       }
       Object.assign(s,{w,h,base,width,ceiling:world.ceiling(),slope:world.slope});
       s.light=stage.dataset.light || IB.daylight(new Date().getHours());
+      if(s.mini && style==null) s.feet=[];
+      s.mini=style!=null;
       IB.advanceHabitat(s,actor,elapsed,now);
       world.prepare(s);
       const resolution=s.environment.low && s.volume?448:832;
       if(ctx.canvas.width!==resolution) ctx.canvas.width=ctx.canvas.height=resolution;
       const mini=style!=null && IB.drawMiniGame(ctx,actor,s,style);
+      if(s.mini && !mini && !s.owl) IB.placeFeet(s);
       const paper=form!=null && IB.drawPaperHome(ctx,actor,s,form);
       if(s.volume && !mini && !paper && !IB.drawAnimal3D(ctx,actor.species,sprite.dataset.stage,s)) {
         // La creación del contexto puede fallar en este mismo fotograma.

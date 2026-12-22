@@ -3,18 +3,8 @@
   const {sin,cos,PI}=Math;
   const signed=x=>IB.clamp(x,-1,1);
   const cycle=x=>x>0 && x<1 ? x : 0;
-  // Puntos en la malla de enlace. Adaptamos el ciclo de marcha original a
-  // dos apoyos de 44 unidades en el lince y de 42 unidades en el toro.
-  const anchors={
-    lince:{feet:['footL','footR'],x:44,z:15,stride:184/88,
-      gaze:['head',[0,205,85]],strike:['handR',[100,100,42]]},
-    toro:{feet:['pezuña -1','pezuña 1'],x:44,z:9,stride:132/84,
-      gaze:['testuz',[0,209,75]],strike:['testuz',[0,326,0]]},
-    buho:{feet:['apoyo -1','apoyo 1'],x:43,z:20,stride:1,
-      gaze:['cabeza',[0,201,87]],strike:['pico',[0,175,102]]}
-  };
   IB.miniStyle=(name,scene)=>{
-    if(!IB.mini || IB.mini.unavailable || !anchors[name] || !IB.briznas?.[name]) return null;
+    if(!IB.mini || IB.mini.unavailable || !IB.miniAnchors[name] || !IB.briznas?.[name]) return null;
     return scene?.dataset.finish!=null ? Number(scene.dataset.finish) : IB.miniChoice?.(name) ?? null;
   };
 
@@ -41,16 +31,6 @@
   };
   IB.mini?.events?.addEventListener('change',()=>IB.refreshPortraits());
 
-  function gesture(actor,s) {
-    // El impacto en la arena sucede a los 250 ms. La altura del salto y
-    // el vuelo ya los calcula el reloj del claro para toda la criatura.
-    if(actor.action==='basico'||actor.action==='especial') return cycle(s.actionTime/.52);
-    if(s.air) return cycle((s.t-s.air.start)/s.air.duration);
-    if(s.playTime<1.3) return cycle(s.playTime/(s.owl?1.3:s.bull?.88:1.04));
-    if(actor.action==='win') return cycle(s.actionTime/1.05);
-    return 0;
-  }
-
   // Misma rotación, pendiente y perspectiva que el vértice de brizna.js.
   // Evaluar en onPose evita reutilizar la pose de otro combatiente.
   const bindings=new WeakMap();
@@ -61,13 +41,13 @@
       bindings.set(bones,joints);
     }
     const c=cos(pose.yaw), d=sin(pose.yaw), unit=s.size/span;
-    function point(name,at,floor=false) {
+    function point(name,at,floor=false,radius=0) {
       const [x,y,z]=joints[name].at(at);
       const depth=z*c-x*d, scale=unit*(1+depth*.00021);
       const p={x:s.x+scale*(x*c+z*d),
         y:s.ground-170*unit+scale*(170+depth*pose.slope)};
       if(floor) {
-        p.height=Math.max(0,(s.flight+y*scale)*480/s.size);
+        p.height=Math.max(0,(s.flight+(y-radius)*scale)*480/s.size);
         p.load=Math.max(0,1-p.height/13);
       } else p.y-=s.flight+y*scale;
       return p;
@@ -78,6 +58,11 @@
     if(pose.env) {
       const pads=parts.feet.map((name,i)=>point(name,[i?parts.x:-parts.x,0,parts.z],true));
       pose.env.pads=pads;
+      if(parts.hands && pose.chestFold>.3 && !pose.env.compact){
+        const [x,y,z,r]=parts.palm;
+        pose.env.hands=parts.hands.map((name,i)=>point(name,[i?x:-x,y,z],true,r));
+      }
+      if(s.gait) return focus;
       s.contacts=[];
       if(pose.walk>.15 && !s.flight) {
         pads.forEach((pad,index)=>{
@@ -132,28 +117,33 @@
   }
 
   IB.drawMiniGame=(ctx,actor,s,style)=>{
-    const parts=anchors[actor.species], env=s.environment;
-    const span=env && !env.compact ? (s.lynx?470:450) : 407;
-    const action=gesture(actor,s);
-    const rest=Math.max(s.rest*s.rest*(3-2*s.rest)*(1-.32*(s.sick||0)),s.sit*.43,.26*s.guard);
+    const parts=IB.miniAnchors[actor.species], env=s.environment, gait=s.gait;
+    const span=env && !env.compact ? parts.span : 407;
+    const play=s.playTime<1.3, flying=!!s.air;
+    const kind=flying?'vuelo':play?'jugar':actor.action||'';
+    const action=kind==='basico'||kind==='especial' ? cycle(s.actionTime/.52) : 0;
     const delta=s.head-s.yaw;
-    // En un giro sobre el sitio no hay distancia recorrida. Alternar los
-    // apoyos según el arco para despegar los pies sin acelerar el paseo.
-    const pivot=Math.max(0,Math.abs(s.turn||0)-.17)*(1-s.weight)*(1-rest);
-    s.pivotPhase=(s.pivotPhase||0)+(s.dt||0)*pivot*3.1;
     const heading=s.combat?s.yaw-(s.owl?.12:.23):s.yaw+(s.orbit||0);
     let focus;
     const pose={
-      t:s.t,blink:s.blink,pet:s.pet,eat:s.chew,rest,action,pulse:sin(PI*action),
-      yaw:heading+.096*s.shake-.18*s.windup+.18*s.drive-.24*s.dodge+.17*s.hit,
+      kind,species:actor.species,t:s.t,blink:s.blink,pet:s.pet,eat:s.chew,rest:s.rest,action,pulse:sin(PI*action),
+      yaw:s.combat?heading-.18*s.windup+.18*s.drive-.24*s.dodge+.17*s.hit:heading,
       lookX:s.combat ? .22+.46*s.drive-.46*s.hit :
         signed(1.48*Math.atan2(sin(delta),cos(delta))+1.57*s.eyeX+.12*s.lean),
       lookY:signed(s.pitch-.91*s.eyeY+.4*s.investigate+.05*(s.sniff||0)+.35*s.guard-.34*s.hit-.22*s.stretch-.23*s.prick),
-      walk:s.owl ? 0 : s.weight*(1-rest)+.76*pivot,
-      phase:s.phase*parts.stride*span/480+s.pivotPhase,
+      walk:gait?.walk??(s.owl?0:s.weight*(1-s.rest)),phase:s.phase,
+      steps:gait?.steps, load:gait?.load, stride:gait?.stride,
+      hipFold:s.hipFold,chestFold:s.chestFold,tuck:s.tuck,sit:s.sit,stretch:s.stretch,
+      compression:s.compression,jump:s.jump,prick:s.prick,ruffle:s.ruffle,
+      spread:s.spread,flight:flying?s.liftFraction||0:s.jump||0,
+      airTime:flying?s.airTime:play?s.playTime/1.3:0,flap:s.flap,hit:s.hit,guard:s.guard,
+      dodge:s.dodge,joy:s.joy,concern:s.concern,greet:s.greet,paw:s.paw,
+      investigate:s.investigate,listen:s.listen,turn:s.turn,lean:s.lean,shake:s.shake,
+      breath:s.breath,tilt:s.tilt,stalk:s.stalk,ready:s.ready,
       env,slope:s.slope??.12,
       onPose:bones=>{ focus=project(s,pose,span,parts,bones); }
     };
+    IB.miniAttack(pose);
     const canvas=ctx.canvas, ratio=canvas.width/832, scale=ratio*640/span;
     ctx.save();
     ctx.setTransform(1,0,0,1,0,0);
