@@ -42,7 +42,7 @@
       const mood = F.hp <= 0 ? 'dormido' : pct < 30 ? 'enfermo' : 'normal';
       const s = root.querySelector('.f-sprite');
       if (s.dataset.mood !== mood) {
-        s.innerHTML = IB.sprite(F.especie, mood, IB.stageOf(F.nivel));
+        s.innerHTML = IB.sprite(F.especie, mood, IB.stageOf(F.nivel), F);
         s.dataset.mood = mood;
         IB.animateSprite(s);
       }

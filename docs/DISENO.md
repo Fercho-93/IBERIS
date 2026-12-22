@@ -46,11 +46,24 @@ y no puede entrenar ni combatir hasta curarla. **No muere**: la idea es que el c
 | Etapa | Nivel | Cambio |
 |---|---|---|
 | Cría | 1–4 | Tamaño pequeño |
-| Joven | 5–9 | Crece |
-| Adulto | 10+ | Tamaño completo |
+| Joven | 5–9 | Nueva silueta y tono según el entrenamiento |
+| Adulto | 10+ | Final del crecimiento de las patillas, penachos o cuernos |
 
-Futuro: formas adultas distintas según cómo lo hayas entrenado (p. ej. un lince entrenado en Mente evoluciona a una
-variante diferente que uno entrenado en Fuerza).
+El atributo con más puntos ganados en minijuegos determina el tono desde el nivel 5.
+Fuerza da un tono cobre, Agilidad dorado, Mente ceniza y Defensa umbrío. En empate se conserva el color natural.
+Se restan las estadísticas iniciales y los puntos automáticos de cada nivel. El tono se actualiza al cambiar
+de especialidad, incluso en la arena. El álbum permite comparar las tres etapas sin cambiar la partida.
+
+### Carácter y vínculo (v0.6)
+
+Cada criatura recibe al azar un carácter al nacer o al cargar por primera vez una partida anterior.
+Se guarda en el dispositivo y determina el ritmo de sus gestos, qué dice y qué disfruta más.
+Una criatura inquieta prefiere jugar, una afectuosa busca caricias y una curiosa disfruta del entrenamiento.
+
+El vínculo sube hasta 100. Acariciar, lavar y acostar suman 2 puntos. Comer, jugar, entrenar y combatir suman 3.
+Curar suma 4. La actividad favorita da 2 puntos más. Cada acción puntúa una vez por minuto y los intentos
+bloqueados no cuentan. A partir de 20 puntos, si está feliz, la criatura saluda al abrir el juego.
+A los 50 y 80 puntos, el entrenamiento pasa a consumir 11 y 10 de energía respectivamente.
 
 ### Tipos (hábitats) y ventajas
 Triángulo: **Dehesa › Monte › Noche › Dehesa** (el ataque especial hace ×1,5 al tipo débil y ×0,75 al fuerte).
@@ -75,7 +88,7 @@ Al ampliar especies conviene pasar a 5–6 tipos (Monte, Noche, Dehesa, Cielo, A
 
 ## 3. Entrenamiento (minijuegos)
 
-Cada minijuego dura menos de un minuto, gasta 12 de energía y 6 de hambre, y da de 0 a 3 puntos en una
+Cada minijuego dura menos de un minuto, gasta entre 10 y 12 de energía y 6 de hambre, y da de 0 a 3 puntos en una
 estadística según la puntuación (★☆☆ … ★★★) más experiencia.
 
 | Minijuego | Habilidad | Estadística |
@@ -154,15 +167,15 @@ Pendiente para la versión de las stores:
 
 ## Dirección artística (desde v0.4)
 
-- Ilustración pintada a mano: animales con proporciones reales, línea limpia, colores suaves y paisajes ibéricos (monte, bosque de montaña y dehesa).
+- Estilo de ilustración naturalista con animales con proporciones reales, línea limpia, colores suaves y paisajes ibéricos (monte, bosque de montaña y dehesa).
 - Cinco estados por animal: feliz, normal, triste, dormido y enfermo. El estado se lee en la postura, sin símbolos ni caras humanas.
 - Todas las ilustraciones miran a la derecha y comparten escala; en combate el rival se refleja.
 - Interfaz de papel: panel claro bajo el paisaje, tipografía Alegreya, iconos de línea propios (sin emojis).
-- Hecho: crías y paisajes de día. Pendiente: joven y adulto (de momento usan la cría a mayor tamaño) y paisajes de noche.
+- Hay 45 ilustraciones de criaturas, con cinco estados por etapa y especie. Los paisajes se oscurecen al dormir.
 
 ### Cómo animar otra especie
 
-En `js/poses.js` cada postura define los pivotes y contornos de sus partes móviles en coordenadas de 640 × 640.
+En `js/poses.js` cada postura define los pivotes y contornos de sus partes móviles sobre el lienzo de 640 × 640. Las poses de joven y adulto se normalizan desde 320 × 320.
 El eje de cada pieza cae dentro de la unión con el cuerpo. Deja espacio entre el contorno y las extremidades
 vecinas. Las orejas heredan el giro de la cabeza. Un objeto vacío permite animar sólo la respiración.
 Si cambia el dibujo de una etapa habrá que definir sus propios puntos de articulación.

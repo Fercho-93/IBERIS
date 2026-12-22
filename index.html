@@ -25,6 +25,7 @@
       <input id="name-input" maxlength="16" autocomplete="off" placeholder="Nombre">
     </label>
     <button id="btn-born" class="btn big" disabled>¡Adoptar!</button>
+    <button class="open-album" id="album-start">Ver evoluciones <span aria-hidden="true">›</span></button>
     <p class="version" id="version-start"></p>
   </section>
 
@@ -43,6 +44,9 @@
       </div>
     </header>
 
+    <button id="companion" class="companion" aria-label="Ver vínculo y evoluciones">
+      <i data-icon="salud"></i><span id="persona"></span><b id="bond"></b><span aria-hidden="true">›</span>
+    </button>
     <div id="stage" class="stage">
       <div id="bubble" class="bubble" aria-live="polite"></div>
       <button id="sprite-holder" class="sprite-holder" type="button" aria-label="Acariciar"></button>
@@ -117,6 +121,7 @@
 <script src="js/config.js"></script>
 <script src="js/data.js"></script>
 <script src="js/native.js"></script>
+<script src="js/companion.js"></script>
 <script src="js/state.js"></script>
 <script src="js/sprites.js"></script>
 <script src="js/poses.js"></script>
@@ -126,6 +131,7 @@
 <script src="js/battle.js"></script>
 <script src="js/vendor/socket.io.min.js"></script>
 <script src="js/online.js"></script>
+<script src="js/album.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

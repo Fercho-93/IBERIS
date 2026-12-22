@@ -18,7 +18,7 @@
     return IB.storage ? IB.storage.remove(SAVE_KEY) : Promise.resolve();
   };
 
-  IB.newCreature = (especie, nombre) => ({
+  IB.newCreature = (especie, nombre) => IB.initCompanion({
     v: 1,
     especie,
     nombre,
@@ -86,7 +86,7 @@
     if (n.higiene < 25) return 'Necesito un baño…';
     if (n.alegria < 25) return '¿Jugamos un rato?';
     if (m === 'feliz' && c.ultimaCaricia == null) return '¡Tócame para acariciarme!';
-    if (m === 'feliz') return '¡Me siento genial!';
+    if (m === 'feliz') return IB.NATURES[c.caracter].line;
     return 'Todo bien por aquí.';
   };
 

@@ -1,0 +1,60 @@
+// La vista previa nunca escribe en la criatura ni altera el nivel de juego.
+(function () {
+  const stages = { cria: 1, joven: 5, adulto: 10 };
+  const poses = { normal: 'En reposo', feliz: 'Feliz', triste: 'Triste', dormido: 'Dormido', enfermo: 'Enfermo' };
+
+  function bondInfo(c) {
+    const nature = IB.NATURES[c.caracter];
+    const next = c.vinculo < 20 ? 'A los 20 puntos te saludará al volver.' :
+      c.vinculo < 50 ? 'A los 50 puntos entrenar costará 11 de energía.' :
+      c.vinculo < 80 ? 'A los 80 puntos entrenar costará 10 de energía.' :
+      'Entrenar juntos solo cuesta 10 de energía.';
+    return `<section class="affinity">
+      <div><b>${IB.bondName(c)}</b><strong>${c.vinculo} / 100</strong></div>
+      <progress max="100" value="${c.vinculo}" aria-label="Vínculo"></progress>
+      <p>${IB.esc(c.nombre)} es ${nature.name.toLowerCase()}. Le encanta ${nature.likes} y eso suma 2 puntos extra de vínculo.</p>
+      <p>${next}</p></section>`;
+  }
+
+  IB.album = (box, c) => {
+    let species = c?.especie || 'lince', stage = c ? IB.stage(c) : 'adulto', mood = 'normal';
+    const switcher = (items, key) => `<div class="switcher">${Object.entries(items).map(([id, label]) =>
+      `<button data-${key}="${id}">${label}</button>`).join('')}</div>`;
+    box.innerHTML = `<div class="album">
+      <h2>Evoluciones</h2>
+      ${switcher(Object.fromEntries(Object.entries(IB.SPECIES).map(([id, sp]) => [id, sp.nombre])), 'animal')}
+      <div class="album-scene">
+        <div class="album-actor"></div>
+        <button class="album-pose" aria-label="Cambiar postura"></button>
+      </div>
+      ${switcher(Object.fromEntries(Object.entries(stages).map(([id, level]) =>
+        [id, `${IB.STAGE_NAMES[id]}<small>Nv. ${level}</small>`])), 'age')}
+      <p class="album-caption"></p><div class="album-bond"></div></div>`;
+    const actor = box.querySelector('.album-actor');
+    const poseButton = box.querySelector('.album-pose');
+
+    function draw() {
+      const companion = c?.especie === species ? c : null;
+      const coat = companion && stage !== 'cria' ? IB.coat(companion) : 'natural';
+      box.querySelector('.album-scene').style.backgroundImage = `url(${IB.scene(species)})`;
+      box.querySelectorAll('[data-animal]').forEach(b => b.setAttribute('aria-pressed', b.dataset.animal === species));
+      box.querySelectorAll('[data-age]').forEach(b => b.setAttribute('aria-pressed', b.dataset.age === stage));
+      actor.innerHTML = IB.sprite(species, mood, stage, companion);
+      IB.animateSprite(actor, mood === 'feliz' ? 'jugar' : '');
+      poseButton.textContent = poses[mood] + '  ›';
+      box.querySelector('.album-caption').textContent = coat === 'natural'
+        ? 'Desde el nivel 5, el atributo más entrenado cambia el color de la criatura.'
+        : `Tono ${IB.COATS[coat].toLowerCase()} por tu entrenamiento de ${IB.STAT_NAMES[coat].toLowerCase()}.`;
+      box.querySelector('.album-bond').innerHTML = companion ? bondInfo(companion) :
+        `<p>Especial de ${IB.STAT_NAMES[IB.SPECIES[species].especial.stat].toLowerCase()} · <b>${IB.SPECIES[species].especial.nombre}</b></p>`;
+    }
+    box.querySelectorAll('[data-animal]').forEach(b => b.onclick = () => { species = b.dataset.animal; draw(); });
+    box.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { stage = b.dataset.age; draw(); });
+    poseButton.onclick = () => {
+      const keys = Object.keys(poses);
+      mood = keys[(keys.indexOf(mood) + 1) % keys.length];
+      draw();
+    };
+    draw();
+  };
+})();

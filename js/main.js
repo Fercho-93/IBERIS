@@ -20,7 +20,7 @@
     const list = $('#species-list');
     list.innerHTML = Object.entries(IB.SPECIES).map(([id, sp]) => `
       <button class="species-card" data-id="${id}">
-        <span class="portrait" style="background-image:url(${IB.scene(id)})">${IB.sprite(id, 'normal', 'adulto')}</span>
+        <span class="portrait" style="background-image:url(${IB.scene(id)})">${IB.sprite(id, 'normal')}</span>
         <strong>${sp.nombre}</strong>
         <span class="chip" style="background:${IB.TYPES[sp.tipo].color}">${IB.TYPES[sp.tipo].nombre}</span>
         <small>${sp.desc}</small>
@@ -31,10 +31,10 @@
       if (!b) return;
       chosen = b.dataset.id;
       const portrait = b.querySelector('.portrait');
-      portrait.innerHTML = IB.sprite(chosen, 'feliz', 'adulto');
+      portrait.innerHTML = IB.sprite(chosen, 'feliz');
       IB.animateSprite(portrait, 'jugar');
       list.querySelectorAll('.selected').forEach((prev) => {
-        if (prev !== b) prev.querySelector('.portrait').innerHTML = IB.sprite(prev.dataset.id, 'normal', 'adulto');
+        if (prev !== b) prev.querySelector('.portrait').innerHTML = IB.sprite(prev.dataset.id, 'normal');
       });
       list.querySelectorAll('.species-card').forEach((x) => x.classList.toggle('selected', x === b));
       $('#name-input').placeholder = IB.SPECIES[chosen].sugerido;
@@ -57,9 +57,14 @@
     $('#species-list').replaceChildren();
     $('#screen-game').classList.remove('hidden');
     $('#stage').style.backgroundImage = `url(${IB.scene(C.especie)})`;
-    IB.preloadArt(C.especie);
+    IB.initCompanion(C);
+    IB.preloadArt(C.especie, IB.stage(C));
     renderGames();
     render();
+    if (C.vinculo >= 20 && IB.mood(C) === 'feliz') {
+      IB.animateSprite($('#sprite-holder'), 'jugar');
+      toast(`¡${C.nombre} ha venido a saludarte!`);
+    }
   }
 
   // ---------------- Render principal ----------------
@@ -72,9 +77,12 @@
     $('#c-level').textContent = 'Nv ' + C.nivel;
     $('#c-xp').style.width = (C.xp / IB.xpNext(C)) * 100 + '%';
     $('#c-xp-txt').textContent = `${C.xp} / ${IB.xpNext(C)} XP`;
-    const holder = $('#sprite-holder'), key = C.especie + mood + stage;
+    $('#persona').textContent = IB.NATURES[C.caracter].name;
+    $('#bond').textContent = 'Vínculo ' + C.vinculo + '/100';
+    $('#companion').setAttribute('aria-label', `${IB.NATURES[C.caracter].name}, vínculo ${C.vinculo} de 100. Ver evoluciones`);
+    const holder = $('#sprite-holder'), key = C.especie + mood + stage + IB.coat(C);
     if (holder.dataset.key !== key) {
-      holder.innerHTML = IB.sprite(C.especie, mood, stage);
+      holder.innerHTML = IB.sprite(C.especie, mood, stage, C);
       holder.dataset.key = key;
       IB.animateSprite(holder);
     }
@@ -98,11 +106,22 @@
     if (!C || C.durmiendo) return;
     IB.tick(C);
     const gain = IB.pet(C);
+    rewardBond('pet');
     render();
     IB.animateSprite($('#sprite-holder'), 'pet');
     IB.haptic('light');
     const sound = { lince: 'Ronronea', buho: 'Ulula suavemente', toro: 'Te acaricia con el hocico' };
     toast(sound[C.especie] + (gain ? ' · +' + gain + ' de alegría' : ''));
+  }
+
+  function rewardBond(action) {
+    const previousCost = IB.trainingCost(C);
+    const added = IB.bond(C, action);
+    if (IB.trainingCost(C) !== previousCost) renderGames();
+    if (added && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      $('#companion').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], 440);
+    }
+    return added;
   }
 
   // ---------------- Cuidar ----------------
@@ -140,7 +159,10 @@
   function doAction(name) {
     IB.tick(C);
     if (C.durmiendo && name !== 'dormir') return toast(`${C.nombre} está durmiendo…`);
+    const previousStage = IB.stage(C);
     const done = ACTIONS[name]();
+    if (done) rewardBond(name);
+    if (IB.stage(C) !== previousStage) toast(`¡${C.nombre} ha evolucionado a ${IB.STAGE_NAMES[IB.stage(C)]}!`);
     IB.clampNeeds(C);
     render();
     if (done) {
@@ -154,6 +176,7 @@
     $('#toast').classList.remove('show');
     $('#overlay').classList.remove('hidden');
     cleanup = setup($('#overlay-box')) || null;
+    $('.overlay-panel').scrollTop = 0;
   }
   function closeOverlay() {
     if (cleanup) cleanup();
@@ -165,7 +188,7 @@
   function showResult(title, lines, success) {
     if (cleanup) cleanup();
     cleanup = null;
-    $('#overlay-box').innerHTML = `<div class="result"><h2>${title}</h2>${IB.sprite(C.especie, success ? 'feliz' : 'triste', IB.stage(C))}
+    $('#overlay-box').innerHTML = `<div class="result"><h2>${title}</h2>${IB.sprite(C.especie, success ? 'feliz' : 'triste', IB.stage(C), C)}
       ${lines.map((l) => `<p>${l}</p>`).join('')}<button class="btn big" id="res-ok">Volver</button></div>`;
     IB.animateSprite($('.result'), success ? 'win' : '');
     $('#res-ok').onclick = closeOverlay;
@@ -190,7 +213,7 @@
   function renderGames() {
     const move = IB.SPECIES[C.especie].especial;
     const featured = IB.GAMES.find((g) => g.stat === move.stat);
-    $('#training-tip').textContent = `Entrena ${featured.nombre} para potenciar ${move.nombre}. Cada sesión cuesta 12 de energía y 6 de comida.`;
+    $('#training-tip').textContent = `Entrena ${featured.nombre} para potenciar ${move.nombre}. Cada sesión cuesta ${IB.trainingCost(C)} de energía y 6 de comida.`;
     const games = [featured, ...IB.GAMES.filter((g) => g !== featured)];
     $('#games').innerHTML = games.map((g) => `
       <button class="game-card ${g === featured ? 'featured' : ''}" data-id="${g.id}"><span class="gi">${IB.icon(g.icon)}</span>
@@ -211,13 +234,15 @@
       const stageBefore = IB.stage(C);
       IB.tick(C);
       C.stats[g.stat] += gain;
-      C.nec.energia -= 12; C.nec.hambre -= 6; C.nec.alegria += score >= 0.5 ? 6 : -3;
+      C.nec.energia -= IB.trainingCost(C); C.nec.hambre -= 6; C.nec.alegria += score >= 0.5 ? 6 : -3;
       IB.clampNeeds(C);
       const ups = IB.gainXP(C, xp);
+      const bond = rewardBond('entrenar');
       const stars = '★'.repeat(gain) + '☆'.repeat(3 - gain);
       showResult(`${g.nombre} · ${stars}`, [
         detail,
         gain ? `+${gain} ${IB.STAT_NAMES[g.stat]} · +${xp} XP` : `Sin mejora esta vez · +${xp} XP`,
+        ...(bond ? [`Vínculo +${bond} · ${IB.bondName(C)}`] : []),
         ...levelLines(ups, stageBefore),
       ], gain > 0);
       IB.save(C);
@@ -233,9 +258,10 @@
     const xp = win ? (online ? 15 : 10) + rival.nivel * 4 : online ? 6 : 4;
     if (win) C.victorias++; else C.derrotas++;
     const ups = IB.gainXP(C, xp);
+    const bond = rewardBond('combatir');
     showResult(win ? '¡Victoria!' : 'Derrota', [
       win ? `${IB.esc(C.nombre)} ha vencido a ${IB.esc(rival.nombre)}.` : `${IB.esc(rival.nombre)} ha sido más fuerte. ¡Entrena y vuelve a intentarlo!`,
-      `+${xp} XP`,
+      `+${xp} XP` + (bond ? ` · Vínculo +${bond}` : ''),
       ...levelLines(ups, stageBefore),
     ], win);
     IB.save(C);
@@ -264,6 +290,8 @@
     const holder = $('#sprite-holder');
     holder.onclick = pet;
     $('#stage').onpointermove = (event) => IB.lookAt(holder, event);
+    const album = () => openOverlay(box => IB.album(box, C));
+    $('#album-start').onclick = $('#companion').onclick = album;
     $('#overlay-close').onclick = closeOverlay;
     $('#btn-wild').onclick = () => startFight(IB.rival(C.nivel));
     $('#btn-online').onclick = () => startOnline('queue');
@@ -288,6 +316,7 @@
     C = IB.load();
     if (C && IB.SPECIES[C.especie]) showGame();
     else { C = null; renderStart(); }
+    if (location.hash === '#evoluciones') album();
   }
 
   document.addEventListener('DOMContentLoaded', init);

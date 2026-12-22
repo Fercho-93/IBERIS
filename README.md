@@ -3,6 +3,12 @@
 Juego de mascotas virtuales basadas en la fauna ibérica: **cuida** a tu criatura, **entrénala** con minijuegos y
 **combate en tiempo real** contra las criaturas de otras personas. Objetivo: app móvil para Google Play y App Store.
 
+[Jugar en GitHub Pages](https://fercho-93.github.io/IBERIS/) · [Ver todas las evoluciones](https://fercho-93.github.io/IBERIS/#evoluciones)
+
+La criatura pasa a joven en el nivel 5 y a adulta en el 10. El atributo que más entrenes influye en el color de su pelaje o plumaje.
+Toca la barra de vínculo para ver su carácter, su actividad favorita y las tres etapas. El álbum permite probar posturas sin alterar la partida.
+En GitHub Pages puedes practicar contra la máquina. Las salas online requieren configurar un servidor de combate accesible por HTTPS.
+
 ## Cómo jugar
 
 Necesitas [Node.js](https://nodejs.org) 24 o superior.
@@ -31,7 +37,7 @@ npm run ios        # prepara el juego y abre Xcode
 ```
 
 Guía completa (probar en tu iPhone, servidor, TestFlight, App Store): [docs/IOS.md](docs/IOS.md).
-Cada vez que se sube código, GitHub compila la app en un Mac y la abre en el simulador de iPhone (pestaña *Actions*).
+Puedes iniciar la compilación en un Mac y abrir el simulador de iPhone desde el flujo *iOS* de *Actions*.
 
 ## Pruebas
 
@@ -52,6 +58,8 @@ js/state.js           Estado, paso del tiempo, guardado y rivales de la máquina
 js/sprites.js         Ilustraciones de las criaturas, paisajes e iconos
 img/                  Ilustraciones (especie-etapa-estado.webp) y paisajes (fondo-*.webp)
 css/fonts/            Tipografías Alegreya y Alegreya Sans (licencia libre OFL)
+js/album.js           Vista previa de especies, etapas y posturas
+js/companion.js       Carácter, vínculo y tonos del pelaje o plumaje
 js/poses.js           Articulaciones de cada ilustración
 js/animation.js       Gestos, caricias y reacciones en el lienzo 2D
 js/training.js        Minijuegos de entrenamiento

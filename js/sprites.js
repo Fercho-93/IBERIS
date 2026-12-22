@@ -1,21 +1,19 @@
 // IBERIS — ilustraciones de las criaturas e iconos de la interfaz.
 (function () {
-  // Etapas que ya tienen ilustración propia. Las que falten usan la cría a mayor tamaño.
-  const ART = { lince: ['cria'], buho: ['cria'], toro: ['cria'] };
   const SCALE = { cria: 0.82, joven: 0.91, adulto: 1 };
 
   // Devuelve la ilustración de una criatura. mood: feliz | normal | triste | dormido | enfermo
-  IB.sprite = (especie, mood = 'normal', stage = 'cria') => {
-    const art = ART[especie].includes(stage) ? stage : 'cria';
-    return `<div class="sprite mood-${mood}" data-species="${especie}" data-mood="${mood}" style="--s:${SCALE[stage]}">
-      <img src="img/${especie}-${art}-${mood}.webp" alt="${IB.SPECIES[especie].nombre}" draggable="false"></div>`;
+  IB.sprite = (especie, mood = 'normal', stage = 'cria', creature = null) => {
+    const coat = creature && stage !== 'cria' ? IB.coat(creature) : 'natural';
+    return `<div class="sprite mood-${mood}" data-species="${especie}" data-mood="${mood}" data-stage="${stage}" data-coat="${coat}" data-nature="${IB.NATURES[creature?.caracter] ? creature.caracter : ''}" style="--s:${SCALE[stage]}">
+      <img src="img/${especie}-${stage}-${mood}.webp" alt="${IB.SPECIES[especie].nombre}" draggable="false"></div>`;
   };
 
   // Paisaje de cada especie
   IB.scene = (especie) => `img/fondo-${IB.SPECIES[especie].paisaje}.webp`;
 
   // Descarga por adelantado los estados de una criatura para que el cambio sea inmediato.
-  IB.preloadArt = (especie) => ['feliz', 'normal', 'triste', 'dormido', 'enfermo'].forEach((m) => { new Image().src = `img/${especie}-cria-${m}.webp`; });
+  IB.preloadArt = (especie, stage) => ['feliz', 'normal', 'triste', 'dormido', 'enfermo'].forEach((m) => { new Image().src = `img/${especie}-${stage}-${m}.webp`; });
 
   // Iconos de línea (24x24)
   const ICONS = {

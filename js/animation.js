@@ -87,7 +87,8 @@
       ctx.rect(-w - 2, -h - 2, w * 2 + 4, edge + h + 2);
       ctx.clip();
       ctx.globalAlpha = .78;
-      ctx.drawImage(img, x - w, y + h + 5, w * 2, h, -w - 2, -h - 2, w * 2 + 4, h * 2 + 4);
+      const unit = img.naturalWidth / size;
+      ctx.drawImage(img, (x - w) * unit, (y + h + 5) * unit, w * 2 * unit, h * unit, -w - 2, -h - 2, w * 2 + 4, h * 2 + 4);
       ctx.restore();
       ctx.strokeStyle = '#281c17';
       ctx.lineWidth = 4;
@@ -102,7 +103,7 @@
 
   function draw(ctx, actor, now) {
     const { parts, pose, species, mood, action } = actor;
-    const t = now / 1000 + actor.offset, elapsed = (now - actor.start) / 1000;
+    const t = now / 1000 * actor.pace + actor.offset, elapsed = (now - actor.start) / 1000;
     const asleep = mood === 'dormido', weak = mood === 'enfermo' || mood === 'triste';
     const energy = asleep ? .12 : weak ? .4 : 1;
     const breath = wave(t / (asleep ? 4.8 : weak ? 3.9 : 2.9));
@@ -242,8 +243,8 @@
     if (!sprite) return;
     let actor = actors.get(sprite);
     if (!actor) {
-      const { species, mood } = sprite.dataset;
-      actor = { species, mood, pose: IB.poses[species]?.[mood], offset: Math.random() * 7, look: 0, until: 0 };
+      const { species, mood, stage, nature } = sprite.dataset;
+      actor = { species, mood, pose: IB.poseFor(species, stage, mood), pace: IB.NATURES[nature]?.pace || 1, offset: Math.random() * 7, look: 0, until: 0 };
       actors.set(sprite, actor);
       start(sprite, actor);
     }

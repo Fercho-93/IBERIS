@@ -48,6 +48,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .species-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .species-card { background: var(--card); border: 3px solid var(--line); border-radius: var(--radius); padding: 8px 6px 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
 .species-card .sprite { width: 100%; height: auto; }
+.species-card .sprite img, .species-card .sprite canvas { --s: 1; }
 .species-card strong { font-size: 14px; }
 .species-card small { color: var(--muted); font-size: 11px; line-height: 1.3; }
 .species-card.selected { border-color: var(--accent); box-shadow: 0 4px 0 var(--accent); transform: translateY(-2px); }
@@ -234,7 +235,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px 
 .stage, .stage.night { position: absolute; inset: 0 0 -20px; height: auto; margin: 0; border-radius: 0; background-color: #a9b98a; background-size: cover; background-position: 50% 60%; background-repeat: no-repeat; }
 .stage::after, .stage.night::after { inset: 0; height: auto; border-radius: 0; background: linear-gradient(#1b2450, #2c3560 60%, #26304a); mix-blend-mode: multiply; opacity: 0; transition: opacity 1.2s; z-index: 2; pointer-events: none; }
 .stage.night::after { opacity: .64; }
-.sprite-holder { bottom: 68px; width: 180px; width: min(70cqw, 300px, calc(100cqh - 150px - env(safe-area-inset-top))); }
+.sprite-holder { bottom: 68px; width: 180px; width: min(74cqw, 300px, calc(100cqh - 178px - env(safe-area-inset-top))); }
 .top { position: relative; z-index: 3; align-items: center; margin: calc(10px + env(safe-area-inset-top)) 12px 0; padding: 8px 14px; background: rgba(251,247,236,.93); border-radius: var(--radius); }
 .top h1 { font-size: 25px; line-height: 1.05; }
 .top p { font-size: 14px; }
@@ -320,9 +321,9 @@ details.server summary { font-size: 14px; }
 @media (max-width: 360px) { .ring { width: 44px; height: 44px; } .act span, .need { font-size: 13px; } .act { font-size: 14px; } }
 
 /* Con poco paisaje visible (Entrenar, Combatir) manda el animal, no el rótulo */
-@container (max-height: 260px) {
+@container (max-height: 315px) {
   .bubble { display: none; }
-  .sprite-holder { bottom: 32px; width: calc(100cqh - 112px - env(safe-area-inset-top)); }
+  .sprite-holder { bottom: 32px; width: max(66px, calc(100cqh - 140px - env(safe-area-inset-top))); }
 }
 
 /* La sombra se queda en el suelo. El lienzo tiene 96 px de margen por lado
@@ -374,3 +375,46 @@ details.server summary { font-size: 14px; }
 @keyframes charge { 20% { translate: -6% 0; } 46% { translate: 32% -12%; rotate: 8deg; } }
 @keyframes brace { 42%, 65% { scale: 1.04 .9; filter: drop-shadow(0 0 6px #bdeaff); } }
 @keyframes sidestep { 38% { translate: -14% -6%; rotate: -10deg; } }
+
+/* Ficha del compañero y álbum de evoluciones */
+.sprite[data-coat=fuerza] { filter: sepia(.22) saturate(1.38) hue-rotate(-13deg); }
+.sprite[data-coat=agilidad] { filter: sepia(.33) saturate(1.24) brightness(1.09); }
+.sprite[data-coat=mente] { filter: saturate(.28) brightness(1.12); }
+.sprite[data-coat=defensa] { filter: saturate(.82) brightness(.84) contrast(1.1); }
+.open-album, .companion, .album-pose {
+  background: var(--card); color: var(--ink); border: 0; border-radius: 20px;
+  font-weight: 700; display: flex; align-items: center; gap: 8px; justify-content: center;
+}
+.open-album { margin: 10px auto 0; padding: 8px 20px; min-height: 42px; color: var(--accent); }
+.companion {
+  position: relative; z-index: 3; margin: 6px auto; font-size: 15px; padding: 5px 13px;
+  background: rgba(251,247,236,.96); box-shadow: 0 2px 6px #37211222;
+}
+.companion b { font-weight: 500; border-left: 1px solid var(--line); padding-left: 8px; }
+.companion .icon { width: 17px; height: 17px; color: var(--accent); fill: #d17359; }
+.companion span:last-child, .open-album span { color: var(--accent); font-size: 22px; line-height: 1; }
+.top > div:first-child { min-width: 0; }
+.top h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.album { text-align: center; }
+.album h2 { margin: 0 28px 12px; }
+.switcher { display: flex; gap: 4px; background: #e6dbc5; padding: 4px; border-radius: 13px; }
+.switcher button { flex: 1; border: 0; border-radius: 10px; font-size: 16px; font-weight: 700; line-height: 1.1; color: var(--muted); background: transparent; padding: 6px 0; min-height: 40px; }
+.switcher button[aria-pressed=true] { color: var(--accent); background: var(--card); box-shadow: 0 1px 3px #442a1a1f; }
+.switcher small { display: block; font-size: 13px; font-weight: 500; }
+.album-scene {
+  display: grid; justify-items: center; align-content: end; position: relative; overflow: hidden;
+  background-position: 50% 70%; background-size: cover; border-radius: 16px; margin: 10px 0;
+  height: clamp(210px, 38dvh, 344px);
+}
+.album-actor { width: min(74%, clamp(148px, calc(38dvh - 72px), 262px)); margin-bottom: 50px; }
+.album-pose { position: absolute; bottom: 7px; padding: 6px 16px; font-size: 16px; }
+.album-caption, .album-bond p { font-size: 15px; line-height: 1.2; margin: 10px 4px; }
+.album-caption { color: var(--muted); }
+.affinity { text-align: left; background: var(--card); border-radius: 12px; padding: 12px; margin-top: 12px; }
+.affinity div { display: flex; justify-content: space-between; }
+.affinity strong { color: var(--accent); }
+.affinity progress { display: block; appearance: none; width: 100%; height: 7px; border: 0; margin-top: 6px; border-radius: 5px; background: var(--line); }
+.affinity progress::-webkit-progress-bar { background: var(--line); border-radius: 5px; }
+.affinity progress::-webkit-progress-value { background: var(--accent); border-radius: 5px; }
+.affinity progress::-moz-progress-bar { background: var(--accent); border-radius: 5px; }
+.affinity p { margin: 8px 0 0; }
