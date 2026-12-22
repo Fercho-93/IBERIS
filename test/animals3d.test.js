@@ -47,6 +47,17 @@ for (const species of ['lince','toro','buho']) {
         return all;
       };
       assert.deepEqual(materials(coarse),materials(indices));
+      // El pelaje se dibuja junto con la piel y conserva índices de 16 bits.
+      assert.equal(indices.BYTES_PER_ELEMENT,2);
+      if(species==='buho') assert.equal(model.comb,null);
+      else {
+        assert.equal(model.comb.byteLength,count*2);
+        for(const level of [indices,coarse]) {
+          const hair=new Set();
+          for(const i of level) if(vertices[13*i+9]===2) hair.add(model.comb[2*i+1]);
+          assert.ok(hair.has(0) && hair.has(255) && hair.size>2);
+        }
+      }
       assert.ok(indices.byteLength+coarse.byteLength<4*indices.length);
       assert.ok(vertices.every(Number.isFinite));
       assert.equal(new Set(bones.map(b=>b.name)).size,bones.length);
@@ -82,7 +93,7 @@ for (const species of ['lince','toro','buho']) {
           assert.equal(s.feet.length,2);
           assert.equal(s.hands.length,2);
           // La articulación sigue conectada incluso al combinar el giro con el descanso.
-          for(const b of bones) if(/^(antebrazo|mano|rodillera) /.test(b.name)) {
+          for(const b of bones) if(/^(antebrazo|mano) /.test(b.name)) {
             assert.ok(glMatrix.vec3.distance(b.at(),b.parent.at(b.pivot))<.002,b.name);
           }
         }
@@ -97,6 +108,27 @@ for (const species of ['lince','toro','buho']) {
     });
   }
 }
+
+test('el pelo conserva sus dos bordes y la dirección de la raíz a la punta al reducir detalle',()=>{
+  const mesh=IB.animalMesh();
+  const bone=mesh.bone('raíz',null,[0,0,0]);
+  mesh.tube([[0,40,0,4,3],[0,20,3,8,4],[0,5,8,4,2],[0,0,13,.1,.1]],
+    [0,0,1],bone,[233,180,126],2,10,2);
+  const {indices,coarse,comb}=mesh.finish(()=>{});
+  for(const level of [indices,coarse]) {
+    const rows=new Map();
+    for(const i of level) {
+      const row=comb[2*i+1];
+      if(!rows.has(row)) rows.set(row,new Set());
+      rows.get(row).add(comb[2*i]);
+    }
+    assert.ok(rows.has(0) && rows.has(255));
+    for(const across of rows.values()) {
+      assert.ok(Math.max(...across)>225 && Math.min(...across)<30);
+    }
+  }
+  assert.ok(coarse.length<indices.length/2);
+});
 
 test('el mechón de la cola del toro descansa a ras de la hierba al dormir',()=>{
   for(const age of ['cria','joven','adulto']) {
@@ -265,7 +297,7 @@ for(const bull of [false,true]) test((bull?'toro':'lince')+' tiene el tronco y l
   }
 });
 
-for(const species of ['lince','toro']) test(species+' apoya los pies y mantiene el equipo por encima del suelo al dormir',()=>{
+for(const species of ['lince','toro']) test(species+' mantiene el pelaje y los pies en el plano del suelo al dormir',()=>{
   for(const age of ['cria','joven','adulto']) {
     const actor={species,mood:'dormido',pace:1,offset:.12,start:0,until:0};
     const s=Object.assign(IB.newMotion(actor),{w:393,h:532,width:258,base:456,

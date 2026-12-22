@@ -3,8 +3,8 @@
   const {sin,cos,abs,PI}=Math;
   const sides=[-1,1];
   const cream=[255,238,197], ink=[63,50,53];
-
   const seal=[51,36,35], sable=[80,46,36], sand=[246,187,115], pearl=[255,240,211];
+  const fur=2, spotted=3, keratin=7;
 
   function lynx(mesh,head,age,coat) {
     const {loft,bone,portrait,blend,smooth,mound,tube}=mesh;
@@ -30,16 +30,16 @@
     // mandíbula. Son también visibles de perfil y desde la nuca.
     const whiskers=sides.map(d=>{
       const cheek=bone('bigotes '+d,head,pos(d*31,-52,118));
-      const row=(x,h,b,w,r=w)=>pos(d*x,h,b).concat(w*scale,r*scale);
+      const row=(x,h,b,w,r=w)=>pos(d*x*(1+.072*smooth(x,64,136)),h,b).concat(w*scale,r*scale);
       function lock(path,root,mid,tip) {
         const color=(_,u,a)=>{
           const ridge=.5+.5*cos(a*PI*2);
           const base=blend(root,mid,smooth(u+.17*ridge,.09,.63));
           return blend(base,tip,smooth(u+.19*ridge,.57,1.03));
         };
-        tube(path.map(p=>row(...p)),[0,0,1],ruff,color,0,16,3);
+        tube(path.map(p=>row(...p)),[0,0,1],ruff,color,fur,14,3);
       }
-      const reach=age*7-9;
+      const reach=age*9-6;
       lock([[69,27,-4,9],[96,10,-10,28,30],[125,-6,-12,22,18],
         [146,-31,-13,11,8],[154,-51,-18,.1]],coat,sable,seal);
       lock([[69,6,6,18],[101,-19,-2,31,34],[125,-47,-9,24,24],
@@ -57,6 +57,17 @@
       lock([[52,-26,57,9],[75,-41,62,18,12],[90,-55,58,11,7],
         [100,-78,58,.1]],coat,sand,pearl);
 
+      // Puntas desiguales sobre la silueta y en la transición de color.
+      const fan=(from,belly,end,width,tones)=>{
+        const point=([x,h,b])=>pos(d*x,h,b);
+        tuftMesh(mesh,ruff,point(from),point(belly),point(end),width*scale,width*.51*scale,tones);
+      };
+      fan([69,19,30],[111,12,24],[165,-18,4],11,[sable,coat,sand]);
+      fan([80,4,36],[129,-15,28],[161,-65,8],14,[sable,coat,sable]);
+      fan([75,-28,49],[113,-55,35],[133,-99,12],13,[coat,sand,cream]);
+      fan([67,-33,56],[85,-67,54],[70,-117,54],11,[sand,cream,pearl]);
+      fan([77,-17,50],[111,-28,45],[142,-62,21],9,[coat,sand,pearl]);
+
       for(let i=0;i<3;i++) {
         const root=-48-i*5, drop=8-i*13;
         tube([row(24,root,103,1.28),row(43,root+drop*.34,128,1.27),
@@ -67,6 +78,15 @@
         d*(.032*sin(s.t*3.1)+.07*s.chew-.21*s.tuck));
     });
 
+    // Remolino entre las orejas. Se abre desde la frente hacia la nuca.
+    for(let i=-2;i<=2;i++) {
+      const row=(x,h,b)=>pos(i*22+x,h-abs(i)*8,b);
+      const high=sin(4*i)*6+age*7;
+      tuftMesh(mesh,head,row(-4,69,32),row(3,95,-7),row(21,101+high,-64),
+        16*scale,8*scale,[sable,coat,sand],[0,1,0]);
+      tuftMesh(mesh,head,row(3,69,-22),row(5,57,-72),row(10,11,-108),
+        21*scale,12*scale,[sable,coat,sable],[0,0,-1]);
+    }
     const ears=sides.map(d=>{
       const ear=bone('oreja '+d,head,pos(d*76,55,-12));
       const brush=bone('pincel '+d,ear,pos(d*124,141,-23));
@@ -151,17 +171,24 @@
     for(let i=-2;i<=2;i++) {
       const shift=i*26, gap=abs(i)*9;
       const row=(x,h,b,a,r)=>pos(shift+x,h-gap,b-gap*.57).concat(a*size,r*size);
-      const rise=age*17-gap*.72;
+      const rise=age*23-gap*.72;
       tube([row(-6,83,31,15,16),row(1,111,12,29,25),row(8,124+rise,-15,28,25),
         row(10,125+rise,-49,17,14),row(8,109+rise,-72,.1,.1)],[1,0,0],hair,
         (_,u,a)=>{
           const sheen=.18*sin(a*6*PI)+.37*smooth(u,.35,.76);
           return blend(ink,russet,.42+sheen);
-        },0,17,4);
+        },fur,16,3);
       if(abs(i)<2) tube([row(4,88,-2,14,17),row(9,113+rise,23,24,25),
         row(-2,111+rise*.59,52,22,22),row(-14,95,66,15,13),
         row(-8,77+i*7,74,.1,.1)],[1,0,0],hair,
-        (_,u,a)=>blend(ink,russet,.53+.26*sin(a*6*PI)+.12*sin(PI*u)),0,20,4);
+        (_,u,a)=>blend(ink,russet,.53+.26*sin(a*6*PI)+.12*sin(PI*u)),fur,16,3);
+    }
+    for(let i=-2;i<=2;i++) {
+      const row=(x,h,b)=>pos(i*26+x,h-abs(i)*11,b-abs(i)*6);
+      tuftMesh(mesh,hair,row(7,94,12),row(10,130+age*18,-9),row(20,157+age*12,-76),
+        size*19,size*11,[ink,russet,sable],[0,1,0]);
+      tuftMesh(mesh,hair,row(0,93,21),row(8,116,57),row(-15,72+8*sin(2*i),82),
+        size*15,size*10,[ink,russet,sable]);
     }
     const ears=sides.map(d=>{
       const ear=bone('oreja '+d,head,pos(d*88,30,-15));
@@ -199,12 +226,6 @@
     };
   }
 
-
-  // Paleta común. El pigmento del metal y el del tejido reciben luces
-  // diferentes en wildlife.js, incluso en los modelos del álbum.
-  const steel=[38,60,74], edge=[78,109,119], gold=[244,184,86], bronze=[156,82,39];
-  const ocean=[24,97,103], night=[16,43,59], ember=[188,52,35], wine=[85,30,40];
-  const cloth=2, embroidery=3, brass=7, stone=9;
 
   // Orientar una pieza rígida en el espacio del modelo y encajar su
   // pivote en el extremo de la cadena sin estirar la pieza con el hueso.
@@ -256,16 +277,16 @@
         connect(next,loop,d);
         loop=next;
       }
-      ring(1,a[0]*1.18,y-33,3,bull?42:32,bull?51:39,17);
-      ring(2,b[0],y*.68,13,bull?40:32,bull?39:32,6);
+      ring(1,a[0]*1.18,y-33,3,bull?44:35,bull?51:41,15);
+      ring(2,b[0],y*.68,13,bull?41:35,bull?40:34,6);
       ring(3,b[0],b[1],b[2],bull?32:25,bull?33:27);
-      ring(4,c[0],y*.433,1,bull?29:22,bull?31:24);
-      ring(5,c[0],c[1],c[2],bull?27:18,bull?28:20);
+      ring(4,c[0],y*.433,1,bull?31:24,bull?33:26);
+      ring(5,c[0],c[1],c[2],bull?26:19,bull?28:21);
       ring(6,p[0],39,-3,bull?28:21,bull?29:22);
-      ring(7,p[0],30,7,bull?35:29,bull?39:31);
-      ring(8,p[0],20,13,bull?41:35,bull?45:41);
-      ring(9,p[0],6,13,bull?42:36,bull?46:42);
-      ring(10,p[0],0,12,bull?39:33,bull?44:38);
+      ring(7,p[0],31,7,bull?36:31,bull?40:34);
+      ring(8,p[0],20,13,bull?42:37,bull?46:44);
+      ring(9,p[0],6,13,bull?43:38,bull?47:44);
+      ring(10,p[0],0,12,bull?40:35,bull?45:40);
       ring(11,p[0],0,12,bull?27:23,bull?33:29);
       faces.push(d>0?loop.reverse():loop);
     }
@@ -279,8 +300,8 @@
       return [ankle,foot,smooth(t,6,7.44)];
     }
     function pigment([x,h,z,t]) {
-      const stomach=smooth(z,9,36)*smooth(abs(x),bull?67:44,14)*smooth(t,1,-1.7);
-      const back=blend(coat,bull?ink:[170,79,38],smooth(z,1,-36)*.65);
+      const stomach=smooth(z,1,26)*smooth(abs(x),bull?67:43,12)*smooth(t,.51,-1.37);
+      const back=blend(coat,bull?ink:[161,72,37],smooth(z,1,-36)*.65);
       return blend(back,bull?sable:cream,stomach);
     }
     mesh.subdivision(points,faces,skin,pigment,bull?6:1,p=>{
@@ -296,33 +317,22 @@
   // Los pies se resuelven desde el suelo. Las rodillas apuntan hacia
   // fuera y los corvejones quedan detrás, también en la guardia baja.
   function leg(mesh,r,d) {
-    const {bone,loft,blend,smooth,mix}=mesh, {bull,y,hip}=r;
+    const {bone,mix}=mesh, {bull,y,hip}=r;
     const x=(bull?68:55)*d;
     const a=[x*.59,y,0], b=[x*1.03,y*.604,23], c=[x,56,-14], p=[x,20,0];
     const thigh=bone('muslo '+d,hip,a), shin=bone('pierna '+d,thigh,b);
     const ankle=bone('corvejón '+d,shin,c), foot=bone('pie '+d,ankle,p);
-    // La rodillera sigue la articulación sin heredar el estiramiento del
-    // muslo. El reborde inferior se apoya sobre la greba al flexionarse.
-    const cap=bone('rodillera '+d,shin,b);
-    const k=bull?1.23:1;
-    const plate=(h,z,w,r)=>[b[0],b[1]+h*k,b[2]+z*k,w*k,r*k];
-    loft('y',[plate(-36,4,1,1),plate(-17,11,24,14),plate(-2,10,29,21),
-      plate(9,11,30,20),plate(16,10,28,17),plate(16,10,15,7)],cap,
-      (_,u,a)=>{
-        const edgeLight=.49+.46*cos(a*8*PI);
-        const trim=Math.max(smooth(u,.14,.026),smooth(u,.48,.56)*smooth(u,.84,.73));
-        return blend(blend(night,edge,edgeLight),blend(bronze,gold,.5+edgeLight*.63),trim);
-      },brass,12,3,([x,h,z])=>[x,h+.27*(z-b[2])-.36*abs(x-b[0]),z]);
-    const width=bull?32:24;
-    const base=h=>mix(-14,23,(h-56)/(b[1]-56));
-    // Greba de cuero oscura, con el canto superior en pico.
-    const wrap=(h,w)=>[x,h,base(h),width+w,width+w+2];
-    loft('y',[wrap(53,-4),wrap(55,2),wrap(61,4),wrap(68,4),wrap(b[1]-14,6),wrap(b[1]-7,6),wrap(b[1]-3,-4)],
-      shin,(_,u,a)=>{
-        const metal=smooth(u,.46,.54)*smooth(u,.66,.59)+.85*smooth(u,.262,.18);
-        const leather=blend(night,steel,.49+.35*cos(a*8*PI));
-        return blend(leather,gold,metal);
-      },brass,24,3,([x,h,z])=>[x,h+smooth(h,62,b[1]-6)*smooth(z,3,38)*5,z]);
+    const coat=bull?[ink,r.coat,sable]:[sable,r.coat,sand];
+    const k=bull?1.19:1;
+    const tuft=(origin,joint,u,m,t,w,h)=>{
+      const pos=([x,h,z])=>v.add([],origin,[x*d*k,h,z*k]);
+      tuftMesh(mesh,joint,pos(u),pos(m),pos(t),w*k,h*k,coat,[d,0,0]);
+    };
+    tuft(a,thigh,[7,-18,-9],[28,-34,-13],[45,-53,-31],18,12);
+    tuft(a,thigh,[12,-13,-3],[31,-24,0],[47,-45,-6],15,9);
+    tuft(a,thigh,[6,-19,-12],[21,-34,-26],[26,-57,-37],13,8);
+    tuft(b,shin,[6,-3,-5],[18,-14,-21],[29,-28,-42],13,8);
+    tuft(b,shin,[3,-6,-2],[19,-13,-12],[29,-29,-26],11,7);
     return {a,b,c,p,d,thigh,shin,ankle,foot,pose(s,f,fold) {
       const side=sin(s.yaw), forward=cos(s.yaw);
       const lateral=f.lateral*forward-f.depth*side;
@@ -339,9 +349,6 @@
       thigh.aim(b,knee);
       shin.aim(c,hock);
       ankle.aim(p,target);
-      m.fromYRotation(cap.skin,d*(.19+.23*fold));
-      m.rotateX(cap.skin,cap.skin,-.18-.48*fold);
-      anchor(cap,knee);
       m.fromYRotation(foot.skin,d*(.16+.15*fold));
       m.rotateX(foot.skin,foot.skin,.52*f.curl+.38*s.jump);
       anchor(foot,target);
@@ -350,25 +357,10 @@
     }};
   }
 
-
-  // Facetas levantadas sobre el peto, el cinturón y los brazales.
-  function jewel(mesh,parent,center,w,h,gem,angle=0) {
-    const {loft,blend}=mesh, [x,y,z]=center;
-    function facet(depth,scale,shade,id) {
-      const row=(v,r)=>[x,y+v*h*scale,z+depth,w*scale*r,w*.43*scale*r];
-      loft('y',[row(-1,.03),row(-.11,1),row(.15,.96),row(1,.03)],parent,
-        (_,u,a)=>blend(shade,pearl,.39*Number(a>.24&&a<.74)+u*.14),id,6,1,
-        ([a,b,c])=>[x+(a-x)*cos(angle)-(b-y)*sin(angle),y+(b-y)*cos(angle)+(a-x)*sin(angle),c]);
-    }
-    facet(0,1,gold,brass);
-    facet(w*.29,.7,gem,stone);
-  }
-
   function arm(mesh,r,d) {
     const {bone,tube,loft,blend,smooth,mix,oval}=mesh;
-    const {y,bull,coat,chest,age}=r;
-    const covered=bull || d<0;
-    const width=bull?41:27;
+    const {y,bull,coat,chest}=r;
+    const width=bull?43:28;
     const a=[d*(bull?92:62),y+(bull?109:112),1];
     const b=[d*(bull?133:100),y+46,-9];
     const p=[d*(bull?144:111),y+5,bull?57:51];
@@ -378,57 +370,38 @@
     const axis=[1,0,0];
     const section=(start,end,t,k)=>v.lerp([],start,end,t).concat(width*k,width*k);
     const arm=(t,k)=>section(a,b,t,k), fore=(t,k)=>section(b,p,t,k);
-    tube([arm(-.19,.21),arm(.048,covered?.61:1.04),arm(.4,covered?.86:1.15),arm(.73,.97),arm(.94,.83),
-      fore(.16,.88),fore(.56,1),fore(.94,.77),fore(1.23,.27)],axis,
-      t=>[upper,lower,smooth(t,3.55,5.55)],coat,bull?0:10,28,4);
-    // Las dos piezas del brazal se solapan como tejas. Los filos siguen
-    // el gesto del antebrazo en lugar de quedar paralelos al suelo.
-    for(let i=0;i<2;i++) {
-      const row=(t,k)=>fore(.23+i*.374+t,k+(bull?.054:0));
-      tube([row(-.23,.71),row(-.124,1.12),row(-.051,1.21),row(.02,1.22),
-        row(.278,1.059),row(.351,1.034),row(.378,.74)],axis,lower,
-        (_,t,u)=>{
-          const stripe=smooth(t,.142,.248)*smooth(t,.46,.356);
-          const bevel=blend(night,edge,.38+.309*cos(8*u*PI)+.17*t);
-          const trim=blend(bronze,gold,.52-.46*cos(2*u*PI));
-          return blend(bevel,trim,Math.max(stripe,smooth(t,.718,.827)));
-        },brass,24,3);
-    }
-    const spur=(z,height)=>{
-      const x=p[0]-d*6;
-      tube([[x,y+40,z,11,14],[x+d*9,y+52,z-7,12,12],
-        [x+d*18,y+57+height*.52,z-20,8,7],[x+d*23,y+59+height,z-31,.14,.14]],
-        axis,lower,(_,u)=>blend(bull?bronze:edge,bull?cream:gold,u),brass,12,3);
-    };
-    if(age || bull) spur(bull?43:32,bull?29:19);
-    if(bull && age) spur(65,13);
-    const k=bull?1.26:1;
+    tube([arm(-.36,.18),arm(-.15,.88),arm(.15,1.14),arm(.46,1.16),
+      arm(.72,.93),arm(.98,.86),fore(.21,1.17),fore(.46,1.12),fore(.78,.89),
+      fore(.97,.77),fore(1.19,.43),fore(1.25,.04)],axis,
+      t=>[upper,lower,smooth(t,4.13,6.11)],(_,u,a)=>{
+        const shade=.39+.19*cos(a*PI*2);
+        return blend(coat,bull?ink:sable,shade*smooth(u,.58,.94));
+      },bull?0:spotted,24,3);
+    limbFur(mesh,r,d,upper,lower,a,b,width);
+    const k=bull?1.25:1.04;
     const local=(x,h,z)=>[p[0]+d*x*k,p[1]+h*k,p[2]+z*k];
     const row=(h,z,w,r)=>local(0,h,z).concat(w*k,r*k);
-    const paw=bull?[60,45,46]:[88,52,38];
-    loft('y',[row(12,-5,13,16),row(3,3,24,23),row(-12,13,32,28),
+    const paw=bull?[62,45,43]:[252,206,150];
+    loft('y',[row(18,-7,15,16),row(3,3,25,24),row(-12,13,32,28),
       row(-29,17,31,24),row(-39,14,23,16),row(-42,14,1,1)],hand,
-      (_,u)=>blend(coat,paw,smooth(u,.03,.64)),0,24,3);
-    // Tres nudillos curvos en el lince. El toro conserva en los puños la
-    // hendidura de la pezuña, con una protección de bronce sobre el dorso.
-    const digits=bull?[-1,1]:[-1,0,1];
-    for(const n of digits) {
+      (_,u)=>blend(blend(coat,bull?ink:sable,.34),paw,smooth(u,.17,.62)),0,24,3);
+    // La pezuña hendida del toro se repite en los dos dedos del puño.
+    for(const n of bull?[-1,1]:[-1,0,1]) {
       const x=n*(bull?15:19), z=34-n*n*4;
-      const w=bull?16:11;
-      oval(hand,local(x,-23,z),[w*k,18*k,14*k],bull?steel:paw,0,[12,0,-8*n*d],16);
       if(claw) {
+        oval(hand,local(x,-23,z),[11.5,17,14],paw,0,[12,0,-8*n*d],14);
         const tip=(h,b,r)=>local(x,h,b).concat(r,r);
         tube([tip(-19,z+4,5),tip(-20,z+12,7),tip(-26,z+23,5),
-          tip(-34,z+30,3),tip(-43,z+33,.1)],axis,claw,(_,u)=>blend(sand,pearl,u),brass,12,3);
+          tip(-34,z+30,3),tip(-43,z+33,.1)],axis,claw,(_,u)=>blend(sable,pearl,u),keratin,10,3);
       } else {
-        const pad=(h,r,t)=>local(x,h,z+t).concat(r*1.25,r*.64);
-        loft('y',[pad(-39,2,6),pad(-34,12,9),pad(-24,15,12),
-          pad(-11,14,9),pad(-6,9,5),pad(-4,1,3)],hand,
-          (_,u,a)=>blend(blend(night,edge,.49+.44*cos(8*PI*a)),gold,
-            Math.max(smooth(u,.3,.21),smooth(u,.56,.64))),brass,8,2);
+        const toe=(h,r,t)=>local(x,h,z+t).concat(r*k,r*1.14*k);
+        loft('y',[toe(-40,3,4),toe(-36,13,5),toe(-25,15,7),
+          toe(-12,15,6),toe(-5,9,1),toe(-2,1,-1)],hand,
+          (_,u,a)=>blend([45,34,37],[128,93,76],.16+.48*sin(u*PI)+.17*cos(a*6*PI)),
+          keratin,14,2);
       }
     }
-    oval(hand,local(-26,-14,16),[13*k,18*k,14*k],paw,0,[23,0,-31*d],16);
+    oval(hand,local(-26,-13,15),[12*k,18*k,14*k],paw,0,[23,0,-31*d],14);
 
     return (s,fold,cycle)=>{
       const lead=d===s.dir;
@@ -452,7 +425,7 @@
       }
       wrist[0]+=d*21*s.jump;
       wrist[1]+=22*Math.max(0,swing)+16*s.pet;
-      // El toro adelanta las astas. Recoge los puños bajo las hombreras.
+      // El toro adelanta las astas. Recoge los puños junto al costado.
       if(bull) {
         wrist[2]-=83*s.drive;
         elbow[2]-=44*s.drive;
@@ -487,97 +460,122 @@
     };
   }
 
-  // El lince lleva una única hombrera en el lado de la guardia.
-  // El toro protege ambos flancos, con una segunda lámina en cada uno.
-  function shoulder(mesh,r,d) {
-    const {loft,blend,smooth,tube}=mesh, {y,bull,chest,age}=r;
-    const k=bull?1.32:1;
-    const x=(bull?94:64)*d;
-    for(let i=0;i<=(bull?1:0);i++) {
-      const row=(h,a)=>[x+d*k*(i*11-.22*h),y+113+k*(h-i*14),0,k*a,k*a*1.12];
-      loft('y',[row(-21,21),row(-21,42),row(-18,46),row(-12,47),
-        row(-9,45),row(14,40),row(25,27),row(30,12),row(31,1)],chest,
-        (_,u,a)=>{
-          const rim=Math.max(smooth(u,.157,.23)*smooth(u,.47,.38),smooth(u,.78,.87));
-          const face=.52+.31*cos(a*PI*8)+.12*sin(a*PI*16);
-          return blend(blend(night,edge,face-i*.22),blend(bronze,gold,face+.16),rim);
-        },brass,16,2,([a,h,z])=>[a,h-d*(a-x)*.235-.27*Math.abs(z),z]);
-    }
-    const spur=(a,h,z,w)=>[x+d*a*k,y+115+h*k,z*k,w*k,w*k*.66];
-    if(bull) {
-      tube([spur(4,6,0,14),spur(25,11,0,17),spur(42,19,0,12),spur(56,32,1,7),
-        spur(61+age*7,48+age*10,3,.1)],[0,0,1],chest,(_,u)=>blend(bronze,gold,u),brass,14,3);
-    }
-    jewel(mesh,chest,[x+10*d*k,y+102,49*k],10*k,16*k,bull?[247,79,31]:[42,201,187],-d*.29);
+  // Cada mechón es una curva con el lomo ancho, dos vertientes de pelo
+  // y una punta fina. El plano de salida orienta la cresta del mechón.
+  function tuftMesh(mesh,bone,root,crest,end,w,h,tones,normal=[0,0,1]) {
+    const {tube,blend,smooth}=mesh;
+    const [shade,mid,tip]=tones;
+    const shoulder=v.lerp([],crest,end,.42);
+    const bow=v.sub([],crest,v.lerp([],root,end,.52));
+    v.scaleAndAdd(shoulder,shoulder,bow,.34);
+    const rows=[root.concat(.37*w,.38*h),crest.concat(w,h),
+      shoulder.concat(.71*w,.57*h),end.concat(.1,.1)];
+    tube(rows,normal,bone,(_,t,a)=>{
+      const ridge=.12*cos(4*PI*a)+.11*sin(2*PI*a);
+      const base=blend(shade,mid,smooth(t+ridge,.03,.49));
+      return blend(base,tip,smooth(t+ridge,.38,.96));
+    },fur,10,2);
   }
 
-  function wardrobe(mesh,r) {
-    const {loft,bone,blend,smooth,tube}=mesh;
-    const {y,bull,hip,chest,age}=r;
-    const dark=bull?wine:night, bright=bull?ember:[21,157,153];
-    const gem=bull?[255,74,25]:[255,139,23];
-    const w=bull?76:49, depth=bull?53:35;
-    const weave=(_,u,a)=>blend(dark,bright,.45+.25*cos(a*8*PI)+.28*u);
-    // El faldón se levanta sobre el regazo al sentarse.
-    const wrap=(h,extra)=>[0,y+h,0,w+extra,depth+extra];
-    loft('y',[wrap(-7,-8),wrap(-8,5),wrap(-3,9),wrap(4,8),wrap(17,7),wrap(21,8),wrap(25,-4)],
-      hip,(p,u,a)=>blend(weave(p,u,a),gold,smooth(u,.36,.25)+smooth(u,.73,.85)),brass,32,3,
-      ([x,h,z])=>[x,h+.107*x+3*sin(.07*z),z]);
-    const skirt=bone('faldón',hip,[0,y,depth]);
-    const clothLength=bull?94:82;
-    const edgeWidth=bull?42:32;
-    const panel=(t,w,z)=>[0,y+6-clothLength*t,depth+z,edgeWidth*w,7];
-    loft('y',[panel(0,.84,3),panel(.19,1,8),panel(.52,.96,15),
-      panel(.71,.91,18),panel(.82,.63,20),panel(1,.04,24)],skirt,
-      // Coordenadas locales para bordar el motivo sin depender del detalle de la malla.
-      ([x,h])=>[(x-.12*(y-h))*255/edgeWidth,(y+6-h)*255/clothLength,bull?255:0],
-      embroidery,24,3,([x,h,z])=>[x+.12*(y-h),h,z-abs(x)*.23+2*cos(x*.17)]);
-    jewel(mesh,hip,[0,y+7,depth+10],21,22,gem);
-    const tufts=[];
-    for(const d of sides) {
-      const mane=bone('melena '+d,chest,[d*36,y+113,5]);
-      tufts.push(mane);
-      const k=bull?1.32:1;
-      const tuft=(x,h,z,w)=>[x*d*k,y+h,z*k,w*k,w*.53*k];
-      for(let i=0;i<3;i++) {
-        const path=[tuft(12+12*i,129,23-i*7,9),tuft(17+15*i,110,38-i*9,25),
-          tuft(22+17*i,84+i*12,43-i*8,21),tuft(24+26*i,61+i*14,45-i*6,11),
-          tuft(12+(35+age*4)*i,39+19*i,42-i*6,.15)];
-        tube(path,[0,0,1],mane,(_,u)=>bull?blend(ink,sable,u):blend(sand,pearl,u),0,16,3);
-      }
-      if(bull || d<0) shoulder(mesh,r,d);
-    }
-    // El cuello de tela envuelve la unión de la cabeza y el tronco.
-    const collar=(h,a,b)=>[0,y+h,9,a*(bull?1.44:1),b*(bull?1.23:1)];
-    loft('y',[collar(105,41,38),collar(115,66,55),collar(126,65,58),
-      collar(130,61,55),collar(139,63,53),collar(147,53,43),collar(148,29,25)],chest,
-      (p,u,a)=>blend(weave(p,u,a),bright,.46*sin(u*PI*2)**2),cloth,32,3,
-      ([x,h,z])=>[x,h+.13*x-.37*Math.max(0,z-13),z]);
-    jewel(mesh,chest,[-25,y+104,bull?76:62],14,18,gem,-.38);
-    let scarf,tip;
-    if(!bull) {
-      scarf=bone('pañuelo',chest,[0,y+131,-28]);
-      tip=bone('punta del pañuelo',scarf,[110,y+120,-89]);
-      for(let i=0;i<2;i++) {
-        const row=(x,h,z,a)=>[x*(1-.18*i),y+h-i*.31*x,z-i*13,a*(1-.24*i),4];
-        tube([row(0,128,-23,14),row(43,142,-60,23),row(92,117,-82,28),
-          row(135,104,-103,26),row(176,106,-108,24),row(196,99,-122,15),
-          row(217,107,-124,.1)],[0,0,1],t=>[scarf,tip,smooth(t,1.3,4.6)],
-          (_,u,a)=>{
-            const fold=.43+.19*sin(4*PI*u)+.27*sin(a*PI*2)-.16*i;
-            const trim=smooth(u,.68,.74)*smooth(u,.819,.76);
-            return blend(blend(dark,bright,fold),gold,trim);
-          },cloth,14,5);
-      }
-    }
-    return (s,fold,bend)=>{
-      skirt.rotate(-fold*1.31-s.weight*.13);
-      tufts.forEach((b,i)=>b.rotate(-bend-.24*s.tuck,0,(i?1:-1)*.056*s.breath));
-      const wind=sin(s.t*2.35);
-      scarf?.rotate(-bend*.65+.08*wind,.17*wind+s.turn*.18+(s.combat?1.17:0),
-        -.195+.29*s.weight+.066*fold);
-      tip?.rotate(.08*wind,.23*sin(s.t*2.35-.89),.17*sin(s.t*2.35-.63)+.35*s.drive);
+  function neckFur(mesh,r) {
+    const {bone,loft,blend,smooth}=mesh;
+    const {y,bull,age,coat,chest,neck}=r;
+    const k=bull?1.39:1;
+    const bark=blend([104,55,39],[46,35,39],age);
+    const rust=blend([176,88,48],[117,60,42],age);
+    const honey=[sable,coat,sand], dark=[ink,bark,rust];
+    const pale=bull?[ink,blend(bark,rust,.38),blend(bark,rust,.69)]:[[207,137,77],cream,pearl];
+    const outer=bull?[ink,blend(coat,bark,.65),blend(bark,rust,.57)]:honey;
+    const base=(h,z,w,d)=>[0,y+h,z,w*k,d*k];
+    const tuft=(parent,origin,peak,end,w,h,palette=pale,guide)=>{
+      const point=([x,dy,z])=>[x*k,y+dy,z*k];
+      tuftMesh(mesh,parent,point(origin),point(peak),point(end),w*k,h*k,palette,guide);
     };
+    // La piel del cuello cubre la unión aun al bajar la cabeza.
+    loft('y',[base(74,5,39,34),base(107,5,61,46),base(126,4,55,44),
+      base(152,10,46,36),base(176,17,29,25),base(191,19,15,12)],
+      t=>[chest,neck,smooth(t,1.8,4.4)],([x,h,z])=>{
+        const bib=smooth(z,0,30*k)*smooth(abs(x),57*k,21*k);
+        return blend(bull?bark:coat,pale[1],bib);
+      },0,26,3);
+    const manes=[];
+    for(const d of sides) {
+      const mane=bone('melena '+d,chest,[36*k*d,y+119,7]);
+      manes.push(mane);
+      // Las capas nacen en la cruz y se abren hacia atrás. Crecen con la edad.
+      const fan=(from,bend,to,w,h,palette,normal=[0,0,1])=>{
+        const side=([x,dy,z])=>[x*d,dy,z];
+        tuft(mane,side(from),side(bend),side(to),w,h,palette,side(normal));
+      };
+      const reach=(bull?11:12)*age;
+      fan([12,139,-7],[35,144,-23],[62,123,-57-reach],27,19,outer,[0,1,0]);
+      fan([24,129,-17],[42,115,-39],[50,62,-57-reach],23,13,outer,[0,0,-1]);
+      fan([9,145,-15],[13,122,-42],[13,52+d*9,-59-reach],24,18,outer,[0,0,-1]);
+      fan([22,137,2],[49,129,-5],[86+reach,87,-37],20,28,outer);
+      fan([29,127,7],[56,113,10],[87+reach,75,-5],22,21,outer);
+      fan([35,142,8],[54,129,12],[88+reach,106,11],12,14,outer);
+      fan([12,144,-11],[32,126,-42],[51,84,-58-reach],11,10,outer,[0,0,-1]);
+      fan([10,143,-11],[15,111,-54],[29,68,-60-reach],13,9,outer,[0,0,-1]);
+      fan([10,146,-9],[29,155,-29],[48,149,-57-reach],12,14,outer,[0,1,0]);
+      fan([19,134,3],[47,143,3],[78+reach,120,-16],15,15,outer);
+      if(bull) {
+        fan([28,136,-11],[51,147,-21],[75+reach,112,-62],16,18,dark,[0,1,0]);
+        fan([29,127,-9],[56,131,-25],[71+reach,63,-42],20,22,dark);
+        fan([19,121,16],[47,117,30],[80,90,22],22,13,pale);
+        fan([21,98,17],[45,101,28],[69,69,34],17,14,dark);
+      }
+    }
+    // Remolino del pecho. Las dos hileras se intercalan y sus puntas
+    // se acortan hacia los lados para dejar ver los brazos en guardia.
+    tuft(chest,[0,120,21],[0,95,49],[-3,13,39],29,15);
+    for(const d of sides) {
+      const fan=(a,b,c,w,h,palette=pale)=>{
+        const side=([x,dy,z])=>[x*d,dy,z];
+        tuft(chest,side(a),side(b),side(c),w,h,palette);
+      };
+      fan([28,122,16],[43,104,34],[59,71,35],18,12,outer);
+      fan([18,124,27],[32,99,44],[40,50+9*d,45],20,11);
+      fan([5,113,30],[17,88,54],[14-7*d,34+9*d,51],18,10);
+      fan([15,137,17],[36,123,36],[55,95,42],16,10);
+      fan([6,138,20],[23,111,50],[33-d*4,74+d*6,59],17,11);
+      fan([2,132,27],[11,115,55],[13+d*8,68+d*6,63],14,9);
+      fan([24,127,17],[42,113,42],[66,83,41],11,9);
+      fan([21,124,39],[37,103,50],[39,69+7*d,54],10,7);
+      fan([11,102,40],[19,87,56],[14-4*d,53+7*d,65],9,7);
+      fan([4,118,40],[13,103,61],[7+d*6,72+d*8,68],8,5);
+    }
+    tuft(chest,[-4,137,35],[0,117,57],[-7,86,69],12,7);
+    return (s,bend)=>{
+      const wind=s.environment?.wind||0;
+      manes.forEach((b,i)=>{
+        const d=i?1:-1;
+        b.rotate(-bend-.24*s.tuck+.037*s.weight*sin(s.phase*4*PI+d),.037*s.shake,
+          d*(.047*s.breath+.08*s.prick+.046*wind*cos(s.t*2.35+d)));
+      });
+    };
+  }
+
+  // Los mechones del brazo comparten los huesos de la piel.
+  function limbFur(mesh,r,d,upper,lower,a,b,width) {
+    const {age,bull,coat}=r;
+    const shades=bull?[ink,coat,mesh.blend(coat,[154,74,42],.39)]:[sable,coat,sand];
+    const dark=bull?[ink,mesh.blend(ink,coat,.52),coat]:[sable,seal,sable];
+    const map=(point,origin)=>[origin[0]+point[0]*d*width,origin[1]+point[1]*width,origin[2]+point[2]*width];
+    const tuft=(bone,from,center,end,w,h,color,guide)=>{
+      const pos=pt=>map(pt,bone===upper?a:b);
+      tuftMesh(mesh,bone,pos(from),pos(center),pos(end),w*width,h*width,color,guide);
+    };
+    tuft(upper,[.07,.26,-.33],[.77,-.21,-.57],[1.5,-.87,-1.23],.63,.43,shades);
+    tuft(upper,[.44,.02,.1],[1.06,-.4,.01],[1.7,-1.19,-.17],.55,.61,shades);
+    tuft(upper,[.11,-.03,.44],[.64,-.42,.84],[1.44,-1.13,.77],.6,.47,shades);
+    tuft(upper,[.18,.39,.39],[.78,.44,.49],[1.59,-.3,.52],.49,.42,shades);
+    tuft(upper,[.35,.2,.13],[1.12,-.09,.28],[1.75,-.53,.1],.43,.46,shades);
+    const back=[d,0,0];
+    const length=.28*age;
+    tuft(lower,[0,0,.68],[.21,.46,-.36],[.26,.49,-1.36-length],.69,.55,shades,back);
+    tuft(lower,[.18,-.21,.43],[.76,-.07,-.32],[1.09,-.3,-1.27-length],.6,.47,dark,back);
+    tuft(lower,[.36,-.46,.92],[1.12,-.57,.14],[1.4,-.01,-.84],.61,.39,shades,back);
+    tuft(lower,[.13,.14,1.21],[.48,.57,.53],[.89,.83,-.47],.5,.37,shades,back);
   }
 
   function tail(mesh,r) {
@@ -594,6 +592,28 @@
     ];
     tube(path.map(p=>[...p,p[3]]),[0,1,0],t=>t>=4?[tip]:[base,tip,smooth(t,2,4)],
       (_,u,a)=>blend(coat,seal,smooth(u+.026*sin(a*12*PI),.59,.66)),0,20,4);
+    // El penacho se peina desde el hueso terminal. Las puntas rompen
+    // el perfil de la cola sin alargar la corta cola del lince.
+    const tipLock=(a,b,c,w,h,tones,normal)=>{
+      const offset=pt=>v.add([],end,pt);
+      tuftMesh(mesh,tip,offset(a),offset(b),offset(c),w,h,tones,normal);
+    };
+    const hair=[seal,ink,sable];
+    if(bull) {
+      for(let i=-1;i<=1;i++) {
+        const x=i*7;
+        tipLock([-3,1,x],[-29,6-i*5,x*2],[-68+7*i,-3-8*i,14+23*i],11,8,hair,[0,1,0]);
+        tipLock([-10,0,x],[-34,-4,x*2],[-63-9*i,-10+4*i,14+19*i],10,9,hair,[0,1,0]);
+      }
+    } else {
+      for(const d of sides) {
+        const normal=[0,0,d];
+        tipLock([-13,-4,d*8],[5,4,d*21],[18,30,d*30+6],14,7,[coat,sable,seal],normal);
+        tipLock([4,8,d*8],[26,22,d*18+6],[36,54,d*15+11],15,9,hair,normal);
+        tipLock([9,12,d*8],[38,27,d*10+12],[49,47,d*12+16],12,8,hair,normal);
+        tipLock([-6,7,d*5],[9,27,d*7+6],[16,49,d*12+16],11,7,hair,normal);
+      }
+    }
     return (s,fold)=>{
       const swing=.32*sin(s.t*2.15)+.15*sin(s.t*4.53)+.138*s.pet*sin(s.t*8)-.25*s.drive;
       if(!bull) {
@@ -622,12 +642,12 @@
     const chest=bone('tórax',spine,[0,y+87,0]);
     const neck=bone('cuello',chest,[0,y+125,10]);
     const head=bone('cráneo',neck,[0,y+(bull?192:187),bull?33:22]);
-    const r={bull,age,y,coat,hip,spine,chest};
+    const r={bull,age,y,coat,hip,spine,chest,neck};
     const legs=sides.map(d=>leg(mesh,r,d));
     body(mesh,r,legs);
     const arms=sides.map(d=>arm(mesh,r,d));
     const animateFace=(bull?bullHead:lynx)(mesh,head,age,coat);
-    const costume=wardrobe(mesh,r);
+    const mane=neckFur(mesh,r);
     const animateTail=tail(mesh,r);
     return mesh.finish(s=>{
       const cycle=s.phase*2*PI;
@@ -638,7 +658,7 @@
         bull?47:39,fold)+s.breath*2.54;
       const twist=s.shoulders+.13*s.turn+s.dir*(.26*s.windup-.35*s.drive);
       const bite=bull || s.special ? 0 : s.drive;
-      const bend=.065+.084*s.ready+.213*s.investigate+.11*s.guard-.112*s.hit+
+      const bend=.055+.084*s.ready+.213*s.investigate+.11*s.guard-.112*s.hit+
         (bull?.51:.17)*s.drive+.12*s.windup+.66*s.tuck+.11*s.pet+.017*s.breath+.21*bite;
       hip.rotate(0,s.hips,-.039*s.hindLoad,[sway,high-y,-(39+9*s.rest)*fold-8*s.windup+15*s.drive]);
       spine.rotate(.54*bend,.39*(twist-s.hips),.073*s.dodge+.032*s.hindLoad);
@@ -664,7 +684,7 @@
       if(s.special && bull) s.attackPoint=head.at([0,y+260,77]);
       legs.forEach((leg,i)=>leg.pose(s,s.feet[i],fold));
       arms.forEach(animate=>animate(s,fold,cycle));
-      costume(s,fold,bend);
+      mane(s,bend);
       animateTail(s,fold);
     });
   };

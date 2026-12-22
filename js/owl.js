@@ -3,56 +3,67 @@
   const {quat:q}=glMatrix;
   const sides=[-1,1];
   const walnut=[43,50,73],cream=[255,233,188],ice=[142,188,198];
-  const deep=[20,56,69], teal=[34,85,101], bronze=[149,84,38], gold=[235,184,93];
-  const sky=[89,204,241], midnight=[24,34,56];
+  const sand=[197,129,66],ivory=[255,243,210],night=[32,41,62];
 
-  // La gola queda anclada al esternón. La abertura alta deja girar
-  // el disco facial sin arrastrar la capa ni el broche de la garganta.
-  function mantle(mesh,body,y,age) {
-    const {loft,tube,smooth,blend}=mesh;
-    const row=(dy,z,w,r)=>[0,y+dy,z,w,r];
-    function drape([x,h,z]) {
-      const drop=smooth(z,12,107)*(1-abs(x)/152)*smooth(h-y,114,42);
-      const back=smooth(z,-12,-81);
-      const point=back*(1-abs(x)/126)*smooth(h-y,74,23);
-      return [x,h-47*drop-9*back-(28+24*age)*point,z-11*point];
+  // El raquis nace oscuro y se estrecha entre las barbas claras. El color
+  // pertenece a los vértices para conservar la marca al plegarse el ala.
+  function plume(mesh,attach,guide,path,base,tip,streak=.45) {
+    const {tube,smooth,blend}=mesh;
+    tube(path.map(([x,y,z,w])=>[x,y,z,w,w*.42]),guide,attach,(_,u,a)=>{
+      const x=abs(cos(2*PI*a)), t=u+.11*x;
+      const barb=blend(base,tip,smooth(t,.23,.88));
+      const shaft=smooth(x,.46,.04)*smooth(u,.21,.56)*smooth(u,.96,.58);
+      return blend(barb,walnut,shaft*streak);
+    },0,16,3);
+  }
+
+  function ruff(mesh,body,y,age,coat) {
+    const {bone,blend,smooth}=mesh;
+    const fluff=bone('plumón',body,[0,y+77,0]);
+    const roots=t=>[body,fluff,smooth(t,.4,2.6)];
+    const reach=age*10;
+    const down=blend(cream,sand,.48);
+    // Las plumas de la espalda resbalan por los lados de la cola.
+    for(let i=-2;i<=2;i++) {
+      const n=abs(i), z=-95+n*n*5;
+      plume(mesh,roots,[0,0,1],[
+        [i*17,y+102,-59,12],[i*26,y+58,z+2,28],
+        [i*31,y-2+n*5,z-5,24],[i*40,y-66+n*17,z-24,.3]
+      ],coat,blend(ice,coat,.54));
     }
-    loft('y',[row(-19,0,66,59),row(13,0,101,95),row(21,3,111,105),row(28,5,112,109),
-      row(50,5,114,114),row(66,4,116,112),row(76,4,113,109),row(93,4,105,104),
-      row(100+15*age,6,96,98),row(120+20*age,9,50,54)],body,(p,u,a)=>{
-        const fold=cos(a*PI*8+u*2);
-        const fabric=blend(deep,teal,.54+.31*fold-.36*cos(u*PI*9));
-        const edge=smooth(u,.138,.212)*smooth(u,.308,.248);
-        return blend(fabric,blend(bronze,gold,smooth(u,.152,.236)),edge);
-      },0,48,4,drape);
 
-    // La insignia de la espalda sigue la caída de la tela en las tres tallas.
-    loft('y',[row(41,-108,.1,.1),row(54,-109,12,4),row(68,-108,10,4),
-      row(85,-104,.1,.1)],body,(_,u)=>blend(teal,ice,u),0,8,3,drape);
+    // Los flancos azules enmarcan el pecho cálido. Las puntas libres
+    // se separan de la pechuga al final de cada hilera.
     for(const d of sides) {
-      const wing=(x,h,z,w,t)=>[x*d,y+h,z,w,t];
-      loft('y',[wing(3,34,-106,.1,.1),wing(19,43,-107,8,4),
-        wing(32,54,-105,10,4),wing(48,68,-98,.1,.1)],body,
-        (_,u)=>blend(bronze,gold,smooth(u,.1,.8)),0,8,3,drape);
+      const row=(x,h,z,w)=>[d*x,y+h,z,w];
+      plume(mesh,roots,[d*.81,0,.59],[
+        row(43,105,24,9),row(76,82,67,30),row(94,59,61,24),row(119,28,43,.3)
+      ],walnut,ice);
+      plume(mesh,roots,[d*.57,0,.82],[
+        row(48,98,40,14),row(62,75,92,25),row(84,46,87,24),row(111,22,72,.3)
+      ],coat,ice);
+      plume(mesh,roots,[d*.39,0,.92],[
+        row(28,91,49,12),row(54,63,94,30),row(65,24,90,25),row(84,-9-reach*.54,77,.3)
+      ],walnut,blend(ice,cream,.46));
+      plume(mesh,roots,[0,0,1],[
+        row(4,84,59,16),row(28,38,103,23),row(40,5,100,23),row(57,-19-reach,84,.3)
+      ],down,ivory,.52);
     }
-
-    // Dos hojas de metal reúnen los pliegues en una piedra azul tallada.
-    for(const d of sides) {
-      const curve=(x,h,z,w,t)=>[x*d,y+h,z,w,t];
-      tube([curve(7,3,116,3,3),curve(22,9,117,7,6),curve(47,22,108,9,7),
-        curve(72,42,94,7,5),curve(87,58,77,.18,.18)],[0,0,1],body,
-        (_,u,a)=>blend(bronze,gold,.5+.51*d*cos(2*PI*a)+.24*sin(PI*u)),7,16,3);
-      if(age>.3) tube([curve(11,12,115,3,2),curve(24,22,116,7,4),
-        curve(38,35,111,6,4),curve(46,53,102,.14,.14)],[0,0,1],body,
-        (_,u)=>blend(cream,gold,u),7,16,3);
+    plume(mesh,roots,[0,0,1],[
+      [0,y+69,81,15],[0,y+36,109,29],[0,y-4,106,26],[0,y-35-reach,81,.3]
+    ],down,ivory,.52);
+    for(let i=-2;i<=2;i++) {
+      const n=abs(i);
+      plume(mesh,roots,[0,0,1],[
+        [10*i,y+110,61,10],[22*i,y+76+n*3,111-n*n*2,29],
+        [29*i,y+52+n*4,117-n*n*4,20],[42*i,y+8+n*14,123-n*n*6,.3]
+      ],n<2?down:coat,n<2?ivory:ice,n<2?.58:.43);
     }
-    const size=.84+.16*age;
-    const cut=(h,z,w,r)=>row(h*size,z,w*size,r);
-    loft('y',[cut(-36,100,.12,.12),cut(-9,114,19,12),cut(5,117,24,13),
-      cut(25,116,14,11),cut(42,109,.12,.12)],body,
-      (p,u)=>blend(bronze,[255,210,120],.33+.36*u-.026*p[0]),7,12,3);
-    loft('y',[cut(-25,116,.12,.12),cut(4,131,15,10),cut(32,120,.12,.12)],body,
-      (p,u)=>blend([14,71,150],sky,.12+.95*u-p[0]*.034),7,8,1);
+    // La raíz queda fija mientras la parte libre se ahueca al respirar.
+    return s=>{
+      const lift=.018*s.breath+.048*s.ruffle+.032*s.listen-.026*s.spread;
+      fluff.rotate(0,0,0,undefined,[1+lift,1,1+lift]);
+    };
   }
 
   // El eje local X recorre el ala desplegada. En reposo el hombro la lleva
@@ -75,32 +86,21 @@
     loft('x',[row(-31,0,0,.2,.2),row(-15,0,-1,48,25),row(23,9,-3,75,31),
       row(63,13,-2,79,31),row(101,14,2,68,30),row(145,9,10,52,22),
       row(187,3,16,30,13),row(212,1,18,.2,.2)],attach,
-      p=>blend(leading,walnut,smooth(abs(p[0]),118,217)*.74),8,36,5);
-    // La hombrera gira con la raíz del ala. Su borde libre termina antes
-    // del codo y sigue la dirección de las coberteras al abrir el abanico.
-    const span=age*19;
-    function guard(offset,raise,layer) {
-      loft('x',[row(-39,9,-2,8,5),row(-18,10,-1,60,27),row(4,12,1,80,31),
-        row(20+offset*.77,15,0,84,33),row(32+offset,18,-2,86,35),
-        row(40+offset,19,-4,87,37),row(43+offset,16,-4,82,29),row(46+offset,11,-4,57,15)],
-        attach,(_,u,a)=>{
-          const ridge=.5+.5*cos(a*PI*8);
-          const lacquer=blend(midnight,teal,.27+.45*ridge+.18*layer);
-          const rim=blend(bronze,gold,.52+.31*ridge+.18*sin(a*PI*2));
-          const band=smooth(u,.552,.624)*smooth(u,.81,.76);
-          return blend(lacquer,rim,band);
-        },7,24,3,([x,h,z],t)=>{
-          const point=smooth(t,1.8,5)*smooth(abs(z-26),81,0);
-          return [x+d*point*(22+age*7),h+raise,z];
-        });
+      p=>blend(leading,walnut,smooth(abs(p[0]),118,217)*.74),8,32,4);
+    // Dos hileras de coberteras siguen la curvatura del borde del ala.
+    // El mismo reparto de pesos une plumas, húmero y cúbito en vuelo.
+    for(let i=-2;i<=2;i++) {
+      const n=abs(i), z=i*27, h=39-4*n*n;
+      const quill=(x,v,b,w)=>pos(x,h+v,z+b).concat(w);
+      plume(mesh,attach,[0,1,0],[
+        quill(3,-23,0,12),quill(28,2,2,24),quill(59,3,-3,23),
+        quill(109+age*12-n*9,-3,-11,.3)
+      ],leading,blend(ice,coat,.39),.52);
+      plume(mesh,attach,[0,1,0],[
+        quill(-31,-36,0,7),quill(-4,-7,7,23),quill(26,12,8,21),
+        quill(63-n*4,7,-4,.3)
+      ],walnut,n===1?blend(cream,ice,.48):ice,.55);
     }
-    guard(span,0,0);
-    if(age===1) guard(-9,10,1);
-    // Hoja esmaltada, sobre la placa exterior, visible incluso de perfil.
-    const rise=age===1?10:0, edge=age===1?39:45+span;
-    loft('x',[row(-5,39+rise,5,.3,.3),row(10,45+rise,5,16,5),
-      row(22,47+rise,5,14,5),row(edge,50+rise,5,.2,.2)],attach,
-      (p,u,a)=>blend(teal,ice,.28+.44*cos(a*PI*2)+u*.28),7,8,3);
     function feather(start,end,width,base,tip,stripe) {
       const rows=[0,.24,.55,.819,.947,1].map((u,i)=>{
         const x=start[0]+u*(end[0]-start[0]);
@@ -115,7 +115,7 @@
         if(stripe) shade=blend(shade,ice,.68*smooth(t,.545,.649)*smooth(t,.75,.698));
         const shaft=smooth(abs(cos(a*2*PI)),.21,.04);
         return blend(shade,cream,.19*shaft+.28*smooth(u,.874,.937));
-      },0,14,3);
+      },0,16,3);
     }
     // El borde de las coberteras cubre las raíces de las primarias.
     for(let i=0;i<8;i++) {
@@ -167,9 +167,9 @@
         const hue=blend([255,191,67],[217,128,34],smooth(t,.18,.51));
         const edge=blend(walnut,[98,103,143],smooth(cos(a*2*PI),.45,.95));
         return blend(hue,edge,smooth(t,.444,.586));
-      },7,25,5);
+      },0,24,4);
     tube([row(-36,108,11,7),row(-42,124,11,11),row(-49,132,11,9),row(-61,139,.18,.18)],
-      [1,0,0],lower,[61,43,59],7,18,4);
+      [1,0,0],lower,[61,43,59],0,16,3);
     const crests=sides.map(d=>{
       const crest=bone('penacho '+d,head,pos(d*88,65,21));
       const tuft=(x,h,b,a,r)=>pos(x*d,h,b).concat(a*scale,r*scale);
@@ -180,10 +180,15 @@
         [0,0,1],head,(_,u,a)=>{
           const base=blend([189,119,63],cream,.66+.35*cos(a*PI*2)*d);
           return blend(base,[255,246,209],smooth(u,.52,.83));
-        },0,16,4);
-      tube([tuft(86,-26,64,10,11),tuft(114,-43,59,20,24),tuft(132,-65,38,19,21),
-        tuft(167,-104,-11,.16,.16)],[0,0,1],head,
-        (_,u)=>blend(walnut,ice,smooth(u,.29,.86)),0,16,4);
+        },0,16,3);
+      for(let i=0;i<2;i++) {
+        const shift=i*22, depth=i*16;
+        const arc=(x,h,b,a)=>pos(x*d,h+shift,b-depth).concat(a*scale);
+        plume(mesh,head,[.59*d,0,.81],[
+          arc(70,-24,67,10),arc(113,-48,66,21),arc(137,-76,53,19),
+          arc(157+i*12,-115+i*11,25,.2)
+        ],walnut,i?ice:blend(cream,ice,.59),.31);
+      }
       for(let i=0;i<(age===1?3:2);i++) {
         const rise=34*age-36*i;
         const span=age*26+i*15;
@@ -196,7 +201,7 @@
             const band=smooth(sin(a*PI*2),.52+u*.36,.76+u*.22)*smooth(edge,.873,.69);
             const gold=blend(cream,[198,112,54],smooth(u,.34,.71));
             return blend(down,i?ice:gold,band);
-          },0,22,5);
+          },0,20,4);
       }
       return s=>crest.rotate(-s.listen*.15,0,-d*(.023+.26*s.tuck+.16*s.pet+.144*s.listen));
     });
@@ -213,24 +218,30 @@
     const x=d*52, ankle=bone('tarso '+d,root,[x,88,-2]);
     const toes=bone('garra '+d,ankle,[x,19,15]);
     const ochre=[224,138,39];
-    // Calzas de pluma sobre el tarso. Los dedos cierran hacia dentro en vuelo.
-    loft('y',[[x,15,12,10,9],[x,25,11,16,18],[x,48,3,19,18],[x,58,1,29,25],
+    // Plumón del tarso y tres dedos prensiles. Las puntas de las plumas
+    // dejan visibles los nudillos también al recoger los pies en vuelo.
+    loft('y',[[x,15,12,10,9],[x,25,11,16,18],[x,46,3,21,19],[x,58,1,29,25],
       [x,75,-5,32,31],[x,91,-12,28,21],[x,115,-13,.1,.1]],ankle,
-      (_,u)=>blend(ochre,cream,smooth(u,.291,.37)),0,22,4);
-    loft('y',[[x,32,8,16,16],[x,36,8,21,22],[x,50,4,25,24],
-      [x,58,1,31,27],[x,66,-2,31,30]],ankle,
-      (p,u)=>blend(deep,gold,Math.max(smooth(u,.43,.21),smooth(u,.58,.74))),7,16,3);
+      (_,u)=>blend(ochre,cream,smooth(u,.22,.33)),0,20,3);
+    for(let i=-1;i<=1;i++) {
+      const z=24-abs(i)*7;
+      plume(mesh,ankle,[i*.44,0,1],[
+        [x+i*10,93,0,7],[x+i*16,73,z,15],[x+i*19,54,z+4,12],
+        [x+i*25,33+abs(i)*6,z+7,.2]
+      ],[193,150,99],cream,.57);
+    }
     for(let i=-1;i<=1;i++) {
       const row=(z,y,a,b)=>[x+i*(13+.224*z),y,z+3-i*i*8,a,b];
-      loft('z',[row(-19,16,1,1),row(-7,15,11,14),row(15,14,13,14),
-        row(38,13,11,13),row(48,13,9,10),row(55,15,.2,.2)],toes,
-        (_,u)=>blend(ochre,[153,70,23],u**3),0,16,4);
+      loft('z',[row(-19,16,1,1),row(-7,15,11,13.5),row(15,14.4,13,14),
+        row(38,13.4,11,13),row(48,13,9,10),row(55,15,.2,.2)],toes,
+        (_,u)=>blend(ochre,[153,70,23],u**3),0,16,3);
       tube([row(41,15,6,6),row(51,16,9,9),row(61,14,7,6),
-        row(69,10,4,4),row(74,1,.1,.1)],[1,0,0],toes,walnut,7,14,4);
+        row(69,10,4,4),row(74,1,.1,.1)],[1,0,0],toes,(_,u)=>blend(walnut,night,u),0,16,3);
     }
     return s=>{
       const u=s.spread*(1-.96*s.guard);
-      ankle.rotate(1.279*u,0,0,[0,38*u+31*sin(u*PI),-33*u]);
+      // Al replegar los dedos, las uñas despegan antes de girar bajo el vientre.
+      ankle.rotate(1.279*u,0,0,[0,38*u+35*sin(u*PI),-33*u]);
       toes.rotate(1.055*u);
       if(s.environment) (s.talons??=[])[d===-1?0:1]=toes.at([x,0,23]);
     };
@@ -247,13 +258,13 @@
     const tail=bone('rectrices',body,[0,124,-77]);
     const coat=blend([95,123,150],[58,78,107],age);
     loft('y',[[0,56,-28,1,1],[0,69,-27,47,43],[0,85,-22,68,64],
-      [0,119,-15,83,75],[0,y,1,97,96],[0,y+54,9,105,98],
+      [0,119,-15,83,75],[0,y,4,97,97],[0,y+54,9,105,100],
       [0,h-30,18,79,73],[0,h+21,25,1,1]],t=>[body,neck,smooth(t,5,7)],
       p=>{
-        const pale=smooth(p[2],-18,39)*smooth(abs(p[0]),106,76);
+        const pale=smooth(p[2],-18,39)*smooth(abs(p[0])+.41*(p[1]-y),102,56);
         return blend(coat,cream,pale);
-      },4,48,5);
-    mantle(mesh,body,y,age);
+      },4,44,4);
+    const animateRuff=ruff(mesh,body,y,age,coat);
     for(let i=-2;i<=2;i++) {
       const z=abs(i)*9;
       tube([[i*9,151,-47,22,10],[i*16,119,-93,25,11],[i*20,89,-146+z,24,10],
@@ -261,7 +272,7 @@
         [0,1,0],(_,p)=>[body,tail,smooth(p[2],-61,-132)],(_,u)=>{
           const band=smooth(u,.39,.5)*smooth(u,.66,.54);
           return blend(walnut,ice,band);
-        },0,14,3);
+        },0,16,3);
     }
     const animateHead=owlFace(mesh,head,age,coat);
     const wings=sides.map(d=>wing(mesh,body,d,y+59,age,coat));
@@ -281,6 +292,7 @@
       head.rotate(gaze-.067,turn+.117*s.strike+s.shake*.2,tilt,[0,0,18*peck]);
       s.face=head.at();
       animateHead(s);
+      animateRuff(s);
       tail.rotate(-.43*u+.036*sin(3*s.t)+.384*s.tuck,0,.083*sin(s.t)+.18*s.ruffle);
       feet.forEach(fn=>fn(s));
       wings.forEach(fn=>fn(s,pitch));

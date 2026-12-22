@@ -69,7 +69,7 @@
   const mound=(x,y,w,h)=>exp(-((x/w)**2+(y/h)**2));
 
   IB.animalMesh=()=>{
-    const rig=skeleton(), data=[], indices=[], coarse=[];
+    const rig=skeleton(), data=[], indices=[], coarse=[], locks=[];
     // Posición, normal, pigmento sRGB, material y pesos de piel.
     function vertex(p,n,col,id,joints) {
       const [a,b=a,w=0]=joints;
@@ -114,7 +114,10 @@
         }
       }
       join(indices,1,1);
-      join(coarse,steps>=16?2:1,subdiv>=3?2:1);
+      // En el pelo largo el segundo nivel mantiene raíz, cresta y punta.
+      const lock=id===2;
+      if(lock) locks.push({start,rings,steps});
+      join(coarse,steps>=16||lock?2:1,subdiv>=3||lock?2:1);
     }
     // Dos pasadas de Catmull-Clark. Las caras de la primera pasada
     // reutilizan las posiciones finales cuando baja el nivel de detalle.
@@ -209,7 +212,18 @@
     function finish(animate) {
       const vertices=new Float32Array(data);
       const Format=vertices.length/13<=65535?Uint16Array:Uint32Array;
-      return {...rig,vertices,indices:new Format(indices),coarse:new Format(coarse),animate};
+      // Coordenadas de peinado. El coseno dobla la textura por los
+      // dos filos del mechón para evitar una costura. Dos bytes por
+      // vértice, sólo en modelos que tengan pelo largo.
+      const comb=locks.length ? new Uint8Array(vertices.length/13*2) : null;
+      for(const {start,rings,steps} of locks) {
+        for(let j=0;j<=rings;j++) for(let i=0;i<steps;i++) {
+          const k=2*(start+j*steps+i);
+          comb[k]=Math.round(127.5*(1+cos(2*PI*i/steps)));
+          comb[k+1]=Math.round(255*j/rings);
+        }
+      }
+      return {...rig,vertices,comb,indices:new Format(indices),coarse:new Format(coarse),animate};
     }
     return {...rig,loft,subdivision,oval,tube,portrait,finish,mix,blend,smooth,mound};
   };
