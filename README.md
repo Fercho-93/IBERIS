@@ -3,11 +3,17 @@
 Juego de mascotas virtuales basadas en la fauna ibérica: **cuida** a tu criatura, **entrénala** con minijuegos y
 **combate en tiempo real** contra las criaturas de otras personas. Objetivo: app móvil para Google Play y App Store.
 
-[Jugar en GitHub Pages](https://fercho-93.github.io/IBERIS/) · [Ver todas las evoluciones](https://fercho-93.github.io/IBERIS/#evoluciones)
+[Jugar en GitHub Pages](https://fercho-93.github.io/IBERIS/) · [Ver todas las evoluciones](https://fercho-93.github.io/IBERIS/#evoluciones) · [Explorar los hábitats](https://fercho-93.github.io/IBERIS/#habitat)
 
 La criatura pasa a joven en el nivel 5 y a adulta en el 10. El atributo que más entrenes influye en el color de su pelaje o plumaje.
 Toca la barra de vínculo para ver su carácter, su actividad favorita y las tres etapas. El álbum permite probar posturas sin alterar la partida.
 En GitHub Pages puedes practicar contra la máquina. Las salas online requieren configurar un servidor de combate accesible por HTTPS.
+
+## El paisaje
+
+Toca el suelo para guiar al animal o toca su cuerpo para acariciarlo. Cuando está contento o tranquilo, explora por su cuenta. Si está triste, enfermo o dormido, descansa. El monte, la dehesa y el bosque cambian de luz según la hora local del dispositivo.
+
+En **Evoluciones → Explorar** puedes ver cualquier edad y alternar entre día, ocaso y noche sin cambiar tu partida. Con la opción de accesibilidad de reducir movimiento, el juego mantiene las ilustraciones estáticas.
 
 ## Cómo jugar
 

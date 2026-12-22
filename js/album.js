@@ -16,7 +16,11 @@
       <p>${next}</p></section>`;
   }
 
-  IB.album = (box, c) => {
+  IB.album = (box, c, explore = false) => {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    if (reduced.matches) explore = false;
+    const lights = { dia: 'Día', dorado: 'Ocaso', noche: 'Noche' };
+    let light = IB.daylight(new Date().getHours());
     let species = c?.especie || 'lince', stage = c ? IB.stage(c) : 'adulto', mood = 'normal';
     const switcher = (items, key) => `<div class="switcher">${Object.entries(items).map(([id, label]) =>
       `<button data-${key}="${id}">${label}</button>`).join('')}</div>`;
@@ -25,7 +29,11 @@
       ${switcher(Object.fromEntries(Object.entries(IB.SPECIES).map(([id, sp]) => [id, sp.nombre])), 'animal')}
       <div class="album-scene">
         <div class="album-actor"></div>
-        <button class="album-pose" aria-label="Cambiar postura"></button>
+        <div class="scene-controls">
+          <button class="album-roam">Explorar</button>
+          <button class="album-pose" aria-label="Cambiar postura"></button>
+          <button class="album-light" aria-label="Cambiar luz"></button>
+        </div>
       </div>
       ${switcher(Object.fromEntries(Object.entries(stages).map(([id, level]) =>
         [id, `${IB.STAGE_NAMES[id]}<small>Nv. ${level}</small>`])), 'age')}
@@ -33,7 +41,29 @@
     const actor = box.querySelector('.album-actor');
     const poseButton = box.querySelector('.album-pose');
 
+    const scene = box.querySelector('.album-scene');
+    const roam = box.querySelector('.album-roam');
+    const lighting = box.querySelector('.album-light');
+    function illuminate() {
+      scene.dataset.light = light;
+      lighting.textContent = lights[light] + ' ›';
+    }
+    lighting.onclick = () => {
+      const keys = Object.keys(lights);
+      light = keys[(keys.indexOf(light)+1)%keys.length];
+      illuminate();
+    };
+    illuminate();
+    roam.onclick = () => {
+      explore = !explore;
+      mood = 'normal';
+      draw();
+    };
     function draw() {
+      scene.dataset.explore = explore;
+      roam.setAttribute('aria-pressed',explore);
+      roam.textContent = explore ? 'Parar' : 'Explorar';
+      poseButton.hidden = explore && !reduced.matches;
       const companion = c?.especie === species ? c : null;
       const coat = companion && stage !== 'cria' ? IB.coat(companion) : 'natural';
       box.querySelector('.album-scene').style.backgroundImage = `url(${IB.scene(species)})`;
@@ -42,7 +72,7 @@
       actor.innerHTML = IB.sprite(species, mood, stage, companion);
       IB.animateSprite(actor, mood === 'feliz' ? 'jugar' : '');
       poseButton.textContent = poses[mood] + '  ›';
-      box.querySelector('.album-caption').textContent = coat === 'natural'
+      box.querySelector('.album-caption').textContent = explore ? 'Toca el paisaje para indicar adónde ir. Cambia la luz para ver el entorno a distintas horas.' : coat === 'natural'
         ? 'Desde el nivel 5, el atributo más entrenado cambia el color de la criatura.'
         : `Tono ${IB.COATS[coat].toLowerCase()} por tu entrenamiento de ${IB.STAT_NAMES[coat].toLowerCase()}.`;
       box.querySelector('.album-bond').innerHTML = companion ? bondInfo(companion) :
@@ -51,6 +81,7 @@
     box.querySelectorAll('[data-animal]').forEach(b => b.onclick = () => { species = b.dataset.animal; draw(); });
     box.querySelectorAll('[data-age]').forEach(b => b.onclick = () => { stage = b.dataset.age; draw(); });
     poseButton.onclick = () => {
+      explore = false;
       const keys = Object.keys(poses);
       mood = keys[(keys.indexOf(mood) + 1) % keys.length];
       draw();

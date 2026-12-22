@@ -219,9 +219,14 @@
     if (!ctx) return;
     ctx.canvas.setAttribute('aria-hidden', 'true');
     const home = !!sprite.closest('#sprite-holder');
-    let last = -Infinity;
+    let last = -Infinity, habitat;
+    const scenic = home || !!sprite.closest('.album-scene');
     function frame(now) {
-      if (!sprite.isConnected) return;
+      if (!sprite.isConnected || reduced.matches) {
+        habitat?.destroy();
+        habitat = null;
+        if (!sprite.isConnected) return;
+      }
       // No repintar la mascota detrás de los minijuegos ni del combate.
       if (now - last >= 1000 / 30 - 1 && !document.hidden && !reduced.matches &&
           (!home || document.getElementById('overlay').classList.contains('hidden'))) {
@@ -230,7 +235,8 @@
           actor.parts = rig(img, actor.pose);
           if (!actor.parts) return;
         }
-        draw(ctx, actor, now);
+        if (scenic && !habitat) habitat = IB.habitat(sprite, actor);
+        if (!habitat?.frame(ctx, now, draw)) draw(ctx, actor, now);
         if (!ctx.canvas.isConnected) sprite.append(ctx.canvas);
       }
       requestAnimationFrame(frame);
@@ -260,8 +266,9 @@
     const actor = actors.get(holder.querySelector('.sprite'));
     if (!actor || reduced.matches) return;
     const rect = holder.getBoundingClientRect();
+    const facing = holder.dataset.facing === 'left' ? -1 : 1;
     actor.gaze = IB.clamp((event.clientY - rect.top) / rect.height * 2 - 1 +
-      (event.clientX - rect.left) / rect.width - .5, -1, 1);
+      facing * ((event.clientX - rect.left) / rect.width - .5), -1, 1);
     actor.until = performance.now() + 1000;
   };
 })();

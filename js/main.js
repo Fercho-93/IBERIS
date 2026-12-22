@@ -317,6 +317,7 @@
     if (C && IB.SPECIES[C.especie]) showGame();
     else { C = null; renderStart(); }
     if (location.hash === '#evoluciones') album();
+    if (location.hash === '#habitat') openOverlay(box => IB.album(box, C, true));
   }
 
   document.addEventListener('DOMContentLoaded', init);
