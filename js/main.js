@@ -93,7 +93,8 @@
     }
     holder.setAttribute('aria-label', C.durmiendo ? C.nombre + ' está durmiendo' : 'Acariciar a ' + C.nombre);
     holder.disabled = C.durmiendo;
-    const message = IB.moodText(C, mood);
+    const message = IB.careInvitation(C);
+    IB.valleyChanges($('#stage'), C);
     if ($('#bubble').textContent !== message) $('#bubble').textContent = message;
     $('#stage').className = 'stage ' + (C.durmiendo ? 'night' : '');
     $('#needs').innerHTML = NEEDS.map(([k, l]) => {
@@ -107,17 +108,15 @@
     if(persist) IB.save(C);
   }
 
-  function pet() {
+  function pet(event) {
     if (!C || C.durmiendo) return;
-    IB.tick(C);
-    const gain = IB.pet(C);
-    rewardBond('pet');
-    render();
-    IB.animateSprite($('#sprite-holder'), 'pet');
-    IB.haptic('light');
-    IB.audio.play('pet',{species:C.especie});
-    const sound = { lince: 'Ronronea', buho: 'Ulula suavemente', toro: 'Te acaricia con el hocico' };
-    toast(sound[C.especie] + (gain ? ' · +' + gain + ' de alegría' : ''));
+    const zone = event.petZone || event.currentTarget.dataset.stroke;
+    const result = careCommit('pet')({ zone });
+    if (result.ok) {
+      IB.animateSprite($('#sprite-holder'), 'pet');
+      IB.audio.play('pet', { species: C.especie });
+    }
+    toast(result.message);
   }
 
   function rewardBond(action) {
@@ -131,51 +130,36 @@
   }
 
   // ---------------- Cuidar ----------------
-  const ACTIONS = {
-    comer() {
-      if (C.nec.hambre > 95) return toast('No tiene hambre ahora mismo.');
-      C.nec.hambre += 30; C.nec.higiene -= 4;
-      toast('¡Ñam, ñam!');
-      return true;
-    },
-    jugar() {
-      if (C.nec.energia < 10) return toast('Está demasiado cansado para jugar.');
-      C.nec.alegria += 25; C.nec.energia -= 10; C.nec.hambre -= 5;
-      IB.gainXP(C, 2);
-      toast('¡Qué divertido!');
-      return true;
-    },
-    lavar() {
-      C.nec.higiene += 45; C.nec.alegria -= 2;
-      toast('¡Limpito y reluciente!');
-      return true;
-    },
-    dormir() {
-      C.durmiendo = !C.durmiendo;
-      toast(C.durmiendo ? 'Buenas noches…' : '¡Buenos días!');
-      return true;
-    },
-    curar() {
-      C.nec.salud += 40; C.nec.alegria -= 5;
-      toast('Se encuentra mejor');
-      return true;
-    },
-  };
+  function careCommit(action) {
+    const session = action === 'pet' ? null : IB.careSession(C, action);
+    return details => {
+      const previousCost = IB.trainingCost(C);
+      // Cada pasada puede descubrir una zona. La alegría y el vínculo
+      // mantienen su propio intervalo, incluso al acariciar en el paisaje.
+      const result = (session || IB.careSession(C, action))(details);
+      if (result.ok && !result.replayed) {
+        if (IB.trainingCost(C) !== previousCost) trainingTip();
+        render();
+        IB.haptic(result.discovered || result.evolved ? 'success' : 'light');
+      }
+      return result;
+    };
+  }
 
-  function doAction(name) {
+  function doAction(action) {
     IB.tick(C);
-    if (C.durmiendo && name !== 'dormir') return toast(`${C.nombre} está durmiendo…`);
-    const previousStage = IB.stage(C);
-    const done = ACTIONS[name]();
-    if (done) rewardBond(name);
-    if (IB.stage(C) !== previousStage) toast(`¡${C.nombre} ha evolucionado a ${IB.STAGE_NAMES[IB.stage(C)]}!`);
-    IB.clampNeeds(C);
-    render();
-    if (done) {
-      IB.animateSprite($('#sprite-holder'), name === 'dormir' && !C.durmiendo ? 'despertar' : name);
-      IB.haptic('light');
-      IB.audio.play('care',{species:C.especie});
-    }
+    const reason = IB.careBlock(C, action);
+    if (reason) return toast(reason);
+    openOverlay(box => IB.careScene(box, C, action, careCommit(action), closeOverlay));
+  }
+
+  function errands() {
+    IB.tick(C);
+    if (C.durmiendo) return toast(C.nombre + ' está durmiendo…');
+    openOverlay(box => IB.errand(box, C, () => {
+      C.ultimaAventura = 'encargos';
+      render();
+    }, closeOverlay));
   }
 
   // ---------------- Overlay (minijuegos y combates) ----------------
@@ -262,6 +246,7 @@
     if (!g || blocked(IB.trainingCost(C))) return;
     const stageBefore = IB.stage(C);
     openOverlay((box) => IB.train(C, g, box, ({ gain, xp, ups, before, detail }) => {
+      C.ultimaAventura = 'entrenar';
       const bond = rewardBond('entrenar');
       const stars = '★'.repeat(gain) + '☆'.repeat(3 - gain);
       showResult(`${g.nombre}<span class="stars" aria-label="${gain} de 3 estrellas">${stars}</span>`, [
@@ -283,6 +268,7 @@
     const xp = win ? (online ? 15 : 10) + rival.nivel * 4 : online ? 6 : 4;
     if (win) C.victorias++; else C.derrotas++;
     const ups = IB.gainXP(C, xp);
+    C.ultimaAventura = 'combatir';
     const bond = rewardBond('combatir');
     showResult(win ? '¡Victoria!' : 'Derrota', [
       win ? `${IB.esc(C.nombre)} ha vencido a ${IB.esc(rival.nombre)}.` : `${IB.esc(rival.nombre)} ha sido más fuerte. ¡Entrena y vuelve a intentarlo!`,
@@ -346,8 +332,10 @@
         <label><input id="game-sound" type="checkbox">Efectos de sonido</label>
         <label id="haptics-row" hidden><input id="game-haptics" type="checkbox">Vibración</label>
       </fieldset>
+      <p class="version" id="version"></p>
       <button id="btn-reset" type="button" class="link">Reiniciar partida</button>
     </section>`;
+    $('#version').textContent = IB.CONFIG.version;
     const sound=$('#game-sound'), haptics=$('#game-haptics');
     sound.checked=IB.audio.enabled();
     sound.onchange=()=>{
@@ -399,14 +387,7 @@
     $('#btn-room').onclick = () => startOnline('create');
     $('#btn-join').onclick = () => startOnline('join', $('#room-code').value.trim().toUpperCase());
     $('#version-start').textContent = 'Versión ' + IB.CONFIG.version;
-    const [version,...metadata]=IB.CONFIG.version.split(' · ');
-    $('#version').textContent=version;
-    if(metadata.length) {
-      const release=document.createElement('span');
-      release.className='release-date';
-      release.textContent=' · '+metadata.join(' · ');
-      $('#version').append(release);
-    }
+    $('#errands').onclick = errands;
     $('#server-url').value = IB.serverUrl();
     $('#btn-server').onclick = () => {
       const v = $('#server-url').value.trim().replace(/\/+$/, '');

@@ -19,12 +19,13 @@ function node(props={}) {
 }
 
 function scene(species='lince',home=true,explore=true) {
-  let now=0,tick,actor,pose,motion,care=0;
+  let now=0,tick,actor,pose,motion,care=0,zone;
   const bounds=()=>({left:0,top:0,width:400,height:460});
   const stage=node({id:home?'stage':'',matches:()=>true,dataset:{explore:String(explore)},
     clientWidth:400,clientHeight:460,getBoundingClientRect:bounds});
   const holder=node({parentElement:stage,offsetWidth:220,offsetTop:180,offsetHeight:220,
-    style:{removeProperty:noop},dataset:{},contains:el=>el===holder,click:()=>care++,
+    style:{removeProperty:noop},dataset:{},contains:el=>el===holder,
+    click:event=>{care++;zone=event?.petZone || holder.dataset.stroke;},
     querySelector:()=>sprite});
   const sprite={parentElement:holder,isConnected:true,dataset:{species,mood:'normal',stage:'adulto'},
     closest:sel=>home?sel==='#sprite-holder':sel==='.album-scene',
@@ -63,9 +64,9 @@ function scene(species='lince',home=true,explore=true) {
       detail:1,stopPropagation(){this.stopped=true;}};
     if(type==='pointermove') IB.lookAt(holder,event);
     stage.fire(type,event);
-    if(type==='click' && !event.stopped && target===holder) holder.click();
+    if(type==='click' && !event.stopped && target===holder) holder.click(event);
   }
-  return {actor,motion,advance,send,holder,stage,window,document,get pose(){return pose;},get care(){return care;}};
+  return {actor,motion,advance,send,holder,stage,window,document,get pose(){return pose;},get care(){return care;},get zone(){return zone;}};
 }
 
 for(const name of ['lince','buho','toro']) {
@@ -87,6 +88,8 @@ for(const name of ['lince','buho','toro']) {
     send('pointerup',x,y+51);
     send('click',x,y+51);
     assert.equal(f.care,1);
+    assert.equal(f.zone,'body');
+    assert.equal(f.holder.dataset.stroke,undefined);
     assert.equal(actor.touching,false);
     advance();
     assert.ok(s.contact.body>.9);
@@ -119,6 +122,7 @@ test('un toque breve conserva su zona y la velocidad se mide por tiempo, no por 
   f.advance(1,15);
   assert.equal(f.care,1);
   assert.ok(f.motion.contact.crown>.3);
+  assert.equal(f.zone,'head');
   const speeds=[15,30,60].map(fps=>{
     const {send,advance,motion}=scene();
     send('pointerdown',175,280);

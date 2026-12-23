@@ -92,24 +92,43 @@
 
   IB.clampNeeds = (c) => NEED_KEYS.forEach((k) => (c.nec[k] = IB.clamp(c.nec[k])));
 
-  // Avanza el tiempo: las necesidades bajan poco a poco (también con el juego cerrado, máx. 24 h).
+  const SLEEP_DECAY = { hambre: 0.4, energia: -3, alegria: 0.2, higiene: 0.2 };
+  const CRITICAL = { hambre: 15, higiene: 15, energia: 10 };
+
+  // La salud cambia de ritmo al cruzar un umbral. Contar solo el tiempo
+  // efectivo a cada lado evita penalizar todo el descanso al volver a la app.
+  function advance(n, minutes, decay) {
+    if (minutes <= 0) return;
+    const ends = [minutes];
+    for (const key in CRITICAL) {
+      const crossing = (n[key] - CRITICAL[key]) / decay[key];
+      if (crossing > 0 && crossing < minutes) ends.push(crossing);
+    }
+    let start = 0;
+    for (const end of ends.sort((a, b) => a - b)) {
+      const mid = (start + end) / 2;
+      let low = 0;
+      for (const key in CRITICAL) if (n[key] - decay[key] * mid < CRITICAL[key]) low++;
+      n.salud = IB.clamp(n.salud + (low ? -0.4 * low : 0.15) * (end - start));
+      start = end;
+    }
+    for (const key in decay) n[key] = IB.clamp(n[key] - decay[key] * minutes);
+  }
+
+  // Avanza el tiempo también con el juego cerrado, hasta 24 h.
   IB.tick = (c, now = Date.now()) => {
-    const min = Math.min((now - c.ultimo) / 60000, 60 * 24);
+    let min = Math.min((now - c.ultimo) / 60000, 60 * 24);
     c.ultimo = now;
     if (min <= 0) return;
     const n = c.nec;
     if (c.durmiendo) {
-      n.energia += 3 * min;
-      n.hambre -= 0.4 * min;
-      n.alegria -= 0.2 * min;
-      n.higiene -= 0.2 * min;
-      if (n.energia >= 100) c.durmiendo = false; // se despierta solo
-    } else {
-      for (const k in IB.DECAY) n[k] -= IB.DECAY[k] * min;
+      const wake = Math.max(0, (100 - n.energia) / -SLEEP_DECAY.energia);
+      advance(n, Math.min(min, wake), SLEEP_DECAY);
+      if (min < wake) return;
+      c.durmiendo = false;
+      min -= wake;
     }
-    const mal = (n.hambre < 15) + (n.higiene < 15) + (n.energia < 10);
-    n.salud += mal ? -0.4 * mal * min : 0.15 * min;
-    IB.clampNeeds(c);
+    advance(n, min, IB.DECAY);
   };
 
   IB.avgNeeds = (n) => (n.hambre + n.energia + n.alegria + n.higiene) / 4;

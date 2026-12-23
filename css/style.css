@@ -479,10 +479,10 @@ details.server summary { font-size: 16px; margin: 0; padding-block: 12px; }
 @keyframes sidestep { 38% { translate: -14% -6%; rotate: -10deg; } }
 
 /* Ficha del compañero y álbum de evoluciones */
-.sprite[data-coat=fuerza] { filter: sepia(.22) saturate(1.38) hue-rotate(-13deg); }
-.sprite[data-coat=agilidad] { filter: sepia(.33) saturate(1.24) brightness(1.09); }
-.sprite[data-coat=mente] { filter: saturate(.28) brightness(1.12); }
-.sprite[data-coat=defensa] { filter: saturate(.82) brightness(.84) contrast(1.1); }
+:is(.sprite,canvas)[data-coat=fuerza] { filter: sepia(.22) saturate(1.38) hue-rotate(-13deg); }
+:is(.sprite,canvas)[data-coat=agilidad] { filter: sepia(.33) saturate(1.24) brightness(1.09); }
+:is(.sprite,canvas)[data-coat=mente] { filter: saturate(.28) brightness(1.12); }
+:is(.sprite,canvas)[data-coat=defensa] { filter: saturate(.82) brightness(.84) contrast(1.1); }
 .open-album, .companion, .album-pose {
   background: var(--card); color: var(--ink); border: 0; border-radius: 20px;
   font-weight: 700; display: flex; align-items: center; gap: 8px; justify-content: center;

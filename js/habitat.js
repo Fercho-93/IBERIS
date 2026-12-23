@@ -127,7 +127,15 @@
         // Algunos navegadores suprimen el clic tras un deslizamiento.
         // Un gesto completo debe entrar una sola vez en el cuidado normal.
         if(lastPress.dragged) lastPress.consumed=true;
-        if(lastPress.pet && home && lastPress.dragged) holder.click();
+        if(lastPress.pet && home) {
+          // La captura también cubre la mejilla y el pecho durante un arrastre.
+          lastPress.zone=lastPress.gaze<-.12?'head':lastPress.gaze>.36?'body':'cheek';
+          if(lastPress.dragged) {
+            holder.dataset.stroke=lastPress.zone;
+            holder.click();
+            delete holder.dataset.stroke;
+          }
+        }
         else if(lastPress.pet && !home && (!lastPress.dragged || explore)) IB.animateSprite(holder,'pet');
       }
     }
@@ -147,6 +155,7 @@
         event.stopPropagation();
         return;
       }
+      if(touch?.pet && home) event.petZone=touch.zone;
       if(touch?.pet || !touch && touches(event)) return;
       if(holder.contains(event.target)) event.stopPropagation();
       if(!['normal','feliz'].includes(actor.mood)) return;

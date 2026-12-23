@@ -11,6 +11,9 @@
     if (!Object.hasOwn(IB.NATURES, c.caracter)) c.caracter = IB.pick(Object.keys(IB.NATURES));
     c.vinculo = IB.clamp(Number.isFinite(c.vinculo) ? c.vinculo : 0);
     c.ultimosCuidados ??= {};
+    // La preferencia se sortea una vez, también en las partidas anteriores.
+    // Las dos presentaciones del pan sacian exactamente igual.
+    if (typeof c.gustos?.panPartido !== 'boolean') c.gustos = { panPartido: IB.pick([true, false]) };
     return c;
   };
 

@@ -5,6 +5,11 @@
 
   function bondInfo(c) {
     const nature = IB.NATURES[c.caracter];
+    const prefs = IB.carePreferences(c);
+    const pet = prefs.zoneKnown ? 'Le encanta que le acaricies ' + prefs.zoneName + '.' :
+      'Al acariciarlo, fíjate en qué parte del cuerpo te acerca.';
+    const food = prefs.halfKnown ? 'Prefiere el pan de estrella ' + (prefs.half ? 'partido.' : 'entero.') :
+      'Prueba a ofrecerle el pan de estrella de dos formas distintas.';
     const next = c.vinculo < 20 ? 'A los 20 puntos te saludará al volver.' :
       c.vinculo < 50 ? 'A los 50 puntos entrenar costará 11 de energía.' :
       c.vinculo < 80 ? 'A los 80 puntos entrenar costará 10 de energía.' :
@@ -13,7 +18,10 @@
       <div><b>${IB.bondName(c)}</b><strong>${c.vinculo} / 100</strong></div>
       <progress max="100" value="${c.vinculo}" aria-label="Vínculo"></progress>
       <p>${IB.esc(c.nombre)} es ${nature.name.toLowerCase()}. Le encanta ${nature.likes} y eso suma 2 puntos extra de vínculo.</p>
-      <p>${next}</p></section>`;
+      <p>${next}</p></section>
+      <section class="affinity">
+      <div><b>Sus gustos</b><strong>${Number(prefs.zoneKnown) + Number(prefs.halfKnown)} / 2</strong></div>
+      <p><b>Caricias</b> · ${pet}</p><p><b>Merienda</b> · ${food}</p></section>`;
   }
 
   IB.album = (box, c, explore = false, expanded = false, selection = null) => {

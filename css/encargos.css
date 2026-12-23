@@ -1,0 +1,126 @@
+/* Encargos del valle */
+.errand { display: grid; gap: 12px; text-align: center; }
+.errand header { padding-inline: 30px; }
+.errand small { color: var(--accent); font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.overlay .errand h2 { margin: 0; line-height: 1.15; }
+.errand-scene {
+  position: relative; isolation: isolate; overflow: hidden; border-radius: 16px;
+  aspect-ratio: 1.12; width: 100%; background-size: cover; background-position: center 68%;
+  box-shadow: inset 0 0 0 1px #462f1426, inset 0 -45px 40px -15px #17271d77;
+}
+.errand-scene canvas, .errand-step, .errand-letter, .errand-prize { position: absolute; }
+.errand-scene canvas { width: 68%; left: 50%; bottom: 24%; transform: translateX(-50%); pointer-events: none; }
+.errand-lince .errand-companion { width: 58%; bottom: 25%; }
+.errand-scene .errand-cub { width: 34%; bottom: 24%; }
+.errand svg, .valley-keepsake svg { display: block; width: 100%; height: auto; }
+.errand-step {
+  bottom: 5%; border: 0; border-radius: 40%; padding: 0; background: transparent;
+  touch-action: none; width: 30%; aspect-ratio: 1; transition: transform .36s ease-out, opacity .28s;
+}
+.errand-step:disabled { opacity: 1; cursor: default; }
+.errand-step:focus-visible { outline: 3px dashed #fff8cc; outline-offset: -2px; }
+.errand-step span, .errand-step i, .errand-letter, .errand-prize { pointer-events: none; filter: drop-shadow(0 3px 2px #3020135c); }
+.errand-step span {
+  display: block; transform: translateX(var(--shift, 0)) scaleX(var(--mirror, 1));
+  transition: transform .32s ease, opacity .25s;
+}
+.errand-step.held span { transition: none; }
+.errand-step i {
+  position: absolute; display: block; width: 30%; left: 35%; bottom: 2%; border-radius: 50%;
+  background: #874626; border: 2px solid #fff3cc; transform: scaleX(var(--mirror, 1));
+}
+.errand-step.picked i, .errand-step.held i { visibility: hidden; }
+.errand-step[data-step="0"] { left: 20%; }
+.errand-step[data-step="1"] { right: 20%; --mirror: -1; }
+
+/* Al abrir el camino quedan las ramas en los bordes. */
+.errand-lince .errand-step { width: 35%; bottom: 1%; }
+.errand-lince [data-step="0"] { left: 15%; }
+.errand-lince [data-step="1"] { right: 15%; }
+.errand-lince [data-step="0"].picked { transform: translate(-78%, 26%) rotate(-24deg); }
+.errand-lince [data-step="1"].picked { transform: translate(78%, 26%) rotate(24deg); }
+
+/* La hoja se pliega sobre el mensaje y las dos ventanas se encienden. */
+.errand-letter { width: 30%; bottom: 7%; left: 35%; transform: rotate(-6deg); }
+.errand-buho [data-step="0"] { left: 7%; }
+.errand-buho [data-step="1"] { right: 7%; }
+.errand-buho [data-step="0"] i { transform: scaleX(-1); }
+.errand-buho [data-step="1"] i { transform: none; }
+.errand-buho [data-step="0"].picked { transform: translateX(76%) scaleX(-.83); }
+.errand-buho [data-step="1"].picked { transform: translateX(-76%) scaleX(-.83); }
+.errand-buho [data-step="2"], .errand-buho [data-step="3"] { width: 24%; bottom: 38%; left: 1%; }
+.errand-buho [data-step="3"] { left: auto; right: 1%; }
+.errand-light { fill: #543c34; transition: fill .28s; }
+.errand-buho .errand-step:enabled .errand-light, .errand-step.picked .errand-light { fill: #ffec98; filter: drop-shadow(0 0 7px #fff278); }
+.errand-buho .wrapped [data-step="2"]:enabled, .errand-buho .wrapped [data-step="3"]:enabled { transform: scale(1.07); }
+.errand-buho .finished [data-step="0"], .errand-buho .finished [data-step="1"] { opacity: 0; }
+.errand-buho .finished .errand-letter {
+  transform: translate(calc(var(--delivery, 0) * var(--side, 1) * 90%), calc(var(--delivery, 0) * -110%)) scale(.72);
+}
+.errand-buho .finished:has([data-step="2"].picked) { --side: -1; }
+.errand-buho .delivered .errand-letter { visibility: hidden; }
+
+/* La tierra se abre por delante del hocico. */
+.errand-soil {
+  position: absolute; width: 94%; left: 3%; height: 17%; bottom: 7%; border-radius: 47% 60% 48% 46%;
+  transform: scaleX(var(--furrow, 0));
+  background: radial-gradient(ellipse, #71472a 40%, #573320 65%, #875c38 69%, #986f43 78%);
+  box-shadow: 0 4px 0 #42362073, inset 0 6px 3px #44231566;
+}
+.errand-toro .errand-step { bottom: 4%; width: 22%; }
+.errand-toro [data-step="0"] { left: 11%; }
+.errand-toro [data-step="1"] { left: 39%; }
+.errand-toro [data-step="2"] { left: 67%; }
+.errand-toro .sown span, .errand-toro .picked span { transform: translateY(28%) scale(.48); }
+.errand-toro .delivered .picked { opacity: 0; }
+.errand-prize, .valley-keepsake {
+  display: flex; align-items: flex-end; justify-content: center; pointer-events: none;
+  filter: drop-shadow(0 2px 2px #23170555);
+}
+.errand-prize {
+  left: 50%; bottom: 5%; width: 80%; transform: translateX(-50%) scale(0);
+  transition: transform .35s ease-out; transform-origin: 50% 100%;
+}
+.errand-prize svg, .valley-keepsake svg { width: 33.33%; }
+.errand-buho .errand-prize { width: 26%; }
+.errand-lince .errand-prize { width: 36%; }
+.errand-buho .errand-prize svg, .valley-buho svg { width: 100%; transform: rotate(-7deg); }
+.errand-lince .errand-prize svg:nth-child(2), .valley-lince svg:nth-child(2) { transform: translateY(-30%) rotate(30deg); }
+.errand-toro .errand-prize svg:first-child, .valley-toro svg:first-child { transform: rotate(-15deg) scale(.8); }
+.errand-toro .errand-prize svg:last-child, .valley-toro svg:last-child { transform: rotate(12deg) scale(.88); }
+.errand-scene.delivered .errand-prize { transform: translateX(-50%); }
+
+/* Recuerdos del compañero */
+.errand-progress p { margin: 0; font-size: 18px; font-weight: 600; text-wrap: balance; min-height: 2.4em; }
+.errand-end:not([hidden]) { margin-top: 10px; display: flex; gap: 8px; }
+.errand-end .btn { flex: 1; padding: 6px; }
+.errand-end .btn.big { flex: 1.5; font-size: 17px; }
+.errand aside { padding-top: 8px; border-top: 1px solid var(--line); }
+.errand ul { display: flex; list-style: none; margin: 4px 0 0; padding: 0; }
+.errand li { flex: 1; font-size: 14px; font-weight: 700; }
+.errand li svg, .errand li b { display: block; width: 33px; height: 33px; margin: 0 auto 3px; }
+.errand li.pending { color: var(--muted); font-weight: 500; }
+.errand li b { border: 1px dashed #af9966; line-height: 31px; border-radius: 50%; font-size: 20px; }
+.valley-keepsake { position: absolute; z-index: 1; bottom: 24%; right: 12%; width: 18%; }
+.valley-lince { width: clamp(58px, 17%, 76px); transform: rotate(-26deg); filter: drop-shadow(0 1px 1px #50331caa); }
+.valley-lince svg g { stroke: #fff2ce; stroke-width: 6px; }
+.valley-buho { right: 11%; width: 10%; }
+.stage.night .valley-keepsake { filter: brightness(.55) saturate(.62); }
+
+@media (max-height: 680px) {
+  .errand { gap: 7px; }
+  .errand-scene { max-width: 325px; justify-self: center; }
+  .errand-progress p { font-size: 16px; }
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 545px) {
+  .overlay-panel:has(.errand) { max-width: 730px; }
+  .errand { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+  .errand-scene { grid-area: 1 / 1 / 4 / 2; max-width: calc(var(--usable-height) - 48px); }
+  .errand aside { padding-top: 4px; }
+  .errand li { font-size: 13px; }
+  .errand li svg, .errand li b { width: 27px; height: 27px; line-height: 25px; }
+  .overlay .errand h2 { font-size: 23px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .errand *, .errand *::after { animation: none !important; transition: none !important; }
+}

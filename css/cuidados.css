@@ -1,0 +1,97 @@
+/* Accesos junto a la fila de necesidades. */
+.foot .outing {
+  display:flex; align-items:center; justify-content:center; gap:4px;
+  min-height:44px; padding:4px 7px; color:var(--accent); background:transparent;
+  font-size:16px; font-weight:700; border:0; border-radius:12px;
+}
+.foot .outing svg { width:20px; height:20px }
+.foot .outing:active { background:#e9dcc2 }
+.foot #graphics { color:#415b30 }
+@media (max-width:389px), (max-height:500px) {
+  .foot .outing { padding-inline:3px; font-size:14px }
+  .foot .outing svg { width:16px; height:16px }
+  .foot #btn-settings,.foot #graphics { font-size:14px; padding-inline:4px }
+}
+@media (max-width:345px), (max-width:650px) and (orientation:landscape) {
+  .foot .outing svg { display:none }
+  .foot .outing,.foot #btn-settings,.foot #graphics { padding-inline:2px; font-size:13px }
+}
+
+/* El lienzo y los objetos comparten un cuadrado. Los controles quedan fuera
+   de la superficie de arrastre para que sigan permitiendo el desplazamiento. */
+.overlay-panel:has(.care) { padding:8px; max-width:440px; border-radius:24px }
+.overlay-panel:has(.care) .close { top:14px; right:14px }
+.care { --green:#426031; --paper:#fffaec; color:var(--ink); text-align:left }
+.care-scene {
+  position:relative; isolation:isolate; overflow:hidden; width:100%;
+  border-radius:18px; background:#a7ad68 center 52% / cover;
+}
+#care-dusk { position:absolute; inset:0; background:linear-gradient(#152142eb,#182856b8); opacity:0 }
+.care-label {
+  position:absolute; top:12px; left:12px; display:flex; align-items:center; gap:6px; max-width:calc(100% - 72px);
+  font-size:16px; line-height:1; font-weight:700; color:#413824; background:#fffaecef;
+  border-radius:20px; padding:7px 12px; pointer-events:none; overflow-wrap:anywhere;
+}
+.care-label svg { width:18px; height:18px; flex:none; color:var(--accent) }
+#care-field {
+  position:relative; width:100%; max-width:clamp(210px,calc(var(--usable-height) - 330px),440px);
+  margin:0 auto; aspect-ratio:1; touch-action:none; user-select:none;
+  -webkit-user-select:none; -webkit-touch-callout:none; cursor:grab;
+}
+#care-field:active { cursor:grabbing }
+#care-animal { display:block; width:100%; height:100%; pointer-events:none }
+#care-field :is(#care-aim,#care-item,.mark,.spark) {
+  position:absolute; transform:translate(-50%,-50%); pointer-events:none;
+}
+#care-item { width:18%; min-width:48px; filter:drop-shadow(0 3px 4px #372c1955) }
+#care-item svg,#care-field .mark svg { display:block; width:100%; height:auto }
+#care-aim {
+  width:17%; aspect-ratio:1; border-radius:50%; border:2px dashed #fff6cf;
+  background:#fff6cf20; box-shadow:0 0 0 2px #4f391d30;
+}
+#care-aim.near { background:#fff2b043; border-style:solid }
+#care-aim.path { width:52%; height:14%; border-radius:50% }
+#care-field .mark { width:14%; filter:drop-shadow(0 2px 3px #24150833) }
+#care-field .mark.flower { width:16% }
+#care-field .mark.lit { filter:drop-shadow(0 0 7px #fff3ad) brightness(1.38); width:20% }
+#care-field .spark { color:#fff9b7; text-shadow:0 1px 5px #9f5929; font-size:26px }
+.care-guide { min-width:0; padding:14px 10px 2px }
+#care-title { font:800 29px/1.05 var(--display); text-align:left; margin:0 0 6px; letter-spacing:-.02em; text-wrap:balance }
+#care-hint,#care-result { margin:0; font-size:18px; line-height:1.16; text-wrap:pretty; overflow-wrap:anywhere }
+#care-result:not(:empty) { color:var(--green); margin-top:8px; font-weight:700; font-size:16px }
+.care-guide button { border:0; border-radius:24px; font-weight:700; font-size:16px; padding:5px 12px; background:none; color:var(--green); touch-action:manipulation; min-height:44px }
+#care-options { display:flex; gap:6px; margin:12px 0; flex-wrap:wrap }
+#care-options:empty { margin:0 0 12px }
+#care-options button { background:var(--green); color:white; flex:auto }
+.care-controls { display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--line); padding-top:8px }
+#care-simple::before { content:''; display:inline-block; vertical-align:-1px; border:1.6px solid currentColor; width:10px; height:10px; border-radius:50%; margin-right:6px }
+#care-simple[aria-pressed=true] { background:#deebcc }
+#care-simple[aria-pressed=true]::before { background:var(--green) }
+#care-exit { color:var(--accent); margin-left:auto }
+.care-guide:has(#care-result:not(:empty)) #care-exit { background:var(--accent); color:var(--paper); padding-inline:22px }
+.care-guide button:active { opacity:.74 }
+@media(max-height:700px) {
+  #care-hint { font-size:16px }
+  .care-guide { padding-top:9px }
+  #care-title { font-size:24px }
+  #care-options { margin-block:8px }
+}
+@media(max-height:610px) and (max-width:539px) {
+  #care-field { margin-top:14px }
+  .care-label { top:8px; left:8px; font-size:14px }
+}
+@media(min-width:540px) and (orientation:landscape) {
+  .overlay-panel:has(.care) { max-width:800px }
+  .care { display:grid; grid-template-columns: minmax(0,1.05fr) minmax(0,1fr); align-items:center; gap:10px }
+  #care-field { max-width:calc(var(--usable-height) - 44px) }
+  .care-guide { padding:6px 6px 0 0 }
+  #care-title { padding-right:42px }
+  #care-hint,#care-result { font-size:16px }
+}
+@media(min-width:540px) and (max-width:660px) and (orientation:landscape) {
+  .care { grid-template-columns: minmax(0,.95fr) minmax(0,1.05fr) }
+  .care-guide button { font-size:15px; padding-inline:8px }
+  #care-title { font-size:22px }
+  .care-label { font-size:14px; top:6px; left:6px }
+  .care-controls { padding-top:4px }
+}
