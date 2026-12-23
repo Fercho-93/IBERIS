@@ -39,6 +39,32 @@ function walk(species,hz,initial={}){
 }
 
 for(const [species,chest] of Object.entries({lince:'chest',toro:'tronco',buho:'pecho'})){
+  test(species+' gira hacia el toque sin cruzar las patas y llega al otro lado del claro',()=>{
+    const [quarter,half,cross]={
+      lince:[.58,.84,1.95],toro:[.7,1.06,2.85],buho:[.54,.76,1.63]
+    }[species];
+    for(const hz of [15,60,120]) for(const turn of [0,Math.PI/2,Math.PI]){
+      const yaw=Math.PI/2-turn,depth=.55;
+      const {s,frame}=walk(species,hz,{u:.3,depth,yaw,head:yaw});
+      s.goal={u:.7,depth};
+      const deadline=turn===Math.PI?half:turn?quarter:0;
+      const {x}=IB.miniAnchors[species];
+      let aligned=false;
+      for(let i=0;i<5*hz && (s.goal || s.air);i++){
+        frame();
+        if(Math.abs(Math.PI/2-s.yaw)<Math.PI/18) aligned=true;
+        if(s.t>=deadline+1/hz) assert.ok(aligned,'el giro tarda demasiado');
+        if(!s.flight){
+          const [left,right]=s.gait.steps;
+          assert.ok(2*x+right.x-left.x>40,'la pata de apoyo invade la otra');
+        }
+      }
+      assert.ok(aligned && !s.goal && !s.air);
+      assert.ok(Math.abs(s.u-.7)*s.w<1 && Math.abs(s.depth-depth)*s.h<1);
+      if(!turn) assert.ok(s.t<cross+1/hz,'el cruce en recta tarda demasiado');
+    }
+  });
+
   test(species+' acompaña la mano de frente y de perfil sin deslizar las plantas',()=>{
     const {actor,s,joints}=walk(species,60);
     s.goal=null;
@@ -61,7 +87,7 @@ for(const [species,chest] of Object.entries({lince:'chest',toro:'tronco',buho:'p
 }
 
 for(const species of ['lince','toro']){
-  test(species+' avanza con pasos amplios y alternos sin cambiar la velocidad del recorrido',()=>{
+  test(species+' conserva la amplitud y la alternancia de los pasos al avanzar más rápido',()=>{
     const bull=species==='toro';
     const {span}=IB.miniAnchors[species];
     for(const hz of [15,60,120]){
@@ -73,7 +99,7 @@ for(const species of ['lince','toro']){
         frame();
         for(const step of s.gait.steps) extension=Math.max(extension,Math.hypot(step.x,step.z));
         if(s.t<.8) continue;
-        assert.ok(Math.abs(s.speed-(bull?.272:.41))<.001);
+        assert.ok(Math.abs(s.speed-(bull?.345:.52))<.001);
         for(const {index,x} of s.contacts){
           const last=contacts.at(-1);
           if(last) assert.notEqual(index,last.index,'dos huellas consecutivas del mismo pie');
@@ -83,7 +109,7 @@ for(const species of ['lince','toro']){
       const first=contacts[0],last=contacts.at(-1);
       const cadence=(contacts.length-1)/(last.t-first.t);
       const length=(last.x-first.x)*span/(s.size*(contacts.length-1));
-      assert.ok(Math.abs(cadence-(bull?2.22:2.94))<.16,'cadencia '+cadence);
+      assert.ok(Math.abs(cadence-(bull?2.8:3.75))<.16,'cadencia '+cadence);
       assert.ok(Math.abs(length-(bull?55:65))<3,'avance por apoyo '+length);
       assert.ok(extension<(bull?55:65),'la primera zancada estira demasiado la pierna');
     }
@@ -138,6 +164,48 @@ for(const species of ['lince','toro']){
     }
   });
 }
+
+test('Selene vira hacia el segundo toque sin volver a despegar ni cortar el planeo',()=>{
+  for(const hz of [15,60,120]){
+    const {s,frame}=walk('buho',hz,{u:.3,depth:.55,yaw:Math.PI/2});
+    s.goal={u:.7,depth:.55};
+    for(let i=0;i<hz*2 && !(s.airTime>.42);i++) frame();
+    assert.ok(s.air && s.flight>0);
+    const {x,flight,airTime}=s;
+    s.goal={u:.29,depth:.68};
+    frame();
+    assert.equal(s.goal,null);
+    assert.ok(s.airTime>airTime && Math.abs(s.flight-flight)<12);
+    assert.ok(s.x>x && s.x-x<260/hz,'la velocidad debe ser continua al virar');
+    let returned=false;
+    for(let i=0;i<3*hz && s.air;i++){
+      const previous=s.airTime;
+      frame();
+      assert.ok(s.airTime>previous);
+      if(s.x<x && s.flight>0) returned=true;
+    }
+    assert.ok(returned && !s.air);
+    assert.ok(Math.abs(s.u-.29)<.001 && Math.abs(s.depth-.68)<.001);
+  }
+});
+
+test('Selene termina la frenada y después atiende el último toque',()=>{
+  const {s,frame}=walk('buho',60,{u:.3,depth:.55,yaw:Math.PI/2});
+  s.goal={u:.7,depth:.55};
+  for(let i=0;i<120 && !(s.airTime>.7);i++) frame();
+  const landing=s.air;
+  assert.ok(landing && s.flight>0);
+  s.goal={u:.4,depth:.65};
+  frame();
+  assert.equal(s.air,landing);
+  s.goal={u:.28,depth:.75};
+  for(let i=0;i<60 && s.air;i++) frame();
+  assert.equal(s.air,null);
+  assert.ok(Math.abs(s.u-.7)<.001);
+  for(let i=0;i<240 && (s.air || s.goal);i++) frame();
+  assert.ok(!s.air && !s.goal);
+  assert.ok(Math.abs(s.u-.28)<.001 && Math.abs(s.depth-.75)<.001);
+});
 
 test('el búho recoge las alas para subirlas y mantiene las garras fijas al amortiguar',()=>{
   for(const hz of [15,60,120]){

@@ -2,7 +2,7 @@
 
 ## Decisión de tecnología
 
-En la versión 0.24 seguimos usando **WebGL 2, JavaScript y Capacitor**. La app de iPhone ya ejecuta el juego en [WKWebView mediante Capacitor](https://capacitorjs.com/docs/ios). La misma lógica de movimiento sirve en el navegador. El proyecto incluye iOS y la versión web. Para distribuir una app Android aún habría que preparar y probar el proyecto nativo de esa plataforma.
+En la versión 0.25 seguimos usando **WebGL 2, JavaScript y Capacitor**. La app de iPhone ya ejecuta el juego en [WKWebView mediante Capacitor](https://capacitorjs.com/docs/ios). La misma lógica de movimiento sirve en el navegador. El proyecto incluye iOS y la versión web. Para distribuir una app Android aún habría que preparar y probar el proyecto nativo de esa plataforma.
 
 El objetivo es que un apoyo tenga peso, que se entienda dónde mira cada personaje y que la reacción empiece al tocarlo. Los tres espíritus conservan sus proporciones de personajes bípedos. La marcha y los gestos toman referencias distintas según la función de cada parte del cuerpo.
 
@@ -35,6 +35,14 @@ En recta se midió el avance del cuerpo entre dos apoyos alternos, en unidades d
 El cuerpo conserva su velocidad de avance. El pie de apoyo queda fijo en el terreno mientras la rodilla del otro se flexiona. Si el usuario cambia de rumbo a mitad de paso, la pata exterior puede tener que recorrer un arco mayor. El motor estima la extensión de esa pierna y adelanta el relevo. Al frenar, limita la proyección de la siguiente huella al espacio que queda hasta el destino.
 
 Las [pruebas de apoyos](../test/apoyos.test.js) repiten la marcha a 15, 60 y 120 Hz en una recta más larga. Las [pruebas de brazos](../test/brazos.test.js) comprueban que la mano pase por detrás del hombro sin invadir la rodilla. Las [pruebas de Selene](../test/equilibrio-buho.test.js) miden la posición de las alas y la recuperación del pecho al aterrizar.
+
+## Respuesta a un cambio de rumbo en la versión 0.25
+
+El giro hacia un destino es más rápido que el giro de reposo. La mirada conserva 45 ms de ventaja en los cambios grandes de dirección. Para que las patas tengan espacio al pivotar, el motor anticipa el desplazamiento del pie de apoyo en ambos ejes del suelo. Ascua y Brezal avanzan un 27 % más rápido en recta con una longitud de paso similar a la de la versión 0.24.
+
+Las [pruebas de giro](../test/apoyos.test.js) simulan un toque al otro lado de un claro de 393 × 506 píxeles. Con la criatura de espaldas al destino y a ritmo 1, se mide el tiempo hasta que el rumbo queda a menos de 10° del objetivo. A 60 Hz, Ascua tarda 0,78 s, Brezal 1,00 s y Selene 0,70 s.
+
+Selene puede cambiar de destino durante el despegue y el planeo. La nueva trayectoria parte de la posición y la velocidad actuales, mantiene la fase de las alas y acaba con velocidad horizontal cero. Una vez iniciada la frenada, termina de apoyar las garras antes de salir hacia el último punto indicado.
 
 ## Qué observar en cada personaje
 

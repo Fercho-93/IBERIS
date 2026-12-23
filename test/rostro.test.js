@@ -89,7 +89,10 @@ test('el mordisco y el picotazo del combate se cierran al aplicar el daño',t=>{
   }
 });
 
-test('el ritmo de cada especie se mantiene a 15 y 60 imágenes por segundo',()=>{
+test('el ritmo de cada especie se mantiene a 15 y 60 imágenes por segundo',t=>{
+  // Después de comer el animal elige adónde caminar. Comparar la misma
+  // ruta en ambos relojes, ya que el rumbo y el esfuerzo cambian la cara.
+  t.mock.method(vm.runInContext('Math',scope),'random',()=>.5);
   function samples(species,fps){
     const {s,actor,frame}=scene(species);
     const values=[];

@@ -189,7 +189,7 @@
     const ready=alert && welcome &&
       abs(s.velocity.yaw || 0)<.42 && abs(sin(s.yaw))>.24 && cos(s.yaw)>.25;
     const greet=ready ? smooth((cycle-.06)/.43)*smooth((1.45-cycle)/.45) : 0;
-    follow(s,'greet',greet,22,dt);
+    follow(s,'greet',greet,s.mini && s.goal?32:22,dt);
     const restHere=weak || s.stationary || s.round>0 && s.round%3===0;
     // Acechar solo cuando la mariposa vuela baja y por delante del hocico.
     let stalk=0;
@@ -200,7 +200,8 @@
     }
     follow(s,'stalk',stalk,8,dt);
     const seated=!s.bull && !s.owl && restHere && cycle>1.39 && cycle<8.23;
-    const change=dt/(seated?.87:.61);
+    const rise=s.mini && s.goal ? .38 : .61;
+    const change=dt/(seated?.87:rise);
     // Si ya está sentado, mantener la pelvis abajo hasta que el peso
     // se haya transferido a las patas recogidas.
     if(!s.lying || s.hipFold===1) s.seat=clamp(s.seat+(seated?change:-change));
@@ -385,13 +386,14 @@
     const oldU = s.u, oldDepth = s.depth;
     const terrain=s.slope && s.volume && !owl;
     const depthScale=terrain ? 1/s.slope : s.volume ? 1.65 : 1;
-    let yaw = s.yaw;
+    let yaw = s.air?.heading ?? s.yaw;
     const goal = s.goal;
     let remaining=0;
     // Los espíritus bípedos ocupan menos ancho que los modelos clásicos.
     // El margen incluye la cola extendida, las astas y el arco de las manos.
     const extent=s.mini && !owl && !s.combat ? .45 : s.volume ? (bull?.609:owl?.615:.574) : .54;
-    if (goal && !s.rest && !s.air && !play && s.sit<.06 && s.greet<.06) {
+    const steering=s.mini && s.air && s.airTime<.61;
+    if (goal && !s.rest && (!s.air || steering) && !play && s.sit<.06 && s.greet<.06) {
       const margin = Math.min(.49,(width*(1-.41*goal.depth)*extent+4)/w);
       goal.u = IB.clamp(goal.u,margin,1-margin);
       const dx = (goal.u-s.u)*w, dy = (goal.depth-s.depth)*h*.16*depthScale;
@@ -401,12 +403,17 @@
       const max = width*(terrain?1-.41*s.depth:1)*(bull ? .43 : .65)*(goal.speed || actor.pace);
       // Frenar con la distancia restante y esperar a tener los apoyos orientados.
       const speed=aligned*Math.min(max,Math.sqrt(4*max*distance));
-      if (distance<(s.mini && !owl?.5:1.5)) {
+      if (steering) {
+        if(distance<1.5) yaw=s.yaw;
+        IB.aimMiniFlight(s,goal,yaw,distance);
+        s.goal=null;
+      } else if (distance<(s.mini && !owl?.5:1.5)) {
         s.goal = null;
         s.inspect = t;
         s.next = t+3.89+Math.random()*2.49;
       } else if (owl && aligned>.91) {
-        s.air = { u:s.u, depth:s.depth, target:goal, start:t, duration:1.55+distance/width*.53 };
+        if(s.mini) IB.aimMiniFlight(s,goal,yaw,distance);
+        else s.air = { u:s.u, depth:s.depth, target:goal, start:t, duration:1.55+distance/width*.53 };
         s.goal = null;
       } else if (s.mini && !owl) {
         remaining=distance;
@@ -428,20 +435,24 @@
     }
     if(s.mini && !owl) IB.miniTravel(s,dt,depthScale,yaw,remaining,goal?.speed||actor.pace);
     if (s.stationary) yaw=s.heading;
-    const feline=s.lynx && s.volume && !s.combat;
-    const maxTurn=s.mini ? (owl?.81:bull?.59:.77) : owl?2.16:bull?1.39:feline?1.16:1.55;
-    const aim=s.mini?IB.miniTurn(s,yaw,maxTurn):s.yaw+IB.clamp(yaw-s.yaw,-maxTurn,maxTurn);
-    follow(s,'yaw',aim,bull ? 6.4 : feline?7.34:8.5,dt);
+    if(s.mini) IB.miniTurn(s,yaw,dt);
+    else {
+      const feline=s.lynx && s.volume && !s.combat;
+      const maxTurn=owl?2.16:bull?1.39:feline?1.16:1.55;
+      const aim=s.yaw+IB.clamp(yaw-s.yaw,-maxTurn,maxTurn);
+      follow(s,'yaw',aim,bull ? 6.4 : feline?7.34:8.5,dt);
+    }
     let flight = 0, spread = 0;
     if (s.air) {
       const air = s.air, f = clamp((t-air.start)/air.duration);
-      const travel = s.mini ? smooth((f-.108)/.777) : smooth((f-.1)/.8);
-      s.u = mix(air.u,air.target.u,travel);
-      s.depth = mix(air.depth,air.target.depth,travel);
       if(s.mini) {
+        IB.moveMiniFlight(s,f);
         flight=IB.miniFlight(s,f);
         spread=s.spread;
       } else {
+        const travel=smooth((f-.1)/.8);
+        s.u = mix(air.u,air.target.u,travel);
+        s.depth = mix(air.depth,air.target.depth,travel);
         flight = f<=.1 || f>=.9 ? 0 : sin(PI*(f-.1)/.8);
         spread = smooth(f/.2)*smooth((1-f)/.22);
         s.compression += pulse(f/.15)+pulse((f-.88)/.12);

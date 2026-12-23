@@ -17,14 +17,21 @@
       gaze:['cabeza',[0,201,87]],strike:['pico',[0,175,102]]}
   };
 
-  // Distancia entre dos apoyos alternos, en unidades del esqueleto.
-  // Al acelerar, primero se alarga el paso y después aumenta la cadencia.
-  const feline={reach:65,pace:193,shortest:.25,longest:.455,pivot:.205,lift:20,setback:9};
-  const bovine={reach:55,pace:122,shortest:.31,longest:.55,pivot:.26,lift:15,setback:4};
+  // Velocidad en anchos de criatura por segundo. El alcance entre dos
+  // apoyos alternos se mide en unidades del esqueleto y los tiempos en s.
+  const feline={speed:.52,advance:2.28,brake:2.72,reach:65,shortest:.205,longest:.37,
+    first:.255,pivot:.135,lift:20,setback:9};
+  const bovine={speed:.345,advance:1.36,brake:1.77,reach:55,shortest:.26,longest:.45,
+    first:.31,pivot:.17,lift:15,setback:4};
+  const turns={
+    lince:{ramp:.105,limit:1.04,response:11.2,rest:{ramp:.182,limit:.77,response:7.34}},
+    toro:{ramp:.13,limit:.85,response:9.8,rest:{ramp:.245,limit:.59,response:6.4}},
+    buho:{ramp:.085,limit:1.06,response:12.5,rest:{ramp:.127,limit:.81,response:8.5}}
+  };
 
   // El cuello inicia el cambio de rumbo. La pelvis espera a que se
   // descargue la primera pata y acelera en la mitad del giro.
-  IB.miniTurn=(s,yaw,limit)=>{
+  IB.miniTurn=(s,yaw,dt)=>{
     const gap=yaw-s.yaw;
     s.intent=gap;
     if(!s.pivot || abs(angle(yaw-s.pivot.target))>.7){
@@ -34,10 +41,14 @@
     p.target=yaw;
     const prep=smooth((p.from-.28)/.74);
     const time=s.t-p.start;
-    const ready=1-prep*(1-smooth((time-.045)/(s.owl?.127:s.bull?.245:.182)));
+    // Acelerar al ir a un destino. Al volver a mirar al cuidador se
+    // conserva el giro pausado de reposo y la mirada sigue llegando antes.
+    const turn=s.owl?turns.buho:s.bull?turns.toro:turns.lince;
+    const {ramp,limit,response}=s.goal || s.air ? turn : turn.rest;
+    const ready=1-prep*(1-smooth((time-.045)/ramp));
     const pace=1+.22*pulse(abs(gap)/Math.max(.7,p.from));
     const bound=limit*pace;
-    return s.yaw+ready*bound*Math.tanh(gap/bound);
+    IB.followMotion(s,'yaw',s.yaw+ready*bound*Math.tanh(gap/bound),response,dt);
   };
 
   // Limitar la aceleración del vector en el plano del suelo. Al tocar
@@ -45,9 +56,9 @@
   IB.miniTravel=(s,dt,depthScale,yaw,distance,pace)=>{
     const scale=s.width*(1-.41*s.depth);
     const speed=s.speed||0;
-    const brake=s.bull?.94:1.54;
-    const advance=s.bull?.66:1.12;
-    const limit=(s.bull?.272:.41)*pace;
+    const profile=s.bull?bovine:feline;
+    const {advance,brake}=profile;
+    const limit=profile.speed*pace;
     const aligned=smooth(1-abs(s.yaw-yaw)/1.42);
     const stop=Math.sqrt(1.58*brake*distance/scale);
     const target=aligned*Math.min(limit,stop);
@@ -86,6 +97,39 @@
     s.compression=pulse(time/takeoff)+pulse((time-takeoff-duration)/landing);
   }
   IB.miniJump=s=>jumpPose(s,s.playTime,s.bull,s.owl);
+  // Hasta el inicio de la frenada, otro toque puede desviar el vuelo.
+  // Conservar la fase del aleteo y la altura. Si hay que dar media vuelta,
+  // reservar tiempo para virar antes de presentar las garras al suelo.
+  IB.aimMiniFlight=(s,target,heading,distance)=>{
+    const previous=s.air;
+    const phase=previous?s.airTime:0;
+    const from=Math.max(.108,phase);
+    const length=distance/s.width;
+    const duration=Math.max(1.24+.42*length,
+      (.32+.4*length+.12*abs(heading-s.yaw))/(.885-from));
+    const span=(.885-from)*duration;
+    s.air={u:s.u,depth:s.depth,target,heading,from,duration,
+      start:previous?s.t-s.dt-phase*duration:s.t,
+      tangentU:(previous?.vu||0)*span,tangentDepth:(previous?.vd||0)*span};
+  };
+
+  IB.moveMiniFlight=(s,f)=>{
+    const a=s.air;
+    // El jugador puede activar el modelo 3D con un vuelo ya iniciado.
+    const from=a.from??.108;
+    const p=unit((f-from)/(.885-from));
+    // Interpolación cúbica con la velocidad de entrada y final en reposo.
+    const travel=smooth(p), carry=p*(1-p)**2;
+    const u=a.u+(a.target.u-a.u)*travel+(a.tangentU||0)*carry;
+    const depth=unit(a.depth+(a.target.depth-a.depth)*travel+(a.tangentDepth||0)*carry);
+    if(s.dt>0){
+      a.vu=(u-s.u)/s.dt;
+      a.vd=(depth-s.depth)/s.dt;
+    }
+    s.u=u;
+    s.depth=depth;
+  };
+
   // El búho alcanza la altura de crucero después del impulso. En el
   // último tramo abre las alas y pierde altura antes de plegarlas.
   IB.miniFlight=(s,f)=>{
@@ -185,15 +229,16 @@
     const forward=vx*d+vz*c, sideways=vx*c-vz*d;
     const drive=Math.max(speed,abs(spin)*a.x);
     const gaitType=bull?bovine:feline;
+    const pace=gaitType.speed*a.span;
     const pivot=unit(abs(spin)*a.x/Math.max(1,drive));
-    const travel=owl?0:smooth(forward/(.71*gaitType.pace))*(1-.82*pivot);
+    const travel=owl?0:smooth(forward/(.71*pace))*(1-.82*pivot);
     // Desde parado, descargar el primer pie en cuanto arranca la pelvis.
     // Esperar al umbral de una marcha estable estiraría la pierna de apoyo.
-    const starting=!owl && forward>1 && pivot<.4 && speed<.65*gaitType.pace && s.brake<0 && s.horizon>.2;
+    const starting=!owl && forward>1 && pivot<.4 && speed<.65*pace && s.brake<0 && s.horizon>.2;
     // Selene abre la base y adelanta una garra al frenar. Proyectarla
     // ya en el aire conserva esa posición al fijar la planta en tierra.
     const flare=owl && s.air && flight>0 ? smooth((s.airTime-.69)/.157) : 0;
-    const transfer=bull?14:21;
+    const transfer=owl?25:bull?18:26;
     Object.assign(gait,{width:s.w,height:s.h,base:s.base,span:s.width,x:s.x,ground:s.ground,yaw});
     s.contacts=[];
     for(let i=0;i<2;i++){
@@ -222,14 +267,14 @@
     const settling=owl && s.air && s.airTime>.846;
     if(active<0 && next>=0 && !free && !settling && dt>0){
       const foot=feet[next];
-      const {reach,pace,shortest,longest}=gaitType;
+      const {reach,shortest,longest}=gaitType;
       const length=reach*IB.clamp(.78+.22*speed/pace,.84,1.09);
       const period=IB.clamp(length/Math.max(1,speed),shortest,longest);
       // Durante un pivote o el último ajuste no hay que esperar una
       // zancada completa. Así la pata exterior no se queda atrás al girar.
       const curve=.048*(next?1:-1)*s.turn;
-      const duration=owl ? IB.clamp(26/Math.max(1,drive),.133,.248)*(1-.12*pivot+curve-.083*smooth(speed/190)) :
-        starting ? (bull?.425:.35) : (gaitType.pivot+(period-gaitType.pivot)*travel)*(1+curve);
+      const duration=owl ? IB.clamp(26/Math.max(1,drive),.106,.248)*(1-.12*pivot+curve-.083*smooth(speed/190)) :
+        starting ? gaitType.first : (gaitType.pivot+(period-gaitType.pivot)*travel)*(1+curve);
       const amount=starting?.75:smooth(largest/41);
       const height=(owl?10:gaitType.lift)*(.32+.68*amount)*(1-.55*fold)*(1-.29*pivot);
       // La cadera tiene que llegar al lado de apoyo antes de alzar la
@@ -250,9 +295,10 @@
         // Si cambia el rumbo a mitad de paso, la pata exterior recorre
         // un arco más largo. Acelerar el relevo antes de estirarla de más.
         const support=feet[1-i];
-        const rate=forward-spin*support.tx;
-        const extension=(swing.duration-swing.elapsed)*rate-support.dz;
-        const hurry=owl?0:smooth((extension/gaitType.reach-.57)/.43);
+        const left=swing.duration-swing.elapsed;
+        const extension=hypot(left*(forward-spin*support.tx)-support.dz,
+          left*(sideways+spin*support.tz)-support.dx);
+        const hurry=smooth((extension/(owl?52:gaitType.reach)-.57)/.43);
         const f=unit((swing.elapsed+=dt*(1+hurry))/swing.duration);
         // Anticipar la posición del cuerpo a mitad del próximo apoyo.
         // Filtrar el destino en coordenadas del claro, no en las del
@@ -323,7 +369,7 @@
     gait.stride+=(stride-gait.stride)*follow;
     // El antebrazo tarda más en invertir su marcha que el hombro. Su
     // inercia pertenece al actor y se disipa también al interrumpir el paso.
-    if(!owl) IB.followMotion(gait,'arm',stride,bull?16:21,dt);
+    if(!owl) IB.followMotion(gait,'arm',stride,bull?20:26,dt);
     gait.walk+=((owl?unit(Math.max(walk*.76,drive/145)):travel)-gait.walk)*follow;
     s.turn+=(IB.clamp(spin*.36,-1,1)-s.turn)*(1-exp(-dt*10));
     if(owl && free) gait.walk=0;

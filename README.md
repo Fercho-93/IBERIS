@@ -17,7 +17,7 @@ Los [criterios de arte y rendimiento](docs/pequenos-en-ios.md) explican cómo se
 
 En la versión 0.23, prueba a acariciar la coronilla, la mejilla y el cuerpo de tu espíritu. Desliza despacio y después más rápido para ver cómo cambian los párpados y la postura. Al comer, Ascua mueve la barbilla, Selene abre el pico y Brezal mastica de lado. Al caminar, los brazos contrapesan cada apoyo. Al aterrizar, Selene adelanta una garra y amortigua el peso.
 
-En la versión 0.24, abre el [paisaje a pantalla completa](https://fercho-93.github.io/IBERIS/?v=0.24.0#paisaje) y toca la hierba a un lado del animal, a la altura de sus patas. Ascua y Brezal dan pasos más largos y los codos se doblan al adelantar la mano contraria. Cambia de lado a mitad del recorrido para ver cómo giran sobre el pie de apoyo. Con Selene, fíjate en cómo se recoge el ala después de que las garras toquen tierra.
+En la versión 0.25, abre el [paisaje a pantalla completa](https://fercho-93.github.io/IBERIS/?v=0.25.0#paisaje) y toca la hierba a un lado del animal, a la altura de sus patas. Cambia de lado a mitad del recorrido. Ascua y Brezal aceleran y giran antes, conservando el paso largo y el balanceo del brazo contrario. Selene puede desviar el vuelo con un segundo toque durante el planeo. Si ya está frenando para aterrizar, atenderá el toque al posarse.
 
 La [guía de movimiento y entrenamiento en móvil](docs/movimiento-movil.md) recoge las referencias de biomecánica, la tecnología, los controles y las pruebas.
 
