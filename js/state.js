@@ -5,17 +5,74 @@
   IB.DECAY = { hambre: 0.8, energia: 0.5, alegria: 0.6, higiene: 0.4 };
   const NEED_KEYS = ['hambre', 'energia', 'alegria', 'higiene', 'salud'];
 
-  IB.load = () => {
-    try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; }
+  let reset = false, fallback, known;
+  function readLocal() {
+    // null significa que se borró la partida. Si WebKit bloquea la lectura
+    // no conocemos su contenido y sigue disponible la copia en memoria.
+    try { return localStorage.getItem(SAVE_KEY); } catch { return undefined; }
+  }
+  function localSave() {
+    const raw = readLocal();
+    if (known === undefined) known = raw;
+    return fallback ?? raw;
+  }
+  // Otra pestaña puede haber ganado experiencia o reiniciado el juego.
+  // Comparar con la última copia de esta página antes de pisar sus cambios.
+  IB.saveChanged = () => {
+    if (reset || known === undefined) return false;
+    const raw = readLocal();
+    return raw !== undefined && raw !== known;
   };
+  function parse(value) {
+    try { return JSON.parse(value); } catch { return null; }
+  }
+  function persist(value) {
+    try {
+      localStorage.setItem(SAVE_KEY, value);
+      known = value;
+      fallback = null;
+    } catch { fallback = value; }
+  }
+  IB.restoreSave = async () => {
+    const raw = localSave();
+    if (raw === 'null') return;
+    const local = parse(raw);
+    const value = await IB.storage.restore(SAVE_KEY);
+    const backup = parse(value);
+    // Con la cuota web agotada, la copia nativa puede ser más reciente.
+    if (backup?.especie && !reset && !IB.saveChanged() &&
+        (!local?.especie || backup.ultimo > local.ultimo)) persist(value);
+  };
+  IB.load = () => reset ? null : parse(localSave());
   IB.save = (c) => {
+    if (!c || reset || IB.saveChanged()) return false;
     const v = JSON.stringify(c);
-    localStorage.setItem(SAVE_KEY, v);
-    if (IB.storage) IB.storage.mirror(SAVE_KEY, v); // copia nativa en iOS
+    // Completar la copia síncrona antes de que iOS suspenda la vista web.
+    // Una cuota agotada no tiene que impedir la escritura en Preferences.
+    if (v !== known || fallback) persist(v);
+    IB.storage?.mirror(SAVE_KEY, v);
+    return true;
   };
-  IB.reset = () => {
-    localStorage.removeItem(SAVE_KEY);
-    return IB.storage ? IB.storage.remove(SAVE_KEY) : Promise.resolve();
+  IB.reset = async () => {
+    if (IB.saveChanged()) return;
+    // Ignorar el render periódico y pagehide hasta que la página se
+    // recargue. La marca impide restaurar una copia pendiente de borrar.
+    reset = true;
+    fallback = null;
+    IB.notify?.cancel();
+    try {
+      if (IB.native) localStorage.setItem(SAVE_KEY, 'null');
+      else localStorage.removeItem(SAVE_KEY);
+    } catch {
+      // Si falla la escritura de la marca por falta de espacio, intentar
+      // liberar al menos la partida local antes de esperar al puente.
+      try { localStorage.removeItem(SAVE_KEY); } catch { /* almacenamiento no disponible */ }
+    }
+    const removed = await IB.storage?.remove(SAVE_KEY);
+    // Otra vista puede haber adoptado mientras terminaba Preferences.remove.
+    if (IB.native && removed && readLocal() === 'null') {
+      try { localStorage.removeItem(SAVE_KEY); } catch { /* almacenamiento no disponible */ }
+    }
   };
 
   IB.newCreature = (especie, nombre) => IB.initCompanion({

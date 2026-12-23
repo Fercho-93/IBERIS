@@ -85,19 +85,29 @@
     const meta = buscar('[data-meta]'), toro = buscar('[data-toro]'), pecho = buscar('[data-pecho]');
     const paso = buscar('[data-paso]'), apoyo = buscar('[data-apoyo]');
     const tronco = buscar('[data-tronco]'), corte = buscar('[data-corte]');
-    const reducido = matchMedia('(prefers-reduced-motion: reduce)');
+    const reloj = IB.trainingClock?.();
+    const ahora = reloj?.now ?? (() => performance.now());
+    const animar = reloj?.frame ?? requestAnimationFrame;
+    const parar = reloj?.cancelFrame ?? cancelAnimationFrame;
+    const reducido = reloj?.reduced ?? matchMedia('(prefers-reduced-motion: reduce)');
     const eventos = new AbortController();
     const escuchar = (nodo, tipo, fn) => nodo.addEventListener(tipo, fn, { signal: eventos.signal });
     const cerca = [4, 6, 8], lejos = [10, 12, 14];
     let ronda = 0, objetivo, aciertos = 0, puntos = 0;
     let manual = reducido.matches, metros = 3, fase = 'listo', pulsacion = null, inicio, frame, pausa;
+    let ultimoAvance, ultimaFuerza;
 
     function dibujar(distancia, avance, fuerza) {
-      const zancada = Math.sin(avance * 4) * fuerza;
-      toro.setAttribute('transform', `translate(${avance * escala} 0)`);
-      pecho.setAttribute('transform', `rotate(${fuerza * 6} 86 90)`);
-      paso.setAttribute('transform', `translate(${4 * zancada} ${Math.min(0, zancada) * 4})`);
-      apoyo.setAttribute('transform', `translate(${-4 * zancada} ${Math.min(0, -zancada) * 4})`);
+      // Tras soltar y recuperar la postura, solo sigue moviéndose el tronco.
+      if (avance !== ultimoAvance || fuerza !== ultimaFuerza) {
+        const zancada = Math.sin(avance * 4) * fuerza;
+        if (avance !== ultimoAvance) toro.setAttribute('transform', `translate(${avance * escala} 0)`);
+        if (fuerza !== ultimaFuerza) pecho.setAttribute('transform', `rotate(${fuerza * 6} 86 90)`);
+        paso.setAttribute('transform', `translate(${4 * zancada} ${Math.min(0, zancada) * 4})`);
+        apoyo.setAttribute('transform', `translate(${-4 * zancada} ${Math.min(0, -zancada) * 4})`);
+        ultimoAvance = avance;
+        ultimaFuerza = fuerza;
+      }
       tronco.setAttribute('transform', `translate(${salida + distancia * escala} 0)`);
       corte.setAttribute('transform', `translate(0 91) rotate(${distancia * escala / radio * 180 / Math.PI})`);
     }
@@ -149,7 +159,7 @@
       boton.textContent = `Llegó a ${medida(distancia)}`;
       IB.beep?.(dentro ? 620 : 180, 130);
       IB.haptic?.(dentro ? 'success' : 'light');
-      pausa = setTimeout(siguiente, 1500);
+      pausa = (reloj?.later ?? setTimeout)(siguiente, 1500);
     }
 
     function empujar(t) {
@@ -165,11 +175,11 @@
       fase = 'rodando';
       controles();
       const duracion = Math.sqrt(avance / 2);
-      const comienzo = performance.now() - (manual ? 0 : duracion * 1000);
+      const comienzo = ahora() - (manual ? 0 : duracion * 1000);
       IB.haptic?.('medium');
       function rodar() {
         if (fase !== 'rodando') return;
-        const t = (performance.now() - comienzo) / 1000, queda = 2 * duracion - t;
+        const t = (ahora() - comienzo) / 1000, queda = 2 * duracion - t;
         if (reducido.matches || queda <= 0) {
           dibujar(2 * avance, avance, 0);
           return puntuar(2 * avance);
@@ -180,25 +190,25 @@
           dibujar(2 * avance - 2 * queda * queda, avance, Math.max(0, 1 - (t - duracion) * 5));
           if (boton.textContent !== 'Rodando…') boton.textContent = 'Rodando…';
         }
-        frame = requestAnimationFrame(rodar);
+        frame = animar(rodar);
       }
       rodar();
     }
 
     function segundos() {
-      return Math.min(2, (performance.now() - inicio) / 1000);
+      return Math.min(2, (ahora() - inicio) / 1000);
     }
 
     function empezar(id) {
       pulsacion = id;
       fase = 'empujando';
-      inicio = performance.now();
+      inicio = ahora();
       controles();
       function avanzar() {
         if (fase !== 'empujando') return;
         const t = segundos();
         empujar(t);
-        if (t < 2) frame = requestAnimationFrame(avanzar);
+        if (t < 2) frame = animar(avanzar);
       }
       avanzar();
     }
@@ -206,7 +216,7 @@
     function soltar() {
       const id = pulsacion;
       pulsacion = null;
-      cancelAnimationFrame(frame);
+      parar(frame);
       if (typeof id === 'number' && boton.hasPointerCapture(id)) boton.releasePointerCapture(id);
     }
 
@@ -226,25 +236,32 @@
       fase = 'fin';
       eventos.abort();
       soltar();
-      clearTimeout(pausa);
+      if (reloj) reloj.stop();
+      else clearTimeout(pausa);
+      for (const b of [mantener, toques, menos, mas, boton]) b.onpointerdown = b.onclick = b.onkeydown = null;
     }
 
-    escuchar(mantener, 'click', () => { manual = false; controles(); });
-    escuchar(toques, 'click', () => { manual = true; controles(); });
-    escuchar(menos, 'click', () => { metros--; controles(); });
-    escuchar(mas, 'click', () => { metros++; controles(); });
-    escuchar(boton, 'click', () => {
+    const pulsar = IB.trainingPress ?? ((b, accion) => escuchar(b, 'click', accion));
+    pulsar(mantener, () => { manual = false; controles(); });
+    pulsar(toques, () => { manual = true; controles(); });
+    pulsar(menos, () => { metros--; controles(); });
+    pulsar(mas, () => { metros++; controles(); });
+    pulsar(boton, () => {
       if (manual && fase === 'listo') lanzar(metros);
     });
     escuchar(boton, 'pointerdown', e => {
-      if (manual || fase !== 'listo' || e.button !== 0 || !e.isPrimary) return;
+      if (IB.paused || document.hidden || manual || fase !== 'listo' || e.button !== 0 || !e.isPrimary) return;
       boton.setPointerCapture(e.pointerId);
       empezar(e.pointerId);
     });
     escuchar(boton, 'pointerup', e => {
       if (e.pointerId !== pulsacion) return;
       const r = boton.getBoundingClientRect();
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return cancelar();
+      // Al levantar el pulgar suele desplazarse unos píxeles. Alejarse
+      // deliberadamente del botón sigue cancelando el empuje.
+      const holgura = e.pointerType === 'touch' ? 12 : 0;
+      if (e.clientX < r.left - holgura || e.clientX > r.right + holgura ||
+          e.clientY < r.top - holgura || e.clientY > r.bottom + holgura) return cancelar();
       impulsar();
     });
     for (const tipo of ['pointercancel', 'lostpointercapture']) {
@@ -253,7 +270,7 @@
     escuchar(boton, 'contextmenu', e => e.preventDefault());
     escuchar(boton, 'keydown', e => {
       if (e.key === 'Enter' && e.repeat) return e.preventDefault();
-      if (manual || (e.key !== ' ' && e.key !== 'Enter')) return;
+      if (IB.paused || document.hidden || manual || (e.key !== ' ' && e.key !== 'Enter')) return;
       e.preventDefault();
       if (!e.repeat && fase === 'listo') empezar(e.key);
     });
@@ -266,6 +283,7 @@
     escuchar(window, 'blur', cancelar);
     escuchar(boton, 'blur', cancelar);
     escuchar(document, 'iberis:cancel-gesture', cancelar);
+    escuchar(document, 'iberis:pause', cancelar);
     escuchar(document, 'visibilitychange', () => { if (document.hidden) cancelar(); });
     siguiente();
     boton.focus({ preventScroll: true });

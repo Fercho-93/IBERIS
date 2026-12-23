@@ -83,8 +83,11 @@
       <p class="mg-status" role="status" aria-atomic="true">Toca el centro para empezar</p>`;
     const casillas = [...box.querySelectorAll('.reto-casilla')];
     const estado = box.querySelector('.mg-status'), barra = box.querySelector('.timer .fill');
+    const relojJuego = IB.trainingClock?.();
+    const ahora = relojJuego?.now ?? (() => performance.now());
+    const limpiarTablero = IB.trainingGrid?.(casillas, 3);
     let objetivo = 4, intento = 0, aciertos = 0, fase = 'ensayo';
-    let limite, duracion, frame, pausa;
+    let limite, duracion, frame, pausa, detenerBarra;
 
     function dibujar(tanda) {
       const monte = tanda.monte.slice();
@@ -98,7 +101,7 @@
 
     function reloj() {
       if (fase !== 'busca') return;
-      const queda = limite - performance.now();
+      const queda = limite - ahora();
       if (queda <= 0) return elegir(-1);
       barra.style.transform = `scaleX(${queda / duracion})`;
       frame = requestAnimationFrame(reloj);
@@ -116,9 +119,10 @@
       dibujar(tandas[tanda]);
       estado.textContent = `Tanda ${tanda + 1}/${tandas.length} · Huella ${intento % porTanda + 1}/${porTanda}`;
       duracion = tandas[tanda].ms;
-      limite = performance.now() + duracion;
+      limite = ahora() + duracion;
       fase = 'busca';
-      reloj();
+      if (relojJuego) detenerBarra = relojJuego.countdown(barra, duracion, () => elegir(-1));
+      else reloj();
     }
 
     function marcar(i, bien) {
@@ -141,10 +145,11 @@
         return;
       }
       fase = 'pausa';
-      cancelAnimationFrame(frame);
+      if (relojJuego) detenerBarra?.();
+      else cancelAnimationFrame(frame);
       casillas.forEach(boton => boton.setAttribute('aria-disabled', 'true'));
       // El toque puede llegar tras el límite, antes del siguiente fotograma.
-      if (!ensayo && performance.now() >= limite) i = -1;
+      if (!ensayo && ahora() >= limite) i = -1;
       const bien = i === objetivo;
       if (!ensayo) {
         intento++;
@@ -158,14 +163,18 @@
       marcar(i, bien);
       IB.beep?.(bien ? 660 : 190, 100);
       if (bien) IB.haptic?.('light');
-      pausa = setTimeout(siguiente, intento % porTanda === 0 ? 900 : bien ? 350 : 650);
+      pausa = (relojJuego?.later ?? setTimeout)(siguiente, intento % porTanda === 0 ? 900 : bien ? 350 : 650);
     }
 
     function limpiar() {
       fase = 'fin';
-      cancelAnimationFrame(frame);
-      clearTimeout(pausa);
-      casillas.forEach(boton => { boton.onclick = boton.onkeydown = null; });
+      if (relojJuego) relojJuego.stop();
+      else {
+        cancelAnimationFrame(frame);
+        clearTimeout(pausa);
+      }
+      limpiarTablero?.();
+      casillas.forEach(boton => { boton.onpointerdown = boton.onclick = boton.onkeydown = null; });
     }
 
     dibujar(tandas[0]);
@@ -178,6 +187,7 @@
         e.preventDefault();
         casillas[(i + salto + 9) % 9].focus();
       };
+      IB.trainingPress?.(boton);
     });
     casillas[objetivo].focus({ preventScroll: true });
     return limpiar;

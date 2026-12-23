@@ -48,7 +48,6 @@
       if (!chosen) return;
       const name = ($('#name-input').value.trim() || IB.SPECIES[chosen].sugerido).slice(0, 16);
       C = IB.newCreature(chosen, name);
-      IB.save(C);
       showGame();
       toast(`¡${name} ha nacido!`);
       IB.haptic('success');
@@ -62,9 +61,12 @@
     $('#screen-game').classList.remove('hidden');
     $('#stage').style.backgroundImage = `url(${IB.scene(C.especie)})`;
     IB.initCompanion(C);
+    // Guardar la adopción o la migración antes de que el reloj actualice
+    // las necesidades. Recargar una partida intacta no debe cambiar la copia.
+    IB.save(C);
     IB.preloadArt(C.especie, IB.stage(C));
     renderGames();
-    render();
+    render(false);
     if (C.vinculo >= 20 && IB.mood(C) === 'feliz') {
       IB.animateSprite($('#sprite-holder'), 'jugar');
       toast(`¡${C.nombre} ha venido a saludarte!`);
@@ -72,7 +74,7 @@
   }
 
   // ---------------- Render principal ----------------
-  function render() {
+  function render(persist=true) {
     if (!C) return;
     IB.tick(C);
     const sp = IB.SPECIES[C.especie], mood = IB.mood(C), stage = IB.stage(C);
@@ -102,7 +104,7 @@
     $('#act-curar').disabled = C.nec.salud >= 60;
     $('#stats').innerHTML = STATS.map((k) => `<div class="stat">${IB.icon(k)}<b>${C.stats[k]}</b><small>${IB.STAT_NAMES[k]}</small></div>`).join('');
     $('#record').textContent = `${C.victorias} victorias · ${C.derrotas} derrotas`;
-    IB.save(C);
+    if(persist) IB.save(C);
   }
 
   function pet() {
@@ -113,6 +115,7 @@
     render();
     IB.animateSprite($('#sprite-holder'), 'pet');
     IB.haptic('light');
+    IB.audio.play('pet',{species:C.especie});
     const sound = { lince: 'Ronronea', buho: 'Ulula suavemente', toro: 'Te acaricia con el hocico' };
     toast(sound[C.especie] + (gain ? ' · +' + gain + ' de alegría' : ''));
   }
@@ -171,6 +174,7 @@
     if (done) {
       IB.animateSprite($('#sprite-holder'), name === 'dormir' && !C.durmiendo ? 'despertar' : name);
       IB.haptic('light');
+      IB.audio.play('care',{species:C.especie});
     }
   }
 
@@ -208,6 +212,7 @@
     $('#overlay-box').innerHTML = `<div class="result"><h2>${title}</h2>${IB.sprite(C.especie, success ? 'feliz' : 'triste', IB.stage(C), C)}
       ${lines.map((l) => `<p>${l}</p>`).join('')}<button class="btn big" id="res-ok">Volver</button></div>`;
     IB.animateSprite($('.result'), success ? 'win' : '');
+    if(success) IB.audio.play('win',{species:C.especie});
     $('#res-ok').onclick = closeOverlay;
     $('.overlay-panel').scrollTop = 0;
     $('#res-ok').focus({ preventScroll: true });
@@ -332,10 +337,40 @@
     };
   }
 
+  const soundKey='iberis_sound';
+  function settings(box) {
+    box.innerHTML=`<section class="game-settings">
+      <h2>Ajustes</h2>
+      <fieldset class="feedback-settings">
+        <legend>Sonido y vibración</legend>
+        <label><input id="game-sound" type="checkbox">Efectos de sonido</label>
+        <label id="haptics-row" hidden><input id="game-haptics" type="checkbox">Vibración</label>
+      </fieldset>
+      <button id="btn-reset" type="button" class="link">Reiniciar partida</button>
+    </section>`;
+    const sound=$('#game-sound'), haptics=$('#game-haptics');
+    sound.checked=IB.audio.enabled();
+    sound.onchange=()=>{
+      IB.audio.setEnabled(sound.checked);
+      if(sound.checked) IB.audio.play('care',{species:C.especie});
+      try { localStorage.setItem(soundKey,sound.checked?'on':'off'); } catch { /* solo en memoria */ }
+    };
+    $('#haptics-row').hidden=!IB.native;
+    haptics.checked=IB.hapticsEnabled();
+    haptics.onchange=()=>{
+      IB.setHapticsEnabled(haptics.checked);
+      if(haptics.checked) IB.haptic('light');
+    };
+    $('#btn-reset').onclick=()=>{
+      if (confirm(`¿Seguro? ${C.nombre} se irá para siempre.`)) IB.reset().then(()=>location.reload());
+    };
+  }
+
   // ---------------- Arranque ----------------
   async function init() {
     document.querySelectorAll('[data-icon]').forEach((i) => (i.outerHTML = IB.icon(i.dataset.icon)));
-    await IB.nativeInit({ getCreature: () => C, onResume: render });
+    await IB.nativeInit({ getCreature: () => C, onResume: () => render(false) });
+    try { IB.audio.setEnabled(localStorage.getItem(soundKey)==='on'); } catch { /* sin sonido */ }
     document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => doAction(b.dataset.act)));
     document.querySelectorAll('nav [data-tab]').forEach((b) => (b.onclick = () => {
       document.dispatchEvent(new Event('iberis:cancel-gesture'));
@@ -380,12 +415,12 @@
       $('#server-url').value = IB.serverUrl();
       toast('Servidor guardado');
     };
-    $('#btn-reset').onclick = () => {
-      if (!confirm(`¿Seguro? ${C.nombre} se irá para siempre.`)) return;
-      IB.notify.cancel(); IB.reset().then(() => location.reload());
-    };
-    setInterval(() => { if (!document.hidden) render(); }, 5000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+    $('#btn-settings').onclick = () => openOverlay(settings);
+    // Los cambios de juego y la pausa ya guardan la partida. Actualizar los
+    // indicadores sin escribir en disco ni reconstruir la interfaz oculta.
+    setInterval(() => {
+      if (!IB.paused && !document.hidden && !$('#screen-game').inert) render(false);
+    }, 15000);
 
     C = IB.load();
     if (C && IB.SPECIES[C.especie]) showGame();

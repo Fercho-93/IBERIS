@@ -15,7 +15,8 @@
     out vec3 rest,world,n,color;
     flat out float material;
     void main() {
-      mat4 m=bones[int(joints.x)]*(1.-joints.z)+bones[int(joints.y)]*joints.z;
+      float weight=joints.z/255.;
+      mat4 m=bones[int(joints.x)]*(1.-weight)+bones[int(joints.y)]*weight;
       float c=cos(camera.x),s=sin(camera.x);
       mat3 spin=mat3(c,0.,-s,0.,1.,0.,s,0.,c);
       world=spin*(m*vec4(point,1.)).xyz;
@@ -31,6 +32,8 @@
   const paint=`#version 300 es
     precision highp float;
     uniform sampler2D stroke;
+    uniform sampler2D habitat;
+    uniform vec3 field;
     uniform vec3 sun,weather,bounce;
     uniform int style;
     in vec3 rest,world,n,color;
@@ -160,7 +163,10 @@
       float light=.55*cosL+.45;
       vec3 key=vec3(1.,.945,.84)+warmth*vec3(.08,-.04,-.13);
       vec3 sky=mix(vec3(.82,.77,.84),vec3(.89,.94,1.),up);
-      vec3 floorLight=bounce*(.25+.75*max(0.,-N.y));
+      // La sombra bajo los árboles y la luz que rebota en el prado
+      // acompañan al personaje sin capturar el entorno en cada giro.
+      vec3 ground=texture(habitat,field.xy).rgb;
+      vec3 floorLight=bounce*(.25+.75*max(0.,-N.y))*(.5+.72*ground);
       float spec=max(0.,dot(N,halfWay));
       vec3 base=color;
       float sheen=0.;
@@ -188,6 +194,12 @@
       if(horn) sheen+=.19*pow(spec,29.)+.074*edge;
       if(eye) { tone=vec3(.96+.12*light); sheen=.24*pow(spec,83.); rim*=.32; }
       vec3 col=base*tone+key*sheen;
+      if(eye || horn || style==2){
+        vec3 R=reflect(-V,N);
+        vec3 skyProbe=texture(habitat,vec2(.5+.39*R.x,field.z)).rgb;
+        vec3 reflection=mix(ground,skyProbe,smoothstep(-.4,.32,R.y));
+        col+=reflection*(.025+.055*edge)*(1.-.6*night);
+      }
       col+=mix(vec3(1.,.61,.3),vec3(1.,.88,.59),up)*rim*max(.0,dot(N,normalize(vec3(sun.x,.76,-.38))));
       if(material==8.) col=lynx(base,tone,style==0?tooth:0.);
       if(eye) col=pupilColor(col);
@@ -214,6 +226,8 @@
     in vec2 uv;
     uniform sampler2D pigment;
     uniform highp sampler2D depth;
+    uniform highp sampler3D grade;
+    uniform bool economy;
     uniform int style;
     uniform float px;
     out vec4 paint;
@@ -222,20 +236,26 @@
       if(value.a==0.){ paint=vec4(0.);return; }
       float z=texture(depth,uv).r;
       float crease=0.,outline=0.,occlusion=0.;
+      vec3 bloom=vec3(0.);
       float span=style==1?3.05:1.5;
       for(int i=0;i<4;i++){
         vec2 v=vec2(i==0?1.:i==1?-1.:0.,i==2?1.:i==3?-1.:0.)*px;
         float nearZ=texture(depth,uv+v*span).r;
         outline+=step(.9999,nearZ);
         crease+=smoothstep(.033,.07,nearZ-z);
-        float dz=z-texture(depth,uv+v*5.).r;
+        float dz=z-(economy?nearZ:texture(depth,uv+v*5.).r);
         occlusion+=smoothstep(.009,.049,dz)*(1.-smoothstep(.095,.21,dz));
+        if(!economy && style!=1){
+          vec3 adjacent=texture(pigment,uv+v*3.).rgb;
+          bloom+=adjacent*smoothstep(.79,.99,dot(adjacent,vec3(.21,.72,.07)));
+        }
       }
       vec3 col=value.rgb;
       float mixInk=style==1?.97:style==0?.57:.055;
       col*=1.-min(occlusion,2.)*(style==1?.047:.114);
       col=mix(col,col*.23+vec3(.064,.029,.041),mixInk*min(1.,max(outline,crease*.67)));
-      paint=vec4(col,1.);
+      col=texture(grade,(clamp(col,0.,1.)*15.+.5)/16.).rgb;
+      paint=vec4(col+bloom*.022,1.);
     }`;
 
   function program(gl,vert,frag,uniforms) {
@@ -259,8 +279,8 @@
   function renderer(surface) {
     const gl=surface.getContext('webgl2',{alpha:true,antialias:false,depth:false,powerPreference:'low-power'});
     if(!gl) return null;
-    const pass=program(gl,vertex,paint,['bones','camera','style','sun','bounce','weather','stroke','gaze','expression']);
-    const post=program(gl,quad,finish,['px','depth','pigment','style']);
+    const pass=program(gl,vertex,paint,['bones','camera','style','sun','bounce','weather','stroke','gaze','expression','habitat','field']);
+    const post=program(gl,quad,finish,['px','depth','pigment','style','grade','economy']);
     const fb=gl.createFramebuffer();
     // Al restaurar el contexto el lienzo mantiene sus dimensiones, pero
     // los nuevos búferes de color y profundidad todavía no tienen espacio.
@@ -275,9 +295,15 @@
       return tex;
     }
     const ink=texture(0,gl.NEAREST),depth=texture(1,gl.NEAREST);
-    texture(2,gl.LINEAR_MIPMAP_LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,256,256,0,gl.RGB,gl.UNSIGNED_BYTE,IB.daubTexture());
-    gl.generateMipmap(gl.TEXTURE_2D);
+    IB.loadBrush(gl,texture(2,gl.LINEAR_MIPMAP_LINEAR));
+    texture(3,gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,5,15,0,gl.RGB,gl.UNSIGNED_BYTE,IB.habitatAtlas);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_3D,gl.createTexture());
+    gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texImage3D(gl.TEXTURE_3D,0,gl.RGB8,16,16,16,0,gl.RGB,gl.UNSIGNED_BYTE,IB.gradeTable());
     function size(n) {
       surface.width=surface.height=n;
       gl.viewport(0,0,n,n);
@@ -297,19 +323,21 @@
       const vao=gl.createVertexArray();
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER,IB.packSkin(vertices),gl.STATIC_DRAW);
       // Los dos niveles comparten vértices, huesos y materiales. Cambiar
       // el rango de índices no interrumpe la pose ni vuelve a subir la malla.
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices.byteLength+coarse.byteLength,gl.STATIC_DRAW);
       gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,0,indices);
       gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,indices.byteLength,coarse);
+      const formats=[gl.FLOAT,gl.BYTE,gl.UNSIGNED_BYTE,gl.UNSIGNED_BYTE,gl.UNSIGNED_BYTE];
       for(let i=0;i<5;i++){
         gl.enableVertexAttribArray(i);
-        gl.vertexAttribPointer(i,i===3?1:3,gl.FLOAT,false,52,[0,12,24,36,40][i]);
+        gl.vertexAttribPointer(i,i===3?1:3,formats[i],i===1||i===2,24,[0,12,16,19,20][i]);
       }
       const entry={vao,count:indices.length,offset:indices.byteLength,reduced:coarse.length,
-        type:indices.BYTES_PER_ELEMENT===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT,matrices,animate,bones};
+        type:indices.BYTES_PER_ELEMENT===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT,
+        matrices:matrices.subarray(0,bones.length*16),animate,bones};
       cache.set(name,entry);
       return entry;
     }
@@ -326,6 +354,9 @@
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.useProgram(pass.handle);
       gl.uniform1i(pass.stroke,2);
+      gl.uniform1i(pass.habitat,3);
+      const row=name==='buho'?5:name==='toro'?10:0;
+      gl.uniform3f(pass.field,.1+.8*(env.u??.5),(row+4.5-3*(env.depth??0))/15,(row+.5)/15);
       gl.uniform1i(pass.style,style);
       const blink=name==='buho'?Math.max(s.blink,s.tuck||0,.65*(s.ruffle||0)):s.blink;
       gl.uniform3f(pass.gaze,s.irisX??s.lookX,s.irisY??s.lookY,blink);
@@ -336,7 +367,8 @@
       gl.uniform3fv(pass.bounce,env.bounce||[.21,.19,.09]);
       gl.uniform3f(pass.weather,env.warm||0,env.night||0,env.mist||0);
       gl.uniformMatrix4fv(pass.bones,false,model.matrices);
-      gl.drawElements(gl.TRIANGLES,env.low?model.reduced:model.count,model.type,env.low?model.offset:0);
+      const coarse=env.coarse || env.low || resolution<=448;
+      gl.drawElements(gl.TRIANGLES,coarse?model.reduced:model.count,model.type,coarse?model.offset:0);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.bindVertexArray(null);
@@ -346,6 +378,8 @@
       gl.uniform1i(post.style,style);
       gl.uniform1i(post.pigment,0);
       gl.uniform1i(post.depth,1);
+      gl.uniform1i(post.grade,4);
+      gl.uniform1i(post.economy,resolution<=544);
       gl.drawArrays(gl.TRIANGLES,0,3);
       return true;
     };
@@ -371,7 +405,10 @@
       }
       render??=renderer(surface);
       if(!render){ failed=true;return false; }
-      if(!render(name,state,style,state.env?.low||ctx.canvas.width<=448?448:704)) return false;
+      const quality=state.env?.quality;
+      const resolution=quality?.model??(state.env?.compact ? Math.min(512,ctx.canvas.width) :
+        state.env?.low||ctx.canvas.width<=448?448:704);
+      if(!render(name,state,style,resolution)) return false;
     } catch(error) {
       console.warn('Modelo pequeño no disponible',error);
       failed=true;

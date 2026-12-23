@@ -57,6 +57,9 @@
     const casillas = [...box.querySelectorAll('.reto-casilla')];
     const info = box.querySelector('.mg-info'), estado = box.querySelector('.mg-status');
     const boton = box.querySelector('.btn');
+    const limpiarTablero = IB.trainingGrid?.(casillas, 3);
+    const marcasVisibles = [];
+    let trazoVisible;
     let ronda = 0, aciertos = 0, fase, objetivo, elegidas, aciertosRonda;
 
     function pintar() {
@@ -68,13 +71,17 @@
         const elegida = elegidas.includes(i);
         let marca = visibles.includes(i) ? 'estrella' : 'vacía';
         if (revisando && elegida !== objetivo.includes(i)) marca = elegida ? 'sobra' : 'faltaba';
-        b.innerHTML = cielo(i, marca, dibujo);
+        if (dibujo !== trazoVisible || marcasVisibles[i] !== marca) {
+          b.innerHTML = cielo(i, marca, dibujo);
+          marcasVisibles[i] = marca;
+        }
         const sitio = `Fila ${Math.floor(i / 3) + 1}, columna ${i % 3 + 1}`;
         b.setAttribute('aria-label', jugando ? sitio : `${sitio}, ${marca}`);
         b.setAttribute('aria-disabled', !jugando || (completas && !elegida));
         if (jugando) b.setAttribute('aria-pressed', elegida);
         else b.removeAttribute('aria-pressed');
       });
+      trazoVisible = dibujo;
       boton.disabled = jugando && !completas;
       const avance = `Ronda ${ronda + 1}/${rondas.length} · `;
       if (jugando) {
@@ -103,8 +110,9 @@
 
     function cerrar() {
       fase = 'cerrado';
-      boton.onclick = null;
-      casillas.forEach(b => { b.onclick = b.onkeydown = null; });
+      limpiarTablero?.();
+      boton.onpointerdown = boton.onclick = boton.onkeydown = null;
+      casillas.forEach(b => { b.onpointerdown = b.onclick = b.onkeydown = null; });
     }
 
     casillas.forEach((b, i) => {
@@ -114,6 +122,7 @@
         else if (elegidas.length < objetivo.length) elegidas.push(i);
         else return;
         IB.haptic?.('light');
+        IB.audio?.play('tap', { pan: (i % 3 - 1) * .55, strength: .45, species: 'buho' });
         pintar();
       };
       b.onkeydown = e => {
@@ -122,12 +131,13 @@
         e.preventDefault();
         casillas[(i + salto + 9) % 9].focus();
       };
+      IB.trainingPress?.(b);
     });
     boton.onclick = () => {
       if (fase === 'mirar') {
         fase = 'marcar';
         pintar();
-        casillas[0].focus();
+        casillas[0].focus({ preventScroll: true });
       } else if (fase === 'marcar' && elegidas.length === objetivo.length) {
         fase = 'revisar';
         aciertosRonda = elegidas.filter(i => objetivo.includes(i)).length;
@@ -137,13 +147,14 @@
       } else if (fase === 'revisar') {
         if (++ronda < rondas.length) {
           preparar();
-          casillas[0].focus();
+          casillas[0].focus({ preventScroll: true });
         } else {
           cerrar();
           finish(aciertos / total, `Recordaste ${aciertos} de ${total} estrellas.`);
         }
       }
     };
+    IB.trainingPress?.(boton);
     preparar();
     return cerrar;
   }

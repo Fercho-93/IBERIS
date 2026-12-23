@@ -6,14 +6,22 @@
   IB.sprite = (especie, mood = 'normal', stage = 'cria', creature = null) => {
     const coat = creature && stage !== 'cria' ? IB.coat(creature) : 'natural';
     return `<div class="sprite mood-${mood}" data-species="${especie}" data-mood="${mood}" data-stage="${stage}" data-coat="${coat}" data-nature="${IB.NATURES[creature?.caracter] ? creature.caracter : ''}" style="--s:${SCALE[stage]}">
-      <img src="img/${especie}-${stage}-${mood}.webp" alt="${IB.SPECIES[especie].nombre}" draggable="false"></div>`;
+      <img decoding="async" src="img/${especie}-${stage}-${mood}.webp" alt="${IB.SPECIES[especie].nombre}" draggable="false"></div>`;
   };
 
   // Paisaje de cada especie
   IB.scene = (especie) => `img/valle-${IB.SPECIES[especie].paisaje}.webp`;
 
   // Descarga por adelantado los estados de una criatura para que el cambio sea inmediato.
-  IB.preloadArt = (especie, stage) => ['feliz', 'normal', 'triste', 'dormido', 'enfermo'].forEach((m) => { new Image().src = `img/${especie}-${stage}-${m}.webp`; });
+  IB.preloadArt = (especie, stage) => {
+    if (IB.miniStyle?.(especie) != null) return;
+    for (const mood of ['feliz','normal','triste','dormido','enfermo']) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.fetchPriority = 'low';
+      img.src = `img/${especie}-${stage}-${mood}.webp`;
+    }
+  };
 
   // Iconos de línea (24x24)
   const ICONS = {

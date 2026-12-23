@@ -10,38 +10,47 @@
   function skeleton() {
     const bones=[];
     const matrices=new Float32Array(48*16);
+    // Los huesos se resuelven en serie. Reutilizar los temporales de
+    // rotación y estiramiento en lugar de reservarlos en cada pose.
+    const r=q.create(),identity=q.create(),stretch=m.create();
+    const start=[],dir=[],rest=[],axis=[],dest=[],negative=[];
     function bone(name,parent,pivot) {
       const index=bones.length;
       if (index>=48) throw new RangeError('Demasiados huesos');
       const skin=matrices.subarray(index*16,index*16+16);
-      function pose(rotation=q.create(),offset=zero,scale=one) {
+      function pose(rotation=identity,offset=zero,scale=one) {
         m.fromRotationTranslationScaleOrigin(skin,rotation,offset,scale,pivot);
         if (parent) m.multiply(skin,parent.skin,skin);
       }
       function rotate(pitch=0,yaw=0,roll=0,offset,scale) {
-        const r=q.create();
-        q.rotateY(r,r,yaw);
+        q.rotateY(r,identity,yaw);
         q.rotateX(r,r,pitch);
         q.rotateZ(r,r,roll);
         pose(r,offset,scale);
       }
       // Segmentos resueltos en espacio global. Solo se estira su eje longitudinal.
       function aim(restEnd,target) {
-        const start=parent.at(pivot);
-        const dir=sub(target,start), rest=sub(restEnd,pivot);
-        const axis=unit(rest);
+        v.transformMat4(start,pivot,parent.skin);
+        v.subtract(dir,target,start);
+        v.subtract(rest,restEnd,pivot);
+        v.normalize(axis,rest);
         // rotationTo redondea a la identidad los ángulos pequeños. Conservar
         // también esas correcciones mientras el animal mantiene el apoyo.
-        const dest=unit(dir), dot=v.dot(axis,dest);
-        const rotation=dot<-.999999 ? q.rotationTo(q.create(),axis,dest) :
-          q.normalize(q.create(),[...v.cross([],axis,dest),1+dot]);
-        m.fromRotationTranslation(skin,rotation,start);
+        v.normalize(dest,dir);
+        const dot=v.dot(axis,dest);
+        if(dot<-.999999) q.rotationTo(r,axis,dest);
+        else {
+          v.cross(r,axis,dest);
+          r[3]=1+dot;
+          q.normalize(r,r);
+        }
+        m.fromRotationTranslation(skin,r,start);
         const k=v.length(dir)/v.length(rest)-1;
-        const stretch=m.create();
+        m.identity(stretch);
         for(let i=0;i<3;i++) for(let j=0;j<3;j++)
           stretch[i*4+j]+=axis[i]*axis[j]*k;
         m.multiply(skin,skin,stretch);
-        m.translate(skin,skin,v.negate([],pivot));
+        m.translate(skin,skin,v.negate(negative,pivot));
       }
       const b={name,index,parent,pivot,skin,pose,rotate,aim,
         at:(p=pivot)=>v.transformMat4([],p,skin)};

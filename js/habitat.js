@@ -158,7 +158,7 @@
     }
     stage.addEventListener('click',point,true);
 
-    function frame(ctx,now,idle,effects) {
+    function frame(ctx,now,idle,effects,frameRate=60) {
       const w=stage.clientWidth,h=stage.clientHeight,width=holder.offsetWidth*age;
       if (!width || !h || !w) return false;
       const base=holder.offsetTop+holder.offsetHeight;
@@ -172,7 +172,7 @@
         s.bladeMemory=[];
         s.volume=volume;
       }
-      Object.assign(s,{w,h,base,width,ceiling:world.ceiling(),slope:world.slope});
+      Object.assign(s,{w,h,base,width,ceiling:world.ceiling(),slope:world.slope,frameRate,elapsed});
       s.light=stage.dataset.light || IB.daylight(new Date().getHours());
       if(s.mini && style==null) s.feet=[];
       s.mini=style!=null;
@@ -185,7 +185,7 @@
       if(!actor.touching && hand && s.t>=hand.until) hand=null;
       stroke(s,hand);
       world.prepare(s);
-      const resolution=s.environment.low && s.volume?448:832;
+      const resolution=s.mini ? s.environment.quality?.pixels??832 : s.environment.low && s.volume?448:832;
       if(ctx.canvas.width!==resolution) ctx.canvas.width=ctx.canvas.height=resolution;
       const mini=style!=null && IB.drawMiniGame(ctx,actor,s,style);
       if(s.mini && !mini && !s.owl) IB.placeFeet(s);
@@ -217,6 +217,11 @@
         Object.assign(s,{x:w/2,ground:base,size:width,dir:1,flight:0});
         idle(ctx,actor,now);
       }
+      if(explore && s.contacts.length && s.moving && !s.flight && IB.audio?.enabled() &&
+          s.t-(s.lastStepSound||0)>.19){
+        s.lastStepSound=s.t;
+        IB.audio.play('step',{pan:s.u*1.6-.8,strength:.26*(1-.5*s.depth),species:actor.species});
+      }
       world.frame(s);
       return true;
     }
@@ -237,6 +242,11 @@
         delete holder.dataset.motion;
       }
     }
-    return {frame,destroy};
+    // Recuperar el ritmo de juego en el primer cuadro del toque, incluso
+    // si aún no se ha calculado la nueva postura.
+    const active=now=>press || s.goal || s.air || s.orbiting || actor.touching ||
+      now<actor.until || now-actor.start<2100 || s.moving || s.idle<3 ||
+      (s.mode!=='rest' && s.mode!=='sit' && s.mode!=='sleep');
+    return {frame,destroy,active};
   };
 })();

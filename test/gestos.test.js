@@ -44,7 +44,7 @@ function scene(species='lince',home=true,explore=true) {
       prepare(s){s.environment={};},frame(s){motion=s;}})};
   const scope=vm.createContext({IB,window,document,matchMedia:()=>({matches:false}),
     performance:{now:()=>now},requestAnimationFrame:fn=>{tick=fn;}});
-  for(const name of ['movement','brizna-atencion','brizna-movimiento','brizna-juego','habitat','animation']){
+  for(const name of ['movement','brizna-atencion','brizna-movimiento','brizna-juego','render-budget','habitat','animation']){
     const path=require.resolve('../js/'+name);
     vm.runInContext(fs.readFileSync(path,'utf8'),scope,{filename:path});
   }

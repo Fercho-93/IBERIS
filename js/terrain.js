@@ -36,7 +36,7 @@
     const sunX=s.owl?-.35*day-.68*warm+.46*night:-.57*day-1.08*warm+.67*night;
     const sunZ=s.owl?-.208-.103*warm:.97+.12*warm-.14*night;
     const bounce=s.bull?[.236,.179,.063]:s.owl?[.149,.201,.102]:[.194,.197,.068];
-    return {night,warm,day,sunX,sunZ,bounce,...IB.breeze(s.t||0),
+    return {night,warm,day,sunX,sunZ,bounce,u:s.u,depth:s.depth,...IB.breeze(s.t||0),
       shade:(s.owl?.7:s.bull?.38:.47)*(1-.58*night),
       tint:[.992+warm*.046-night*.48,.994-warm*.126-night*.323,.978-warm*.242-night*.036],
       mist:.022+s.depth*(.098+.057*night)+.075*s.flight/s.h,
@@ -167,25 +167,60 @@
     ctx.restore();
   }
 
+  // Los fragmentos sólo chocan con el suelo local. Tras el primer bote
+  // pierden velocidad lateral y giro. El polvo atraviesa esta capa.
+  // Dos muestras a 60 Hz permiten interpolar sin acumular error con el dt.
+  function fragment(p,t) {
+    const fall=p.duration*.68;
+    const after=Math.max(0,t-fall);
+    const rise=after ? after*Math.max(0,.32-after/fall) : t*(1-t/fall);
+    const travel=t-.56*after;
+    p.px=p.x+p.dx*travel;
+    p.py=p.y-p.dy*rise;
+    p.angle=p.roll+travel*9;
+  }
+  function interpolate(p,t) {
+    const sample=Math.floor(t*60);
+    const start=sample/60,end=Math.min(p.duration,(sample+1)/60);
+    fragment(p,start);
+    const x=p.px,y=p.py,angle=p.angle;
+    fragment(p,end);
+    const f=(t-start)/(end-start);
+    p.px=x+(p.px-x)*f;
+    p.py=y+(p.py-y)*f;
+    p.angle=angle+(p.angle-angle)*f;
+  }
+
   IB.soil=random=>{
-    let tracks=[], debris=[], landed=true, frameW, frameH;
+    const tracks=Array.from({length:24},()=>({}));
+    const debris=Array.from({length:64},()=>({}));
+    let foot=0,mote=0,landed=true,frameW,frameH;
     function contact(s,p,wind) {
       const {t,bull,owl,size}=s;
       if(!p) return;
-      if(!owl) tracks.push({x:p.x,y:p.y,angle:s.yaw,time:t,size});
-      const n=wind?14:bull?7:3;
+      if(!owl) {
+        const mark=tracks[foot++%tracks.length];
+        mark.x=p.x; mark.y=p.y; mark.angle=s.yaw; mark.time=t; mark.size=size;
+      }
+      const count=wind?14:bull?7:3;
+      const n=s.environment.low?Math.ceil(count/2):count;
+      const speed=(wind?65:bull?31:16)*size/240;
       for(let i=0;i<n;i++) {
         const dir=wind?(i%2?1:-1):-sin(s.yaw);
-        const speed=(wind?65:bull?31:16)*size/240;
-        debris.push({x:p.x,y:p.y,time:t,dx:(dir+random()*1.8-.9)*speed,
-          dy:random()*speed+10,r:(.5+random()*1.2)*size/240,dust:!owl && i%3===0,
-          duration:.38+random()*.42,roll:random()*PI});
+        const bit=debris[mote++%debris.length];
+        bit.x=p.x; bit.y=p.y; bit.time=t;
+        bit.dx=(dir+random()*1.8-.9)*speed;
+        bit.dy=random()*speed+10;
+        bit.r=(.5+random()*1.2)*size/240;
+        bit.dust=!owl && i%3===0;
+        bit.duration=.38+random()*.42;
+        bit.roll=random()*PI;
       }
     }
     return (back,front,s)=>{
       if(s.w!==frameW || s.h!==frameH) {
         frameW=s.w; frameH=s.h;
-        tracks=[]; debris=[];
+        foot=mote=0;
       }
       const pads=s.environment.pads || IB.groundPads(s);
       for(const step of s.contacts) contact(s,pads[step.index]||step,false);
@@ -193,19 +228,25 @@
         for(const p of pads) contact(s,p,s.owl);
       }
       landed=s.flight===0;
-      tracks=tracks.filter(p=>s.t-p.time<3.6);
-      for(const p of tracks) imprint(back,p,s.bull,unit(1-(s.t-p.time)/3.6));
+      for(let i=foot-1;i>=Math.max(0,foot-tracks.length);i--){
+        const p=tracks[i%tracks.length],age=s.t-p.time;
+        if(age>=3.6) break;
+        imprint(back,p,s.bull,unit(1-age/3.6));
+      }
       occlusion(back,s,pads);
-      debris=debris.filter(p=>s.t-p.time<p.duration);
-      for(const p of debris) {
-        const a=s.t-p.time, f=a/p.duration, x=p.x+p.dx*a, y=p.y-p.dy*a*(1-f);
+      for(let i=mote-1;i>=Math.max(0,mote-debris.length);i--) {
+        const p=debris[i%debris.length],a=s.t-p.time;
+        if(a>=.8) break;
+        if(a>=p.duration || a<0) continue;
+        const f=a/p.duration;
         const ctx=p.y>=s.ground?front:back;
         ctx.globalAlpha=(1-f)*.75;
         if(p.dust) {
-          const r=p.r*(5+f*10);
+          const r=p.r*(5+f*10),x=p.x+p.dx*a,y=p.y-p.dy*a*(1-f);
           glow(ctx,x,y-p.dy*a*.57,r,r*.75,s.bull?'#ffe5b6a4':'#f5deaa79');
         } else {
-          oval(ctx,x,y,p.r*(s.owl?2.45:1.55),p.r*.61,s.owl?'#be9854':s.bull?'#e7c56e':'#919342',a*9+p.roll);
+          interpolate(p,a);
+          oval(ctx,p.px,p.py,p.r*(s.owl?2.45:1.55),p.r*.61,s.owl?'#be9854':s.bull?'#e7c56e':'#919342',p.angle);
         }
         ctx.globalAlpha=1;
       }

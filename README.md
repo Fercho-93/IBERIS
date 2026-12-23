@@ -17,7 +17,9 @@ Los [criterios de arte y rendimiento](docs/pequenos-en-ios.md) explican cómo se
 
 En la versión 0.23, prueba a acariciar la coronilla, la mejilla y el cuerpo de tu espíritu. Desliza despacio y después más rápido para ver cómo cambian los párpados y la postura. Al comer, Ascua mueve la barbilla, Selene abre el pico y Brezal mastica de lado. Al caminar, los brazos contrapesan cada apoyo. Al aterrizar, Selene adelanta una garra y amortigua el peso.
 
-En la versión 0.25, abre el [paisaje a pantalla completa](https://fercho-93.github.io/IBERIS/?v=0.25.0#paisaje) y toca la hierba a un lado del animal, a la altura de sus patas. Cambia de lado a mitad del recorrido. Ascua y Brezal aceleran y giran antes, conservando el paso largo y el balanceo del brazo contrario. Selene puede desviar el vuelo con un segundo toque durante el planeo. Si ya está frenando para aterrizar, atenderá el toque al posarse.
+En la versión 0.25, abre el [paisaje a pantalla completa](https://fercho-93.github.io/IBERIS/?v=0.26.0#paisaje) y toca la hierba a un lado del animal, a la altura de sus patas. Cambia de lado a mitad del recorrido. Ascua y Brezal aceleran y giran antes, conservando el paso largo y el balanceo del brazo contrario. Selene puede desviar el vuelo con un segundo toque durante el planeo. Si ya está frenando para aterrizar, atenderá el toque al posarse.
+
+En la versión **0.26**, el paisaje ajusta el detalle mientras juegas. Activa los efectos de sonido en **Ajustes**. Puedes [probar el paisaje con el contador de rendimiento](https://fercho-93.github.io/IBERIS/?v=0.26.0&perf=1#paisaje). El [protocolo para iPhone](docs/rendimiento-ios.md) explica cómo interpretar las cifras y qué funciones requieren la app instalada.
 
 La [guía de movimiento y entrenamiento en móvil](docs/movimiento-movil.md) recoge las referencias de biomecánica, la tecnología, los controles y las pruebas.
 

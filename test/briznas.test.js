@@ -7,7 +7,7 @@ const glMatrix = require('gl-matrix');
 const source = name => fs.readFileSync(require.resolve('../js/'+name), 'utf8');
 const IB = {clamp: require('../js/data').clamp};
 const scope = vm.createContext({IB, glMatrix, EventTarget, Event});
-for (const name of ['animal-mesh','brizna','brizna-lince','brizna-buho','brizna-toro','brizna-movimiento','brizna-juego']) {
+for (const name of ['animal-mesh','materiales','brizna','brizna-lince','brizna-buho','brizna-toro','brizna-movimiento','brizna-juego']) {
   vm.runInContext(source(name), scope, {filename: name+'.js'});
 }
 
@@ -45,7 +45,16 @@ for (const species of ['lince','buho','toro']) {
       assert.equal(bone.index,i);
       if (bone.parent) assert.equal(bones[bone.parent.index],bone.parent);
     }
-    for (let k=0;k<v.length;k+=13) {
+    const bytes=IB.packSkin(v), normals=new Int8Array(bytes.buffer), coords=new Float32Array(bytes.buffer);
+    assert.equal(bytes.length,count*24);
+    for (let k=0,offset=0;k<v.length;k+=13,offset+=24) {
+      for(let j=0;j<3;j++){
+        assert.equal(coords[offset/4+j],v[k+j]);
+        assert.ok(Math.abs(normals[offset+12+j]/127-v[k+3+j])<=.5/127);
+        assert.ok(Math.abs(bytes[offset+16+j]/255-v[k+6+j])<=.5/255+1e-8);
+        assert.equal(bytes[offset+19+j],v[k+9+j]);
+      }
+      assert.ok(Math.abs(bytes[offset+22]/255-v[k+12])<=.5/255+1e-8);
       for (const i of [6,7,8,12]) assert.ok(v[k+i]>=0 && v[k+i]<=1);
       const material=v[k+9];
       assert.ok(Number.isInteger(material) && material>=0 && material<=8);

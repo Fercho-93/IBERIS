@@ -115,17 +115,18 @@
     stems.sort((a,b)=>a.v-b.v);
     const canvas=document.createElement('canvas');
     const ctx=flowerContext(canvas);
-    let last;
+    const last={};
     return (front,s)=>{
       const {w,h,t,base,size}=s;
       const scale=IB.clamp(Math.min(w/395,h/428),.54,1.26);
       const y0=Math.floor(base-92*scale), depth=h-y0;
       const {warm,night,low}=s.environment;
-      const density=low?1:1.55;
-      // Reutilizar la orilla entre ráfagas en el modo de bajo coste. Al
+      const density=s.environment.quality?.flowers??(low?1:1.55);
+      // Reutilizar la orilla entre ráfagas en todos los niveles. Al
       // pasar el animal o batir las alas, responder en ese mismo fotograma.
-      if(low && last && !s.moving && !s.spread && last.w===w && last.h===h &&
-        last.base===base && t-last.t<.096 && abs(s.u-last.u)<.01 &&
+      if(!s.moving && !s.spread && last.w===w && last.h===h &&
+        canvas.width===Math.ceil(w*density) &&
+        last.base===base && t-last.t<(low?.096:.048) && abs(s.u-last.u)<.01 &&
         abs(warm-last.warm)+abs(night-last.night)<.035) {
         front.drawImage(canvas,0,y0,w,depth);
         return last.perches;
@@ -149,6 +150,7 @@
         const brush=nearby**2*IB.clamp(1-s.depth*2,0,1)*s.weight;
         const wind=breeze-dir*(air*.68+brush*.49);
         const len=(31+45*p.height+v*20)*scale;
+        if(y-len-28>h || x+len+28<0 || x-len-28>w) continue;
         const dx=(p.lean*(owl?1.09:.86)+wind)*len;
         const py=y-y0;
         if(name==='fern') {
@@ -188,7 +190,7 @@
         ctx.globalAlpha=1;
         ctx.globalCompositeOperation='source-over';
       }
-      last=low?{warm,night,w,h,base,t,u:s.u,perches}:null;
+      Object.assign(last,{warm,night,w,h,base,t,u:s.u,perches});
       front.drawImage(canvas,0,y0,w,depth);
       return perches;
     };

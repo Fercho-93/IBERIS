@@ -64,6 +64,7 @@
     let drag=null,angle=-.31,target=angle,spin=null,ignore=false;
     const viewer={until:-1};
     const state={...pose,onPose:contact};
+    const budget=IB.frameBudget();
     const restDuration=()=>animal==='toro'?1.78:1.48;
     function label(){
       options.forEach((b,i)=>b.setAttribute('aria-pressed',String(style===i)));
@@ -175,12 +176,15 @@
     }
     function frameAt(now) {
       frame=0;
-      if(document.hidden)return;
-      if(last!=null && now-last<1000/60-1){
+      if(document.hidden || IB.paused)return;
+      const active=drag || spin || current || pending || t<viewer.until || Math.abs(target-angle)>.01 || rest!==Number(sleeping);
+      const fps=IB.frameRate(active,sleeping && !active);
+      if(last!=null && now-last<1000/fps-1){
         frame=requestAnimationFrame(frameAt);
         return;
       }
       const dt=last==null||reduced.matches?0:Math.min(.08,(now-last)/1000);
+      env.quality=budget(dt,fps);
       last=now;
       t+=dt;
       if(spin!=null){
@@ -347,6 +351,7 @@
     document.addEventListener('iberis:cancel-gesture',cancelTurn);
     document.addEventListener('visibilitychange',cancelTurn);
     document.addEventListener('visibilitychange',refresh);
+    document.addEventListener('iberis:resume',refresh);
     reduced.addEventListener('change',motionPreference);
     IB.mini.events.addEventListener('change',illuminate);
     choose(animal);
@@ -357,6 +362,7 @@
       document.removeEventListener('iberis:cancel-gesture',cancelTurn);
       document.removeEventListener('visibilitychange',cancelTurn);
       document.removeEventListener('visibilitychange',refresh);
+      document.removeEventListener('iberis:resume',refresh);
       reduced.removeEventListener('change',motionPreference);
       IB.mini.events.removeEventListener('change',illuminate);
     };

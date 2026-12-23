@@ -173,7 +173,10 @@
   IB.scenery=(stage,species)=>{
     const embedded=stage.querySelector('img#'+species);
     const img=embedded||new Image();
-    if(!embedded) img.src=IB.scene(species);
+    if(!embedded) {
+      img.decoding='async';
+      img.src=IB.scene(species);
+    }
     const rays=shafts();
     let cache, colors, last, pan=0;
     function paint(ctx,s) {

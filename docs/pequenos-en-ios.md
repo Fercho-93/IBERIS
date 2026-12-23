@@ -1,5 +1,7 @@
 # Criaturas pequeñas en iPhone
 
+La [guía de rendimiento de la versión 0.26](rendimiento-ios.md) recoge los niveles de resolución actuales y la comprobación en un dispositivo real.
+
 ## Decisiones de otros equipos
 
 - **Sky: Children of the Light** nació para [iPhone y iPad](https://developer.apple.com/news/?id=zm47it7t). El equipo calcula la luz del entorno alrededor del jugador y suaviza los reflejos según la rugosidad de cada material. [Demostración técnica de thatgamecompany en GDC](https://www.linkedin.com/posts/gdc-festival-of-gaming_gdcrewind-gdc2026-activity-7414803047219875841-4qzG).

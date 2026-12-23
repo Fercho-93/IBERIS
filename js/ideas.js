@@ -158,11 +158,12 @@
     }
     function frameAt(now) {
       frame=0;
-      if(onPaper || document.hidden) return;
+      if(onPaper || document.hidden || IB.paused) return;
       const still=motion.matches && start===null;
       // Limitar el dibujo continuo en pantallas de alta frecuencia. Los
       // movimientos se calculan en segundos, incluso al perder fotogramas.
-      if(last && now-last<1000/60-1 && !still) {
+      const fps=IB.frameRate(start!==null || clock<focusUntil);
+      if(last && now-last<1000/fps-1 && !still) {
         frame=requestAnimationFrame(frameAt);
         return;
       }
@@ -254,12 +255,14 @@
     tabs.forEach(b=>b.onclick=()=>select(b.dataset.base));
     if(back) find('.idea-back').onclick=()=>back(animal);
     document.addEventListener('visibilitychange',refresh);
+    document.addEventListener('iberis:resume',refresh);
     motion.addEventListener('change',refresh);
     IB.papel?.events.addEventListener('change',refresh);
     select(animal);
     return ()=>{
       cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange',refresh);
+      document.removeEventListener('iberis:resume',refresh);
       motion.removeEventListener('change',refresh);
       IB.papel?.events.removeEventListener('change',refresh);
     };

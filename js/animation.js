@@ -4,6 +4,14 @@
   const size = 640, margin = 96, rad = Math.PI / 180;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const actors = new WeakMap();
+  // Sólo observar fichas y escenarios completos. La caja del personaje
+  // en movimiento no debe provocar trabajo de diseño en cada fotograma.
+  const visibility=typeof IntersectionObserver==='function' && new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      const actor=actors.get(entry.target);
+      if(actor) actor.outside=!entry.isIntersecting;
+    }
+  });
   const wave = (t) => Math.sin(2 * Math.PI * t);
   const pulse = (t) => t > 0 && t < 1 ? Math.sin(Math.PI * t) ** 2 : 0;
 
@@ -354,21 +362,29 @@
     if (!sprite.isConnected) return;
     if(sprite.closest('.species-card')) IB.miniCard?.(sprite,IB.miniStyle?.(actor.species));
     actor.img = img;
-    const ctx = surface(size + margin * 2);
+    const compact=actor.combat || !!sprite.closest('.portrait');
+    const ctx = surface(compact && IB.miniStyle?.(actor.species)!=null ? 512 : size+margin*2);
     if (!ctx) return;
     ctx.canvas.setAttribute('aria-hidden', 'true');
     const home = !!sprite.closest('#sprite-holder');
     let last = -Infinity, habitat, stillMood, stillScene, stillRenderer, stillPaint, stillForm, stillStyle;
     const scenic = home || !!sprite.closest('.album-scene');
-    const fps = home || sprite.closest('[data-explore=true]') ? 60 : 30;
+    const foreground=!!sprite.closest('#overlay');
+    let visualLast;
+    if(visibility) visibility.observe(sprite);
     const preview = !scenic && displayMotion(actor);
     function model(now,dt) {
       if (!preview) return false;
       IB.advanceMotion(preview,actor,dt,now);
       if(!preview.environment) IB.smallScene(preview,sprite,ctx);
       const style=IB.miniStyle?.(actor.species);
+      // Los dos rivales comparten una superficie WebGL. Mantener el
+      // mismo tamaño en ambos evita reasignar sus texturas en cada turno.
+      const pixels=compact && style!=null ? (IB.powerLevel()?384:512) : 832;
+      if(ctx.canvas.width!==pixels) ctx.canvas.width=ctx.canvas.height=pixels;
       preview.miniStrike=null;
       const mini=style!=null && IB.drawMiniGame(ctx,actor,preview,style);
+      if(!mini && pixels!==832) ctx.canvas.width=ctx.canvas.height=832;
       if (!mini && !IB.drawAnimal3D(ctx,actor.species,sprite.dataset.stage,preview)) {
         ctx.canvas.style.translate='';
         delete ctx.canvas.dataset.shadow;
@@ -376,7 +392,8 @@
         return false;
       }
       if(preview.environment && !ctx.canvas.hasAttribute('data-shadow')) ctx.canvas.dataset.shadow='';
-      ctx.setTransform(1,0,0,1,96,96);
+      const ratio=ctx.canvas.width/832;
+      ctx.setTransform(ratio,0,0,ratio,96*ratio,96*ratio);
       if (actor.combat) {
         if(!ctx.canvas.hasAttribute('data-fighter')) ctx.canvas.dataset.fighter='';
         battlePosition(ctx.canvas,actor,preview);
@@ -397,7 +414,10 @@
       if (!sprite.isConnected || reduced.matches) {
         habitat?.destroy();
         habitat = null;
-        if (!sprite.isConnected) return;
+        if (!sprite.isConnected) {
+          if(visibility) visibility.unobserve(sprite);
+          return;
+        }
         if(scenic) stillScene??=IB.landscape(sprite.parentElement.parentElement,actor.species,true);
         const style=IB.miniStyle?.(actor.species,scenic ? sprite.parentElement.parentElement : null);
         const form=home && stillScene && style==null ? IB.papelHomeForm?.(actor.species) : null;
@@ -411,15 +431,21 @@
           if(!portrait(sprite,ctx,stillScene,form,style)) ctx.canvas.remove();
         }
       }
-      // No repintar la mascota detrás de los minijuegos ni del combate.
-      if (now - last >= 1000 / fps - 1 && !document.hidden && !reduced.matches &&
-          (!home || document.getElementById('overlay').classList.contains('hidden'))) {
+      // Saltar también las fichas tapadas por el álbum o los ajustes.
+      const covered=!foreground && !document.getElementById('overlay').classList.contains('hidden');
+      const active=scenic ? !habitat || habitat.active(now) : actor.combat && now-actor.start<1050;
+      const sleeping=actor.mood==='dormido' && now-actor.start>2100;
+      const fps=IB.frameRate(active,sleeping);
+      if (now-last>=1000/fps-1 && !document.hidden && !IB.paused && !reduced.matches &&
+          !actor.outside && !covered) {
         stillMood=null;
         if(ctx.canvas.dataset.still) delete ctx.canvas.dataset.still;
-        const dt = now-last<250 ? (now-last)/1000 : 0;
+        const visual=actor.combat ? IB.impactTime?.(sprite,now)??now : now;
+        const dt = now-last<250 ? Math.max(0,visual-visualLast)/1000 : 0;
+        visualLast=visual;
         last = now;
         if (scenic && !habitat) habitat = IB.habitat(sprite, actor);
-        if (!habitat?.frame(ctx, now, idle, effects) && !model(now,dt)) idle(ctx, actor, now);
+        if (!habitat?.frame(ctx, now, idle, effects, fps) && !model(visual,dt)) idle(ctx, actor, visual);
         if (!ctx.canvas.isConnected && (img.naturalWidth || habitat || preview?.mode)) sprite.append(ctx.canvas);
       }
       requestAnimationFrame(frame);

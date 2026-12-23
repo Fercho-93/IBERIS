@@ -98,10 +98,13 @@
     const {t,w,h,owl}=s;
     const {night,warm}=s.environment;
     const {glow,oval}=IB.sceneArt;
-    for(const p of flecks) {
+    const count=s.environment.quality?.motes??flecks.length;
+    for(let i=0;i<count;i++) {
+      const p=flecks[i];
       const phase=t*p.speed+p.phase;
       const x=w*(.5+.49*sin(phase*.17)+.075*cos(phase*.95));
       const y=h*(.53+.33*cos(phase*.27+p.phase)+.047*sin(phase*1.67));
+      if(x< -18 || x>w+18 || y< -18 || y>h+18) continue;
       const fire=p.bright*(owl?.41+.59*night:night+.37*warm);
       const ctx=p.near?front:back;
       ctx.globalAlpha=(.16+.75*Math.max(0,sin(phase*1.95))**2)*(.61+fire*.39);
@@ -186,8 +189,10 @@
     // reloj de vegetación ni eventos de exploración en esa modalidad.
     const plate=layer(stage,still?'still':'base');
     const back=still?plate:layer(stage,'back'), front=still?plate:layer(stage,'front');
+    const meter=still?null:IB.frameMeter?.(stage);
     let spark;
     const destroy=()=>{
+      meter?.remove();
       spark?.remove();
       plate?.canvas.remove();
       if(!still) { back?.canvas.remove(); front?.canvas.remove(); }
@@ -206,29 +211,29 @@
       const bar=banner || (expand?.getAttribute('aria-expanded')==='true' && expand);
       return bar ? bar.offsetTop+bar.offsetHeight+3 : 0;
     }
-    let lastSize,last,dimensions,slow=0,fast=0,low=false;
+    const budget=IB.frameBudget();
+    let lastSize,last,dimensions,low=false;
     const changed=()=>!dimensions || dimensions.w!==stage.clientWidth ||
       dimensions.h!==stage.clientHeight || dimensions.ceiling!==ceiling() || scenery.ready();
     function prepare(s) {
       const {w,h}=s;
-      const dpr=Math.min(window.devicePixelRatio || 1,2);
+      const quality=budget(still?0:s.dt,s.frameRate);
+      const dpr=Math.min(window.devicePixelRatio || 1,quality.background);
+      meter?.sample(s.elapsed,s.frameRate,s.mini?quality.model:Math.round(w*dpr));
       if(!still) {
-        // Adaptar sólo los efectos si hay varios fotogramas lentos. Un
-        // cambio de pestaña (dt=0) o una pausa aislada no baja la calidad.
-        slow=IB.clamp(slow+(s.dt>.044?1:-1),0,9);
-        fast=s.dt>0 && s.dt<.024 ? fast+1 : 0;
-        if(slow===9) low=true;
-        if(fast>120) low=false;
+        low=quality.layers===1;
         if(plate.canvas.hidden!==low) plate.canvas.hidden=front.canvas.hidden=low;
         for(const ctx of low?[back]:[back,front]) {
-          resizeLayer(ctx,w,h,Math.min(dpr,low?1:1.75));
+          resizeLayer(ctx,w,h,Math.min(dpr,quality.layers));
           ctx.clearRect(0,0,w,h);
         }
       }
-      resizeLayer(plate,w,h,low?1:dpr);
+      resizeLayer(plate,w,h,dpr);
       const env=s.environment=IB.sceneLight(s,still?null:last,stage.classList.contains('night'));
       env.target=back;
       env.low=low;
+      env.quality=quality;
+      env.coarse=low || s.size*dpr<260 || s.depth>.76;
       if(!still && env.night>.01) env.firefly=IB.firefly(s,env.night);
       last=env;
       if(still) dimensions={w,h,ceiling:s.ceiling};
@@ -245,7 +250,7 @@
       soil(back,front,s);
       const perches=flowers(front,s);
       if(!still) {
-        const count=s.bull?2:s.owl?3:5;
+        const count=low?1:s.bull?2:s.owl?3:5;
         for(let i=0;i<count;i++) drift(back,front,s,i);
         visitor(back,front,s,perches);
         motes(back,front,s,flecks);
