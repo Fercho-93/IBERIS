@@ -11,6 +11,8 @@
     const c = IB.newCreature(species, names[species]);
     c.nivel = 5;
     c.nec.salud = choice === 'curar' ? 45 : 100;
+    c.gustos.panPartido = species !== 'toro';
+    c.cuaderno = ['pulso','manto'];
     c.nec.higiene = choice === 'cepillar' ? 100 : 55;
     c.ultimaAventura = 'jugar';
     c.durmiendo = choice === 'despertar';
@@ -23,7 +25,7 @@
     if (choice === 'encargos') {
       stop = IB.errand(box, c, () => {}, again);
     } else {
-      const mode = {despertar:'dormir',cepillar:'lavar'}[choice] || choice;
+      const mode = {despertar:'dormir',cepillar:'lavar',revisar:'curar'}[choice] || choice;
       const commit = mode === 'pet' ? data => IB.careSession(c,mode)(data) : IB.careSession(c,mode);
       stop = IB.careScene(box, c, mode, commit, again);
     }

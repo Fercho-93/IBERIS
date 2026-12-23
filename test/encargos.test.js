@@ -67,3 +67,47 @@ test('Los recuerdos inválidos o duplicados se descartan al terminar el siguient
   for (const i of [0, 1, 3]) assert.ok(game.choose(i));
   assert.deepEqual(saved(c).encargos, { veces: 1, recuerdos: [0,1], ultimo: 1 });
 });
+
+test('el compañero sugiere recuerdos nuevos sin modificar el guardado al abrir o abandonar', () => {
+  for (const especie of ['lince','buho','toro']) {
+    const c=creature(especie);
+    assert.equal(IB.errandRound(c).clue,null);
+    c.encargos={veces:2,recuerdos:[0],ultimo:0};
+    const before=saved(c);
+    const game=IB.errandRound(c);
+    assert.equal(game.clue,1);
+    assert.ok(game.choose(1));
+    assert.equal(game.together,false);
+    assert.deepEqual(c,before);
+    assert.equal(IB.errandRound(c).clue,1);
+  }
+});
+
+test('se puede seguir una pista o elegir otra ruta, conservando el historial y la decisión real', () => {
+  for (const [especie,directo,desvio] of [
+    ['lince',[1,0],[0,1]], ['buho',[0,1,3],[1,0,2]], ['toro',[1,0,2],[0,2,1]]
+  ]) {
+    for (const seguir of [true,false]) {
+      const c=creature(especie);
+      c.encargos={veces:1,recuerdos:[0],ultimo:0};
+      const game=IB.errandRound(c);
+      for (const i of seguir?directo:desvio) assert.ok(game.choose(i));
+      assert.equal(game.together,seguir);
+      assert.deepEqual(saved(c).encargos,{veces:2,recuerdos:seguir?[0,1]:[0],ultimo:seguir?1:0});
+      assert.equal(c.nec.energia,11);
+      assert.equal(c.vinculo,34);
+    }
+  }
+});
+
+test('con el jardín completo, la señal alterna entre flores sin duplicar la colección', () => {
+  const c=creature('toro');
+  c.encargos={veces:7,recuerdos:[0,1,2],ultimo:2};
+  for (const i of [0,1,2]) {
+    const game=IB.errandRound(c);
+    assert.equal(game.clue,i);
+    for (const step of [i,(i+1)%3,(i+2)%3]) game.choose(step);
+    assert.ok(game.together);
+  }
+  assert.deepEqual(saved(c).encargos,{veces:10,recuerdos:[0,1,2],ultimo:2});
+});

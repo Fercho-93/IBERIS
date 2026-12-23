@@ -12,7 +12,7 @@ acceso a la vibración, las notificaciones y el almacenamiento del iPhone. El pr
 | Icono (1024×1024, sin transparencia) y pantalla de arranque | ✅ |
 | Notch, Dynamic Island y barra de inicio respetados | ✅ |
 | Vibración (Taptic Engine) al cuidar, golpear y ganar/perder | ✅ |
-| Notificaciones locales: "¡Lucero tiene hambre!" cuando sales de la app | ✅ |
+| Recordatorio local opcional 24 horas después de salir de la app | ✅ |
 | Guardado nativo (iOS puede borrar el almacenamiento web si falta espacio) | ✅ |
 | Reconexión a un combate online si se bloquea la pantalla o se corta la red (20 s) | ✅ |
 | Manifiesto de privacidad (`PrivacyInfo.xcprivacy`), obligatorio desde 2024 | ✅ |

@@ -3,13 +3,49 @@
   const stages = { cria: 1, joven: 5, adulto: 10 };
   const poses = { normal: 'En reposo', feliz: 'Feliz', triste: 'Triste', dormido: 'Dormido', enfermo: 'Enfermo' };
 
+  function fieldNotes(c) {
+    const prefs = IB.carePreferences(c);
+    const portion = !prefs.halfKnown ? 'su ración preferida' : prefs.half ? 'el pan partido' : 'el pan entero';
+    const game = {
+      lince: ['Espera a que se agazape y cambia de lado.', 'Se agazapa justo antes de cambiar de dirección.'],
+      buho: ['Repite las tres notas a compás.', 'Completa tu motivo con una tercera nota.'],
+      toro: ['Orienta el pase al hombro y anticipa el retorno.', 'El hombro marca la dirección del retorno.'],
+    };
+    const mouth = c.especie === 'buho' ? 'el pico' : 'la boca';
+    const entries = {
+      pet: ['Acariciar', 'Acompaña la exhalación con la mano.', 'Se relaja al acariciarlo mientras exhala.'],
+      comer: ['Comer', 'Ofrécele ' + portion + ' cuando abra ' + mouth + '.', 'Abre ' + mouth + ' para recibir ' + portion + '.'],
+      jugar: ['Jugar', ...game[c.especie]],
+      lavar: ['Lavar', 'Aclara o cepilla de arriba abajo.', 'Las fibras se ordenan con pasadas descendentes.'],
+      curar: [prefs.checkup ? 'Revisar' : 'Curar', 'Localiza el pulso y mantén la mano quieta.', 'El pulso se estabiliza al sostener el contacto.'],
+      dormir: ['Dormir', 'Sigue dos exhalaciones al bajar la luz.', 'Relaja el cuerpo tras dos exhalaciones.'],
+    };
+    const dusk = IB.hasDusk(c) ? 'Puedes elegir el ocaso al jugar.' :
+      c.cuaderno.length ? 'Aprende otra técnica para jugar al ocaso.' : 'Aprende dos técnicas para jugar al ocaso.';
+    const rows = Object.entries(entries).map(([action, [label, hint, observation]]) => {
+      const id = IB.careTechniques[action], observed = c.cuaderno.includes(id);
+      return `<li class="${observed ? 'observed' : ''}">
+        ${IB.icon(action === 'pet' ? 'salud' : action)}
+        <div><small>${label} · ${observed ? 'Anotada' : 'Por descubrir'}</small>
+        <b>${IB.techniqueTitle(c, id)}</b><p>${observed ? observation : hint}</p></div></li>`;
+    });
+    return `<details class="field-notes">
+      <summary>Cuaderno de campo <span>${c.cuaderno.length} / ${rows.length}</span></summary>
+      <p>${dusk}</p>
+      ${c.cuaderno.includes('duo') ? `<button class="rehearse btn" type="button" ${c.durmiendo?'disabled':''}>
+        Ensayar · Mejor serie ${Number.isSafeInteger(c.mejorSerie)?c.mejorSerie:0}</button>
+        <p>${c.durmiendo?'Disponible al despertar.':'Encadena técnicas sin gastar energía ni ganar XP.'}</p>` : ''}
+      <ul>${rows.join('')}</ul>
+    </details>`;
+  }
+
   function bondInfo(c) {
     const nature = IB.NATURES[c.caracter];
     const prefs = IB.carePreferences(c);
     const pet = prefs.zoneKnown ? 'Le encanta que le acaricies ' + prefs.zoneName + '.' :
       'Al acariciarlo, fíjate en qué parte del cuerpo te acerca.';
-    const food = prefs.halfKnown ? 'Prefiere el pan de estrella ' + (prefs.half ? 'partido.' : 'entero.') :
-      'Prueba a ofrecerle el pan de estrella de dos formas distintas.';
+    const food = prefs.halfKnown ? 'Prefiere el pan ' + (prefs.half ? 'partido.' : 'entero.') :
+      'Prueba a ofrecerle el pan entero o partido.';
     const next = c.vinculo < 20 ? 'A los 20 puntos te saludará al volver.' :
       c.vinculo < 50 ? 'A los 50 puntos entrenar costará 11 de energía.' :
       c.vinculo < 80 ? 'A los 80 puntos entrenar costará 10 de energía.' :
@@ -21,7 +57,7 @@
       <p>${next}</p></section>
       <section class="affinity">
       <div><b>Sus gustos</b><strong>${Number(prefs.zoneKnown) + Number(prefs.halfKnown)} / 2</strong></div>
-      <p><b>Caricias</b> · ${pet}</p><p><b>Merienda</b> · ${food}</p></section>`;
+      <p><b>Caricias</b> · ${pet}</p><p><b>Alimentación</b> · ${food}</p></section>`;
   }
 
   IB.album = (box, c, explore = false, expanded = false, selection = null) => {
@@ -35,6 +71,7 @@
     box.innerHTML = `<div class="album">
       <h2>Evoluciones</h2>
       ${switcher(Object.fromEntries(Object.entries(IB.SPECIES).map(([id, sp]) => [id, sp.nombre])), 'animal')}
+      ${c ? fieldNotes(c) : ''}
       <div class="album-scene">
         <button class="scene-expand" type="button"></button>
         <div class="album-actor"></div>
@@ -56,6 +93,8 @@
     box.querySelector('.open-studio').onclick = () => IB.openStudio(species);
     box.querySelector('.open-ideas').onclick = () => IB.openIdeas(species);
     const actor = box.querySelector('.album-actor');
+    const notes = box.querySelector('.field-notes');
+    notes?.querySelector('.rehearse')?.addEventListener('click',()=>IB.openRehearsal());
     const poseButton = box.querySelector('.album-pose');
     const special = box.querySelector('.album-special');
     special.onclick = () => {
@@ -147,6 +186,7 @@
       roam.textContent = explore ? 'Parar' : 'Explorar';
       labelPose();
       const companion = c?.especie === species ? c : null;
+      if (notes) notes.hidden = !companion;
       const coat = companion && stage !== 'cria' ? IB.coat(companion) : 'natural';
       box.querySelector('.album-scene').style.backgroundImage = `url(${IB.scene(species)})`;
       box.querySelectorAll('[data-animal]').forEach(b => b.setAttribute('aria-pressed', b.dataset.animal === species));

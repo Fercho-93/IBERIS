@@ -3,26 +3,32 @@
   const jobs = {
     lince: {
       title: 'Guía del monte',
-      hint: 'Una cría se ha perdido. Aparta las dos zarzas hacia los lados o tócalas.',
-      labels: ['Apartar la zarza izquierda', 'Apartar la zarza derecha'],
+      hint: 'Aparta las zarzas hacia los lados o tócalas. La primera marca la ruta.',
+      labels: ['Apartar la zarza izquierda, río', 'Apartar la zarza derecha, pinar'],
       keepsakes: ['Huellas del río', 'Huellas del pinar'],
-      ending: ['¡Juntos en la orilla! Siguiendo tus huellas, la cría ha vuelto a casa.',
-        '¡En casa! La cría ha cruzado el pinar junto a su guía.']
+      clue: i => 'Hay huellas a la '+(i?'derecha':'izquierda')+'. Sigue el rastro o abre el otro paso.',
+      ending: ['El lince acompaña a la cría por la orilla del río.',
+        'La cría vuelve a casa por el sendero del pinar.'],
+      together: i => 'La cría reconoce el rastro y sale a vuestro encuentro '+(i?'entre los pinos.':'junto al río.')
     },
     buho: {
       title: 'Correo del valle',
-      hint: 'Lleva los dos extremos de la hoja sobre la carta o tócalos para doblarlos.',
+      hint: 'Dobla la hoja sobre la carta. Arrastra los extremos hacia el centro o tócalos.',
       labels: ['Doblar el lado izquierdo', 'Doblar el lado derecho', 'Entregar en la casa del sol', 'Entregar en la casa de la luna'],
       keepsakes: ['Sol de papel', 'Luna de papel'],
+      clue: i => 'El sello lleva '+(i?'una luna.':'un sol.')+' Pliega los dos extremos y elige qué casa visitar.',
       ending: ['En la casa del sol han dibujado un amanecer para ti.',
-        'De la casa de la luna llega un dibujo del cielo de anoche.']
+        'De la casa de la luna llega un dibujo del cielo de anoche.'],
+      together: i => 'Reconocen el sello en la ventana '+(i?'de la luna':'del sol')+' y responden con una postal.'
     },
     toro: {
       title: 'Jardín silvestre',
-      hint: 'Hay un surco nuevo. Desliza el dedo por las semillas o toca cada una para sembrar.',
+      hint: 'Desliza el dedo por las semillas o tócalas. La primera dará color al surco.',
       labels: ['Sembrar amapolas', 'Sembrar margaritas', 'Sembrar malvas'],
       keepsakes: ['Amapolas', 'Margaritas', 'Malvas'],
-      ending: ['¡Han brotado las amapolas!', '¡Se ha llenado de margaritas!', '¡Han florecido las malvas!']
+      clue: i => 'Quedan pétalos de '+['amapola','margarita','malva'][i]+'. Siembra primero esa flor o cambia el jardín.',
+      ending: ['Las amapolas cubren la tierra recién abierta.', 'Las margaritas bordean el surco.', 'Las malvas se abren al sol.'],
+      together: i => 'El nuevo surco se une al anterior. Brotan dos hileras de '+['amapolas','margaritas','malvas'][i]+'.'
     }
   };
 
@@ -37,12 +43,25 @@
     };
   }
 
+  // La señal es una propuesta de la criatura. Primero lleva a recuerdos
+  // nuevos y, con el álbum completo, a un camino distinto del último.
+  function suggestion(c) {
+    const {recuerdos, ultimo} = book(c);
+    if (!recuerdos.length) return null;
+    const n = jobs[c.especie].keepsakes.length;
+    for (let step=1;step<n;step++) {
+      const next = (ultimo+step)%n;
+      if (!recuerdos.includes(next)) return next;
+    }
+    return (ultimo+1)%n;
+  }
+
   // Los toques, arrastres y activaciones de teclado pasan por las mismas reglas.
   // El primer lado despejado decide la ruta. La primera semilla da color al jardín.
   IB.errandRound = c => {
     const owl = c.especie === 'buho', labels = jobs[c.especie].labels;
-    const picked = [];
-    let done = false;
+    const picked = [], clue = suggestion(c);
+    let done = false, together = false;
     function accepts(i) {
       return !done && !c.durmiendo && Number.isInteger(i) && i >= 0 && i < labels.length &&
         !picked.includes(i) && (!owl || i < 2 || picked.length === 2);
@@ -56,11 +75,13 @@
         saved.ultimo = keepsake;
         saved.veces++;
         c.encargos = saved;
+        together = clue===keepsake;
         done = true;
       }
       return true;
     }
-    return { accepts, choose, picked, get done() { return done; } };
+    return { accepts, choose, picked, clue, get done() { return done; },
+      get together() { return together; } };
   };
 
   // Dibujos sobre el paisaje. Las mismas miniaturas se guardan en la libreta y el claro.
@@ -101,10 +122,15 @@
   const letter = svg(`<path d="M5 20H95V80H5Z" fill="#fff6d8" stroke="#84562d" stroke-width="3"/>
     <path d="M6 22L50 55L94 22M6 78L38 49M94 78L62 49" stroke="#c28b4d" stroke-width="3"/>
     <circle cx="50" cy="53" r="10" fill="#b94832" stroke="#8d3c25" stroke-width="3"/>`);
-  const seed = i => svg(`<circle cx="50" cy="50" r="45" fill="#503421" fill-opacity=".72" stroke="#ffedbc" stroke-width="3" stroke-dasharray="6 7"/>
+  const seed = i => svg(`<circle cx="50" cy="50" r="45" fill="#342615" fill-opacity=".75" stroke="#f1cc89" stroke-width="2"/>
     <path d="M68 17Q85 70 50 79C25 86 13 47 68 17Z" fill="${colors[i]}" stroke="#67381b" stroke-width="4"/>
-    <path d="M38 61Q41 52 54 42" stroke="#fff5cf" stroke-width="6"/>`);
-  const arrow = svg('<path d="M64 24L36 50L64 76" stroke="#fffbe7" stroke-width="12"/>');
+    <path d="M38 61Q41 52 54 42" stroke="${i===1?'#925627':'#fff5cf'}" stroke-width="6"/>
+    ${Array.from({length:i+1},(_,n)=>`<circle cx="${50+13*(n-i*.5)}" cy="86" r="4" fill="#ffe4a8"/>`).join('')}`);
+  const arrow = svg('<path d="M64 24L36 50L64 76" stroke="#fffbe7" stroke-width="10"/>');
+  const seal = i => svg(`<circle cx="50" cy="50" r="47" fill="${i?'#293954':'#ffe6b4'}" stroke="#bc9354" stroke-width="5"/>${sky(i)}`);
+  // El número de pétalos coincide con las marcas de la semilla aun en gris.
+  const petals = i => svg(`<g stroke="#664925" stroke-width="2.5" fill="${colors[i]}">
+    ${Array.from({length:i+1},(_,n)=>`<path transform="rotate(${51*(n-i*.5)} 50 76)" d="M38 21Q73 8 54 67Q35 54 38 21"/>`).join('')}</g>`);
 
   IB.valleyChanges = (stage, c) => {
     const saved = book(c), type = c.especie, existing = stage.querySelector('.valley-keepsake');
@@ -132,6 +158,7 @@
         <canvas class="errand-companion" aria-hidden="true"></canvas>
         ${!bull && !owl ? '<canvas class="errand-cub" aria-hidden="true"></canvas>' : ''}
         ${owl ? '<div class="errand-letter">' + letter + '</div>' : ''}
+        <div class="errand-clue" aria-hidden="true"></div>
         ${steps.map((picture, i) => `<button type="button" class="errand-step" data-step="${i}" aria-label="${job.labels[i]}">
           <span>${picture}</span>${!bull && i < 2 ? '<i>' + arrow + '</i>' : ''}</button>`).join('')}
         <div class="errand-prize" aria-hidden="true"></div>
@@ -139,7 +166,7 @@
       <div class="errand-progress">
         <p role="status" aria-live="polite"></p>
         <div class="errand-end" hidden>
-          <button type="button" class="btn errand-reset">Otra vez</button>
+          <button type="button" class="btn errand-reset">Otra ruta</button>
           <button type="button" class="btn big errand-exit">Volver al valle</button>
         </div>
       </div>
@@ -148,13 +175,13 @@
     const $ = sel => box.querySelector(sel);
     const scene = $('.errand-scene'), canvas = $('.errand-companion'), cub = $('.errand-cub');
     const buttons = Array.from(scene.querySelectorAll('button')), status = $('.errand-progress p');
-    const end = $('.errand-end'), prize = $('.errand-prize');
+    const end = $('.errand-end'), prize = $('.errand-prize'), clue = $('.errand-clue');
     let round, drag, start, finish, last, until, look = 0, queued = false;
 
     function album() {
-      const { recuerdos } = book(c);
+      const { recuerdos, ultimo } = book(c);
       $('.errand ul').innerHTML = job.keepsakes.map((name, i) => recuerdos.includes(i) ?
-        `<li>${art[species](i)}${name}</li>` : `<li class="pending"><b aria-hidden="true">?</b>${name}</li>`).join('');
+        `<li ${i===ultimo?'aria-current="true"':''}>${art[species](i)}${name}</li>` : `<li class="pending"><b aria-hidden="true">?</b>${name}</li>`).join('');
     }
 
     // Al quedar quieta la escena se detiene el dibujo. El reloj excluye el tiempo en segundo plano.
@@ -169,16 +196,24 @@
       const side = round.done && c.encargos.ultimo === 0 ? -1 : 1;
       const back = progress < .5 ? 0 : 1 - trip;
       const intro = reduced ? 0 : Math.max(0, 1 - t / .95);
+      const guiding = !drag && !round.done && round.clue!==null && (owl || !round.picked.length);
+      const bearing = !guiding ? 0 : bull ? round.clue-1 : round.clue*2-1;
+      const turn = guiding ? bearing*(1-.65*intro) : drag ? look : 0;
       const opts = { companion: c, species, t, dt, fps, reduced, mode: 'encargo', progress,
-        x: round.done ? (owl ? side : 1) * trip : look, y: owl && round.done ? trip : -.38,
+        x: round.done ? (owl ? side : 1) * trip : turn, y: owl && round.done ? trip : guiding && owl ? 0 : -.38,
+        turn:.86*turn, lean:.54*turn, tilt:.57*turn,
         joy: round.done ? .95 : 0, play: bull ? 0 : (progress * 2) % 1 };
       if (cub) {
-        canvas.style.left = (24 + 40 * trip + 11 * back) + '%';
-        cub.style.left = (83 - 13 * back) + '%';
-        window.drawCompanion(cub, { ...opts, stage: 'cria', x: -.65, play: back, t: t + .63 });
+        // Si se sigue el rastro, la cría reconoce el paso y recorre
+        // la mitad del camino. Por el desvío, el adulto sale a buscarla.
+        const meet = round.together ? 16*trip : 0;
+        canvas.style.left = (24 + 40 * trip + 11 * back - meet) + '%';
+        cub.style.left = (83 - 13 * back - meet) + '%';
+        window.drawCompanion(cub, { ...opts, stage: 'cria', x: -.65, turn:-.5, lean:0, tilt:0,
+          play:round.together ? progress : back, t: t + .63 });
       } else if (owl) {
         canvas.style.left = (50 + side * trip * 20) + '%';
-        canvas.style.bottom = (29 + 10 * trip) + '%';
+        canvas.style.bottom = (29 + (round.together?4:10)*trip) + '%';
         scene.style.setProperty('--delivery', String(trip));
       } else {
         if (!round.done) opts.progress = 1 - intro;
@@ -205,6 +240,7 @@
         button.classList.toggle('picked', round.picked.includes(i));
       });
       scene.classList.toggle('wrapped', owl && round.picked.length >= 2);
+      clue.hidden = round.clue===null || round.done || (!owl && !!round.picked.length);
     }
     function play(choices) {
       if (!clock.active()) return;
@@ -217,9 +253,12 @@
         finish = clock.now();
         onDone(); // Guardar antes del primer fotograma de la vuelta.
         const i = c.encargos.ultimo;
-        prize.innerHTML = art[species](i).repeat(owl ? 1 : 3);
+        const picture = art[species](i);
+        prize.innerHTML = picture.repeat(owl ? 1 : 3) +
+          (bull && round.together ? '<div class="errand-row">'+picture.repeat(4)+'</div>' : '');
         scene.classList.add('finished');
-        status.textContent = job.ending[i] + (bull ? ' La primera semilla elige el color del jardín.' : '');
+        scene.classList.toggle('together',round.together);
+        status.textContent = round.together ? job.together(i) : job.ending[i];
         end.hidden = false;
         album();
         IB.haptic('success');
@@ -227,14 +266,20 @@
         if (keyboard) $('.errand-exit').focus({ preventScroll: true });
       } else {
         const first = round.picked[0];
-        status.textContent = bull ? (round.picked.length === 2 ? 'Queda una semilla.' : '¡Bien! Quedan dos semillas.') :
-          owl ? (round.picked.length === 2 ? '¡Carta lista! Elige una ventana iluminada para entregarla.' :
+        status.textContent = bull ? (round.picked.length === 2 ? 'Cierra el surco con la última semilla.' :
+          job.keepsakes[first]+' en primera línea. Siembra las dos restantes.') :
+          owl ? (round.picked.length === 2 ? (round.clue===null?'Elige la ventana del sol o la de la luna.':
+            'El sello lleva '+(round.clue?'una luna.':'un sol.')+' Puedes visitar cualquiera de las casas.') :
             'Dobla el otro extremo para cerrar la carta.') :
-          (first === 0 ? 'Vamos por el río. Aparta la otra zarza para abrir el paso.' :
-            'Vamos por el pinar. Aparta la otra zarza para abrir el paso.');
+          (first === 0 ? 'Por la orilla. Retira la zarza derecha.' :
+            'Por el pinar. Retira la zarza izquierda.');
         IB.haptic('light');
         IB.beep(460 + 95 * choices[0], 95);
-        if (keyboard) buttons.find(button => !button.disabled)?.focus({ preventScroll: true });
+        if (keyboard) {
+          const next=owl && round.picked.length===2 && round.clue!==null ? buttons[round.clue+2] :
+            buttons.find(button => !button.disabled);
+          next?.focus({ preventScroll:true });
+        }
       }
       wake();
     }
@@ -314,13 +359,16 @@
       round = IB.errandRound(c);
       start = last = clock.now();
       end.hidden = true;
-      status.textContent = job.hint;
-      scene.classList.remove('finished', 'delivered');
+      const path=round.clue;
+      status.textContent = path===null ? job.hint : job.clue(path);
+      clue.innerHTML = path===null ? '' : owl ? seal(path) : bull ? petals(path) : paw(path).repeat(2);
+      clue.style.left = (owl ? 50 : bull ? 22+28*path : 32+36*path)+'%';
+      scene.classList.remove('finished', 'delivered','together');
       prize.replaceChildren();
       refresh();
       album();
       wake();
-      buttons[0].focus({ preventScroll: true });
+      buttons[owl ? 0 : (path ?? 0)].focus({ preventScroll: true });
     }
     $('.errand-reset').addEventListener('click', reset, { signal });
     $('.errand-exit').addEventListener('click', exit || (() => document.querySelector('#overlay-close').click()), { signal });

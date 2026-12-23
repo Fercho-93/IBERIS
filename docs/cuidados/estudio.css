@@ -12,7 +12,7 @@
 #lab #sound[aria-pressed=true] { color:white; background:var(--accent-2) }
 #lab .pickers { display:grid; grid-template-columns:1fr 1.3fr auto; gap:6px; margin:6px 0 10px }
 #lab select { min-width:0 }
-@media (min-width:640px) and (orientation:landscape) {
+@media (min-width:540px) and (orientation:landscape) {
   #lab { max-width:790px }
   #lab .pickers { max-width:400px }
 }

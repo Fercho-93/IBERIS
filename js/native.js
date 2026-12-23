@@ -74,12 +74,6 @@
 
   // ---------- Notificaciones locales ----------
   const IDS = [{ id: 1 }, { id: 2 }];
-  const MSG = {
-    hambre: (n) => `🍖 ¡${n} tiene hambre!`,
-    alegria: (n) => `😢 ${n} se aburre. ¿Jugáis un rato?`,
-    higiene: (n) => `🫧 ${n} necesita un baño.`,
-    energia: (n) => `🥱 ${n} está agotado. Llévalo a dormir.`,
-  };
   let notice = 0;
   async function clearNotifications() {
     if (!has('LocalNotifications')) return;
@@ -98,7 +92,8 @@
       notice++;
       return clearNotifications();
     },
-    // Al salir de la app: avisar cuando la primera necesidad baje de 20, y un recordatorio a las 24 h.
+    // El refugio evita las alertas de agotamiento. Conservar ambos ID al
+    // cancelar para retirar también los avisos de versiones anteriores.
     async schedule(c) {
       if (!has('LocalNotifications') || !c) return;
       const request = ++notice;
@@ -106,17 +101,11 @@
       try {
         const st = await P.LocalNotifications.checkPermissions();
         if (request !== notice || st.display !== 'granted') return;
-        let best = null;
-        if (!c.durmiendo) {
-          for (const k in IB.DECAY) {
-            const min = (c.nec[k] - 20) / IB.DECAY[k];
-            if (min >= 10 && (!best || min < best.min)) best = { k, min };
-          }
-        }
-        const list = [];
-        if (best) list.push({ id: 1, title: 'IBERIS', body: MSG[best.k](c.nombre), schedule: { at: new Date(Date.now() + best.min * 60000) } });
-        list.push({ id: 2, title: 'IBERIS', body: `${c.nombre} te echa de menos. ¡Vuelve a verlo!`, schedule: { at: new Date(Date.now() + 24 * 3600000) } });
-        await P.LocalNotifications.schedule({ notifications: list });
+        const body = c.cuaderno?.length ? `El cuaderno de ${c.nombre} conserva tus observaciones.` :
+          `Puedes explorar el valle con ${c.nombre} cuando quieras.`;
+        await P.LocalNotifications.schedule({ notifications: [
+          { id: 2, title: 'IBERIS', body, schedule: { at: new Date(Date.now() + 24 * 3600000) } }
+        ] });
       } catch (e) { /* nada */ }
     },
   };
@@ -148,6 +137,7 @@
         if (creature && IB.save(creature)) IB.notify.schedule(creature);
       } else {
         IB.notify.cancel();
+        IB.rest(getCreature());
         document.dispatchEvent(new Event('iberis:resume'));
         onResume();
       }

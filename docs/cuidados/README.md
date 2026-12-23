@@ -1,115 +1,133 @@
-# Un rato en el valle
+# IBERIS · Cuaderno de campo
 
-Diseño de **Cuidar** y **Encargos** en IBERIS 0.27.0 · 23 de diciembre de 2026
+Diseño de interacción y pruebas · 0.28.0 · 23 de diciembre de 2026
 
-**Cómo jugar.** Elige qué quieres hacer y deja que tu compañero complete el gesto. Por ejemplo, sujeta la hoja delante de Ascua. Al moverla la sigue con la mirada. Cuando la sueltas, salta, la atrapa y te la devuelve al otro lado. Ya has jugado. Si vuelves a moverla, es porque quieres ver qué hará esta vez.
+[Jugar con mi compañero](https://fercho-93.github.io/IBERIS/?v=0.28.0) · [Laboratorio móvil sin guardado](https://fercho-93.github.io/IBERIS/docs/cuidados/?v=0.28.0) · [Diseño anterior](https://github.com/Fercho-93/IBERIS/blob/5b2c030/docs/cuidados/README.md)
 
-[Jugar en el valle](../../index.html) · [Probar todos los cuidados y encargos sin guardar](index.html)
+**Una prueba de treinta segundos.** Abre el laboratorio con el lince y elige **Jugar**. Pasa la hoja de un lado al otro y suelta. En la devolución, frena debajo del hocico hasta que se agazape. Ahora cambia de dirección o eleva la hoja. Fíjate en cuándo has tomado la decisión. Si mirabas al lince para elegir el momento, la animación estaba haciendo parte del trabajo del juego.
 
-En la partida se usa el animal adoptado. Toca su barra de vínculo para consultar **Sus gustos** en **Evoluciones**. El modo de prueba abre las mismas escenas con un compañero temporal. Elige especie y actividad en los desplegables, incluso para curar o despertar. Pulsa **Por toques** para jugar sin arrastrar, también con teclado. La prueba empieza en silencio y cada cambio de actividad crea otro animal. No lee ni modifica la partida.
+## Qué queremos que se sienta
 
-## Qué sabemos
+Poder leer a un animal, intentar algo con él y notar que hemos aprendido a entendernos. Una visita breve debe dejar tiempo para una sola caricia. En una larga tiene que haber margen para probar otra solución y reconocer en la siguiente visita algo que hicimos juntos.
 
-- Las escenas de [Cuidar](../../js/care.js) responden a la posición del dedo. La [lógica de cuidados](../../js/care-state.js) vuelve a comprobar las necesidades al completar el intercambio. El [hábitat](../../js/habitat.js) permite acariciar directamente y recordar la zona descubierta.
-- Los diseñadores de *Petz* describen cómo tanto la persona como la mascota pueden buscar un juguete e iniciar la actividad. También explican cómo combinan preferencias y variaciones. [Presentación de Adam Frank y Andrew Stern](https://www.gamedeveloper.com/design/gdc-classic-multiple-character-interaction-in-i-petz-i-games).
-- [Apple recomienda manipulación directa y respuesta inmediata en iOS](https://developer.apple.com/videos/play/wwdc2014/602/?time=1439). Esto se traduce en mover el objeto con el dedo, orientar la mirada al acercarlo y mostrar el efecto en el animal antes de actualizar la barra.
-- [Pokémon GO permite una alimentación rápida y describe reacciones individuales](https://pokemongo.com/news/buddyadventurelaunch?hl=es). Conviene que la interacción expresiva y la alternativa breve tengan el mismo resultado. El jugador puede estar explorando una tarde o tener solo unos segundos por la mañana.
+El equipo investigó tres preguntas por separado. ¿Qué señales físicas se leen bajo un pulgar? ¿Cómo cambia la iniciativa entre persona y criatura? ¿Qué merece la pena repetir cuando ya se ha cobrado el premio? Los fallos más reveladores aparecieron al jugar deliberadamente mal. En la versión anterior, alejar la hoja del lince bastaba para obtener la experiencia. También se podía registrar una caricia con un toque instantáneo. La habilidad del jugador era difícil de distinguir de un accidente.
 
-Estas fuentes documentan precedentes. La diversión, las preferencias y las duraciones siguientes son hipótesis para probar con jugadores de IBERIS.
+### Tres opciones para la misma escena
 
-## Seis cuidados en el propio paisaje
+| Diseño considerado | Decisión del jugador | Qué permite repetir | Riesgo |
+| --- | --- | --- | --- |
+| Un reto de precisión cronometrado por cuidado | Acertar una ventana | Superar la marca | La vista se queda en el indicador. Dar de comer deprisa resulta incómodo. |
+| Un espacio de juego completamente libre | Elegir objeto y ritmo | Explorar reacciones | Tras descubrir las animaciones cuesta saber qué queda por aprender. |
+| **Señal corporal, respuesta y técnica opcional** | Observar postura, elegir trayectoria, esperar o salir | Dominar la variante y dejar que el animal inicie la siguiente ronda | Si la señal se pierde bajo el dedo, la instrucción acaba dirigiendo toda la acción. |
 
-### Acariciar · Descubrir dónde le gusta
+Se eligió la tercera opción. El desafío más exigente vive en **Jugar** y **Ensayar**. Para una revisión basta con localizar y estabilizar el pulso. Para dormir basta con bajar la luz. Sincronizar la respiración añade una observación al Cuaderno. Este reparto importa porque el mismo gesto se vive de forma distinta al experimentar con un compañero nuevo y al atenderlo por quinta vez en un día.
 
-**Probar durante 2–5 segundos.** El animal ofrece una zona. La primera pasada obtiene respuesta. Al dejar quieta la mano un instante, el animal se acerca por iniciativa propia. La escena reconoce una pausa de 350 ms. Una caricia rápida también cuenta.
+## Qué aportaron los referentes
 
-| Compañero | Invitación | Respuesta |
+Las fuentes describen sus propios juegos. La última columna recoge decisiones de diseño de IBERIS, incluidas las que todavía son propuestas.
+
+| Referente | Observación concreta | Aplicación |
 | --- | --- | --- |
-| Ascua | Gira una mejilla hacia tu mano | Se frota y al separarte ofrece el otro lado |
-| Selene | Inclina la coronilla | Entorna los ojos y ahueca las plumas con la pausa |
-| Brezal | Adelanta el pecho | Carga el peso delante y devuelve un leve empujón con el hocico |
+| [Petz · sus diseñadores en GDC](https://www.gamedeveloper.com/design/gdc-classic-multiple-character-interaction-in-i-petz-i-games) | Tanto la mascota como la persona pueden tomar un juguete para iniciar el juego. | Una vez aprendida la técnica, el búho puede cantar primero. En encargos la criatura sugiere un camino y acepta un desvío. |
+| [The Last Guardian · PlayStation](https://blog.playstation.com/archive/2016/11/22/the-little-details-that-make-the-last-guardian-an-adventure-to-savour-on-ps4/) | El contacto sostenido acaba en relajación, ojos cerrados y una confirmación táctil. | La mano estable al exhalar cambia la postura antes de soltar. Una reacción visible también sirve en silencio. |
+| [Neva · Nomada Studio](https://blog.playstation.com/2024/10/10/neva-nomada-studio-shares-a-deep-dive-into-the-design-and-dualsense-features-of-its-gorgeous-ps5-platformer/) | El crecimiento cambia la ayuda del compañero. El estudio probó cuándo una intervención automática estorbaba. | El animal gana iniciativa al aprender. Queda por probar cómo ligarla a las etapas de crecimiento en combate. |
+| [Afterplace · entrevista de Apple](https://developer.apple.com/news/?id=3exkgv43) | Su autor buscó jugar con un pulgar combinando toques y arrastres contextuales. | Un dedo controla el objeto. Para cortar el pan se baja el dedo sobre él y para ofrecerlo se levanta. |
+| [Florence · entrevista con Ken Wong](https://gamesbeat.com/florence-uses-clever-interactions-to-create-a-relatable-mobile-game-about-romance/) | La cantidad de piezas que forma una respuesta cambia con la fluidez de la conversación. | La forma del gesto comunica lo que ocurre. Frotar dispersa la suciedad y las pasadas descendentes ordenan el manto. |
+| [Alto’s Odyssey · Team Alto](https://altosodyssey.com/press/) | Conviven cadenas de maniobras y un modo Zen que prescinde de puntuación y monedas. | La primera devolución cierra el coste. La persona decide si continúa o si persigue una serie. |
+| [Sky · sala de ensayo](https://thatgamecompany.helpshift.com/hc/en/17-sky-children-of-the-light/faq/1100-what-is-the-rehearsal-room-in-harmony-hall-1675100537/) | Un espacio privado permite practicar música sin distracciones. | El Cuaderno permite retomar la técnica sin gastar energía ni conseguir experiencia. |
+| [Finch · Discoveries](https://help.finchcare.com/hc/en-us/articles/37944252634125-Discoveries) | Las experiencias revelan gustos que después se pueden consultar. | Cada pista del Cuaderno se convierte en una observación concreta. Los gustos por la comida y el contacto se conservan. |
+| [Pikmin Bloom · amistad](https://scopelyexplore.helpshift.com/hc/en/11-pikmin-bloom/faq/2140-pikmin/) | Varias actividades, entre ellas expediciones y alimentación, contribuyen a la relación. | Los encargos dejan un recuerdo en el valle. La ruta también influye en la próxima apertura del juego de habilidad. |
+| [Pokémon Sleep · posturas de descanso](https://www.pokemonsleep.net/en/pokemon/) | Observar cómo duermen los compañeros es en sí una actividad. | La transición al descanso se apoya en el pecho y la luz. Solo se usa el reloj del juego, sin recoger datos sobre el sueño del jugador. |
 
-El primer acierto deja una nota en el álbum y retira la pista visual. En la escena puedes seguir acariciando sin salir.
+La relación entre autonomía, competencia percibida y disfrute descrita por [Ryan, Rigby y Przybylski](https://selfdeterminationtheory.org/SDT/documents/2006_RyanRigbyPrzybylski_MandE.pdf) orienta una hipótesis comprobable. Si reconocemos por qué acertamos y elegimos el siguiente intento, deberíamos querer repetir incluso tras cobrar. La evidencia de que esto ocurre en IBERIS tiene que venir de sus jugadores.
 
-[Nintendo documenta caricias en zonas agradables](https://www.nintendo.com/jp/topics/article/d4c121ea-d14a-11e5-b9a1-063b7ac45a6d). [Este estudio de interacción háptica](https://www.mdpi.com/2079-9292/12/9/2069) explora la iniciativa de la mascota en realidad virtual. La pausa táctil es una adaptación propuesta para móvil.
+## Cómo se juega en 0.28.0
 
-### Jugar · Un intercambio por especie
-
-**Probar durante 8–15 segundos.** Una devolución basta para completar la sesión. Dejar el juguete a mano para otra ronda libre. Sin contador de aciertos, derrota ni secuencia correcta.
-
-| Compañero | Acción | Qué se puede descubrir al repetir |
+| Escena | Qué observar | Qué hacer y qué se aprende |
 | --- | --- | --- |
-| Ascua | Deslizar una hoja de roble y soltarla | Cambiar de lado altera dónde la devuelve. La velocidad del gesto cambia el acecho y la altura del salto |
-| Selene | Tocar dos campanillas en cualquier orden | La respuesta conserva tus dos notas y añade una tercera. Las flores se iluminan en el mismo orden para poder jugar en silencio |
-| Brezal | Pasarle una pelota de corcho por un lado | El ángulo cambia la devolución. Un pase corto lo amortigua y uno largo lo sale a buscar |
+| **Acariciar** | El lince ofrece la mejilla, el búho inclina la cabeza y el toro adelanta el pecho. | Desliza la mano sobre el animal. Si la dejas quieta en su zona al exhalar, cede el peso hacia ti. Retírala para anotar **Pulso sereno**. |
+| **Comer** | Sigue la ración y abre el pico o la boca. | Ofrece el pan entero o córtalo de arriba abajo y levanta una porción. Suelta cuando abra del todo. Acertar su preferencia y esperar enseña **Ración a punto**. Si ya está comiendo, una preferencia distinta conserva el alimento recibido. |
+| **Jugar** | El cuerpo anuncia el momento de cambiar el gesto. | Cada especie tiene una disciplina, descrita abajo. Tras la primera devolución puedes continuar, cambiar la luz entre rondas o salir. |
+| **Lavar y cepillar** | La suciedad de cabeza y cuerpo cambia localmente al pasar la mano. | Frota ambas zonas hasta hacer espuma. Aclara hacia abajo. Con higiene superior a 95 pasas directamente al cepillado. Así se aprende **Cuidado del manto**. |
+| **Revisar y curar** | Busca la señal de pulso en la frente o el pecho. La onda se estabiliza con el contacto. | Localiza, mantén la mano quieta y retírala. Con salud inferior a 60 la cura recupera hasta 40 puntos. Con buena salud puedes aprender **Tacto preciso** en una revisión sin curación ni recompensa de vínculo. |
+| **Dormir y despertar** | La luz, la respiración y el peso del cuerpo evolucionan juntos. | Baja la luz y suelta para dormir. Reparte el descenso entre dos exhalaciones para aprender **Respiración al ocaso**. Al despertar, abre el día con el gesto inverso. |
 
-El ejemplo de juguetes compartidos de [*Petz*](https://www.gamedeveloper.com/design/gdc-classic-multiple-character-interaction-in-i-petz-i-games) y el jardín musical de [*Bird Alone*](https://apps.apple.com/us/app/bird-alone/id1435827876) inspiran estas propuestas. [Rastro fugaz](../../js/reto-lince.js), [Constelaciones](../../js/reto-buho.js) y [Empuje](../../js/reto-toro.js) ya cubren perseguir un patrón, memorizar y apuntar bajo reglas de entrenamiento. Aquí el animal responde a la intención del jugador.
+### Tres disciplinas que se juegan de forma distinta
 
-### Alimentar y dar de comer · Una misma merienda
+- **Lince · Quiebro de acecho.** Se controla la trayectoria. La hoja debe entrar en el claro. Al frenarla bajo el hocico unos cuatro décimos de segundo, el lince se agazapa. Invertir el sentido provoca un quiebro y elevarla provoca un salto. Las rondas siguientes pueden pedir un remate concreto. Tras un intento impreciso se acorta la espera.
+- **Toro · Pase de hombro.** Se predice una caída. El lado del pase, su altura y el impulso influyen en la devolución. Un pase corto vuelve por el mismo lado y uno cruzado por el opuesto. Toca la hierba bajo la pelota antes del segundo bote. La técnica exige apuntar al hombro indicado y recibir el pase. Tras un fallo se amplía la zona de recepción.
+- **Búho · Contracanto.** Se escucha, se recuerda y se responde. Toca dos notas. El búho recoge el motivo y le añade una tercera. Devuelve la frase, que puede crecer hasta cinco notas. Puedes tocar más despacio si mantienes la proporción entre pausas. Los números, la separación entre ellos y el movimiento del pico hacen legible el ritmo con el móvil en silencio. Puedes volver a oírlo.
 
-**Probar durante 4–8 segundos.** Hay un pan de estrella listo. Partirlo es opcional. Al moverlo, los ojos se anticipan al cuello. Al retirarlo, la criatura espera. Al soltarlo cerca de la boca, acepta la ración y mastica. La zona de entrega sigue la cara, incluso cuando se inclina.
+**Por toques** ofrece decisiones por etapas sin arrastrar. También admite teclado. El búho acepta las notas sin exigir el tempo y el toro deja elegir la recepción sin prisa. Estas dos ayudas de tiempo se aplican también con movimiento reducido. La misma partida admite ambos modos.
 
-Ascua olfatea y da dos mordisquitos. Selene ladea la cabeza antes de usar el pico. Brezal mastica de lado. Probar si el jugador distingue cómo prefiere recibirlo cada uno. Ambas presentaciones sacian igual. Cada animal tiene una preferencia por el pan entero o partido. Acertar la añade al álbum y permite anticiparla en la siguiente merienda.
+### El recuerdo de una visita modifica la siguiente
 
-[*Toca Kitchen* permite elegir y preparar comida para descubrir las preferencias de sus personajes](https://www.tocaboca.com/apps). El pan es un objeto de fantasía del valle.
+La primera ronda de **Encargos** deja elegir libremente. A partir del primer recuerdo aparece una sugerencia. Primero señala algo que falta y, cuando la colección está completa, invita a cambiar de ruta. En todos los casos puedes ignorarla y conservar tu elección.
 
-### Lavar · Seguir la huella de la aventura
+| Encargo | Decisión | Al seguir la pista |
+| --- | --- | --- |
+| Guía del monte | Aparta primero la zarza del río o la del pinar. | La cría reconoce el rastro y sale al encuentro. |
+| Correo del valle | Pliega la carta y elige una de las dos ventanas. | La casa que reconoce el sello responde con una postal. |
+| Jardín silvestre | Elige cuál de las tres semillas abre el surco. | La coincidencia con los pétalos hace brotar una segunda hilera. |
 
-**Probar durante 5–10 segundos.** Una pasada convierte el barro en espuma. Otra lo aclara. Se pueden atravesar las dos manchas de una vez. El área limpia y las gotas muestran qué falta. Tras jugar, entrenar, combatir o hacer un encargo se ven briznas sobre el lince, polen sobre el búho o barro sobre el toro. En la última pasada cada especie reacciona a su manera.
+Hay siete recuerdos repartidos entre las tres especies. El último aparece en el paisaje y, junto con el número de visitas de juego, influye en la apertura una vez aprendida la disciplina. El recuerdo pertenece al compañero de esa partida.
 
-Hay dos zonas que se pueden limpiar con dos pasadas o toques por zona. Con la higiene por encima de 95 se ofrece un cepillado gratuito. [Nintendo muestra el proceso de esponja, espuma, aclarado y cepillado](https://www.nintendo.com/jp/topics/article/d4c121ea-d14a-11e5-b9a1-063b7ac45a6d).
+### Ritmo de progreso
 
-### Curar · La hoja de luz
+| Momento orientativo | Qué se puede buscar | Qué hay que validar |
+| --- | --- | --- |
+| Primera visita | Aceptar una invitación, reconocer una reacción y descubrir un gusto. | Que baste una mano y se entienda por qué respondió. |
+| Alrededor de la quinta | Elegir entre una ruta pendiente, **Ocaso** o **Ensayar**. | Que se reconozca al menos una variación sin leer el título. |
+| Alrededor de la vigésima | Volver por una serie personal, un camino distinto o la evolución del compañero. | Si las aperturas ya resultan previsibles, probar nuevos comportamientos antes de añadir coleccionables. |
 
-**Probar durante 2–4 segundos.** La hoja mágica disipa la neblina al acercarla al pecho. Al soltarla, el animal recupera la expresión y responde. Para Ascua, un destello entre las manchas. Para Selene, alas abiertas y una nota. Para Brezal, la cabeza erguida y pequeñas flores junto a las pezuñas.
+Los desbloqueos dependen de lo aprendido, sin calendario. Dos de las seis anotaciones abren **Ocaso**. Cambian la salida de la hoja, la combinación de pases o el tono y la cadencia del canto. Aprender la técnica de juego permite **Ensayar** desde el **Cuaderno** mientras esté despierto, incluso con poca energía.
 
-Facilitar la recuperación es especialmente importante porque por debajo de 30 de salud se bloquean el combate y el entrenamiento. Sin cronómetro, consumibles, prueba de precisión ni penalización por retirar la mano. [El cuidado de estados tras un combate en Pokémon Refresh](https://press.pokemon.com/en-CA/NEW-DETAILS-AND-MORE-DIFFERENCES-BETWEEN-POKEMON-SUN-AND-POKEMON-81776) ofrece un precedente para vincular la recuperación a un gesto de cuidado.
+En **Jugar**, la primera devolución válida de una sesión da 2 XP, consume 10 de energía y 5 de comida y suma hasta 25 de alegría. El resto de rondas se juega libremente. **Ensayar** guarda la mejor serie sin dar XP ni descontar recursos. Una devolución imprecisa rompe la serie actual. Los récords y las observaciones se guardan en la partida local.
 
-### Dormir y despertar · La última luciérnaga
+Al regresar tras más de cinco minutos, el refugio protege la salud y limita el desgaste a una hora. Cada necesidad que ya tenía 25 o más conserva al menos 25. Si estaba por debajo, el refugio conserva esa reserva sin rellenarla. Dormir sí recupera energía. En la aplicación nativa, con permiso, queda un único recordatorio local neutro a las 24 horas. La versión web de Pages funciona sin ese aviso.
 
-**Probar durante 3–5 segundos.** Bajar la luciérnaga a la hierba apaga el claro de forma gradual. Al devolverla al cielo entra la luz. Soltar a medio camino permite arrepentirse. Elige «A la hierba» o «Al cielo» en el modo por toques.
+### Animación y respuesta al dedo
 
-La criatura se acurruca mientras oscurece el valle y se estira al despertar. La partida se guarda al soltar la luciérnaga. [*Nighty Night Forest* combina el apagado de luces con sorpresas específicas de cada animal](https://foxandsheep.com/apps-for-kids/bedtime-kids-app-nighty-night-forest/).
+El [reloj de la escena](../../js/care.js) gobierna el gesto y la animación. En el [modelo 3D](../../js/care-animal.js), la boca, la mejilla, la frente y el pecho se proyectan con el mismo giro que la criatura. La comida apunta al punto medio de la mandíbula y la cara. La mano afecta a la mirada y al reparto del peso mientras el dedo sigue apoyado. La sombra permanece sobre la hierba al saltar.
 
-## Encargos del valle
+Los ajustes de sensibilidad se pueden revisar por separado en [contacto y sueño](../../js/care-contact.js), [comida](../../js/care-meal.js), [aseo y revisión](../../js/care-treatment.js) y [disciplinas](../../js/care-play.js). El [registro del encuentro](../../js/care-state.js) comprueba de nuevo las necesidades al confirmar. Interrumpir un gesto elimina la entrada pendiente. La siguiente visita conserva las acciones ya confirmadas.
 
-En [Encargos](../../js/encargos.js) hay un oficio opcional para cada especie. El jugador hace una parte y el animal termina el trabajo. El resultado se ve en el paisaje al volver. [*Tamagotchi Plaza* organiza actividades alrededor de pequeños oficios y pedidos](https://es.bandainamcoent.eu/tamagotchi/tamagotchi-plaza).
+## Pruebas y límites de la evidencia
 
-- **Ascua, guía del monte.** Aparta unas zarzas para abrir un paso. El lince cruza y acompaña a una cría de regreso.
-- **Selene, mensajera.** Dobla una hoja alrededor de una carta y elige una ventana iluminada. El búho vuelve con un dibujo del destinatario.
-- **Brezal, jardinero.** El toro abre un surco, tú esparces las semillas y él las cubre con el hocico. Al volver, encuentras flores.
+### Comparación técnica ya realizada
 
-No hay rachas, plazos, nueva moneda ni pérdida de energía. El camino del lince, la ventana elegida para el búho y el color de la primera semilla del toro permiten descubrir siete recuerdos. Cada compañero guarda su colección y deja el último recuerdo en el paisaje.
+Se ejecutaron los mismos gestos en la [versión 0.27.0](https://github.com/Fercho-93/IBERIS/tree/5b2c030) y en esta entrega en WebKit y Chromium, con una ventana móvil de 393 × 852 y un lince nuevo. Los dos motores dieron los mismos resultados. Las cifras de necesidades corresponden al orden de la pantalla.
 
-## Efectos en la partida
+| Prueba reproducible | 0.27.0 | 0.28.0 |
+| --- | --- | --- |
+| Mover la hoja desde el 17 % al 5 % del ancho, a la altura del 81 % del campo, alejándose del lince | +2 XP | 0 XP y pista para volver al centro |
+| Tocar y soltar de inmediato en la cara dentro de **Acariciar** | Se registra la caricia | Se invita a recorrer el manto o apoyar la mano |
+| Reabrir tras simular ocho horas de ausencia desde el estado inicial despierto | 0 / 0 / 0 / 0 / 0 | 32 / 60 / 44 / 66 / 100 |
 
-El carácter cambia las invitaciones y la iniciativa. Un inquieto salta con más entusiasmo, un afectuoso se acerca a la mano y un curioso sigue los objetos con más atención. La edad influye en la escala, los puntos de contacto y las invitaciones a jugar. Los efectos sobre [las necesidades](../../js/state.js) y [el vínculo](../../js/companion.js) se limitan a 0–100.
+Otras comprobaciones cubrieron aprender las seis técnicas, dormir, recargar, despertar, cambiar la luz sin segundo coste, encadenar tres aciertos con energía baja en ensayo y recuperar el récord. Se inspeccionaron las escenas en vertical y horizontal, incluidos 320 × 568 y 568 × 320. Las pruebas de secuencias recorren doce visitas por especie e iluminación. Las interrupciones y el guardado se cubren con `npm test`. La compilación web se genera con `npm run build`.
 
-| Acción | Momento de confirmación | Efectos actuales | Vínculo base |
-| --- | --- | --- | ---: |
-| Acariciar | Al soltar sobre la criatura | Hasta +2 alegría una vez por minuto | +2 |
-| Jugar | Al recibir la primera devolución | +25 alegría, −10 energía, −5 comida, +2 XP. Requiere al menos 10 de energía | +3 |
-| Comer | Al aceptar el primer bocado | +30 comida, −4 higiene. Disponible con comida de 95 o menos | +3 |
-| Lavar | Al aclarar la última zona | +45 higiene, −2 alegría | +2 |
-| Curar | Al colocar la hoja | +40 salud, −5 alegría. Disponible con salud inferior a 60 | +4 |
-| Dormir | Al soltar la luz abajo | +3 energía por minuto hasta 100. Despertar antes es libre | +2 |
+Son comprobaciones de funcionamiento. Los navegadores de escritorio con tamaños móviles no miden el tacto real, la temperatura, la batería, los hápticos ni la estabilidad a 60 fps de un iPhone. Para eso sigue vigente el [protocolo en dispositivo](../rendimiento-ios.md).
 
-El vínculo solo se concede una vez por actividad cada 60 segundos. La favorita aporta 2 puntos adicionales. Despertar no da vínculo. Mantener la limitación independiente de la respuesta visual. El cepillado tampoco consume alegría.
+### Prueba propuesta con jugadores
 
-Los gestos en curso se cancelan al perder la captura o salir. La recompensa solo se concede al completar el intercambio. Si Jugar provoca una evolución, el aviso aparece junto a los XP obtenidos.
+1. **Preparar dos partidas equivalentes.** Hacer un primer estudio cualitativo con doce personas, cuatro por especie. Mantener el mismo teléfono, animal, etapa, carácter, ración preferida y necesidades en cada pareja de partidas. Equilibrar el orden de las dos versiones. Incluir participantes que prefieran una mano, usen movimiento reducido o jueguen en silencio.
+2. **Observar sin enseñar.** Pedir que jueguen con el compañero, averigüen qué le gusta y lo dejen descansando. A los 30 segundos de atasco ofrecer una pista y anotarla. Contar intentos, tiempo hasta la primera respuesta válida, gestos perdidos al tapar la cara y si se pudo salir sin coste accidental.
+3. **Comprobar la lectura corporal.** Preguntar qué hizo el animal justo antes de que cambiaran de gesto. En un segundo intento cubrir solo el texto de ayuda y dejar visibles las señales corporales. Comparar por separado las personas que usaron botones. Si miran únicamente la barra, reforzar la anticipación en ojos, hombro o pecho.
+4. **Dejar una elección real.** Tras la primera recompensa, explicar que ya pueden terminar y que seguir no da más experiencia. Observar durante un máximo de dos minutos cuántos eligen por sí mismos otra ronda, otro camino, otro cuidado o salir. Preguntar qué probarían mañana y por qué. Evitar pedir explícitamente que repitan.
+5. **Volver a probar tras varios días.** Con consentimiento, comprobar si recuerdan la técnica y si eligen una variante que antes no probaron. Separar las visitas por interés de las provocadas por una notificación. Esta versión no añade analítica ni transmite partidas para este estudio.
 
-En el iPhone, mantener objetivos amplios, de al menos 44 × 44 puntos en la interfaz nativa, y alejar la zona activa de los bordes. Mostrar el objeto encima del pulgar para que se vea el punto de contacto. Usar alternativas por toques con nombres claros, teclado, formas y texto además del sonido. Respetar movimiento reducido. [Apple, controles táctiles](https://developer.apple.com/videos/play/wwdc2024/10085/), [W3C, alternativas al arrastre](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements) y [W3C, cancelación](https://www.w3.org/WAI/WCAG22/Understanding/pointer-cancellation.html).
+**Decisiones antes de ampliar contenido.** Como criterio inicial para ese piloto, buscar al menos nueve de doce primeros intercambios sin ayuda y que ocho personas puedan describir la señal. Si una especie acumula dos bloqueos, revisar esa escena antes de valorar el promedio. Si la nueva versión añade tiempo pero la gente no elige repetir más a menudo, acortar los pasos obligatorios y conservar solo las variantes voluntarias. Un piloto pequeño sirve para detectar problemas. Para estimar retención a siete días haría falta una prueba posterior con una muestra mayor y una definición previa de retorno voluntario.
 
-**Corrección de sueño en 0.27.0.** Con energía inicial 70, la criatura duerme diez minutos hasta alcanzar 100. Si vuelves tras veinte minutos, los diez minutos despierta consumen cinco puntos. [Las pruebas](../../test/care-state.test.js) verifican que el cálculo al volver del bloqueo coincide con las actualizaciones periódicas, incluida la salud.
+## Cómo llevar esta dirección al resto del juego
 
-## Propuesta de prueba con jugadores
+Las siguientes propuestas quedan para después de la prueba con personas. El entrenamiento y la arena mantienen sus reglas actuales.
 
-**Primera ronda.** Probaría Jugar con Ascua para medir reciprocidad y Comer con los tres para medir la comodidad de una acción frecuente. Después probaría las caricias y el lavado. Reservaría una sesión corta para comprobar que curar y dormir son fáciles incluso con prisa.
+| Prioridad | Próxima prueba jugable | Cuándo conservarla |
+| --- | --- | --- |
+| 1 · Adopción y hábitat | Dar a cada especie una presentación que enseñe su señal sin abrir un tutorial. El lince sigue una hoja, el toro ofrece un costado y el búho espera una respuesta. | El jugador identifica cuál quiere adoptar por su comportamiento y reconoce la invitación en el valle. |
+| 2 · Exploración | Dar continuidad a dos encargos. Que reaparezca la cría junto al río, llegue una respuesta a la carta o el jardín crecido cambie el siguiente recorrido. | La persona recuerda qué decisión suya cambió el lugar y puede optar por otro camino. |
+| 3 · Entrenamiento | Trasladar el quiebro del lince a un ejercicio de agilidad entre rocas, el contracanto a memoria de intervalos y la recepción del toro a una guardia de defensa. Ofrecer alternativas para progresar en los demás atributos. | Se reconoce el gesto aprendido y queda clara la relación con el atributo. Practicar en el Cuaderno sigue siendo libre. |
+| 4 · Combate | Usar la misma anticipación para comunicar una esquiva, una interrupción o una carga. Empezar contra la máquina. Probar sonido direccional y un solo pulso háptico en el contacto siguiendo la [guía de Apple](https://developer.apple.com/videos/play/wwdc2019/520/). | Se puede explicar una derrota sin leer el registro y reaccionar con el sonido apagado. Verificar la latencia en iPhone antes de ajustar ventanas competitivas. |
+| 5 · Evolución | Hacer que la cría imite, el joven proponga y el adulto improvise a partir de lo que hiciste. Mantener una orden clara para parar. | Jugadores que conocen al compañero distinguen su etapa por la conducta, incluso ocultando el nivel. |
 
-1. Probar con 6–8 personas, alternando quién empieza con el sistema anterior y quién empieza con los gestos. Igualar personaje, carácter, necesidades y recompensas. Para comparar la primera impresión, ocultar las pistas al principio en ambas versiones. El modo de prueba sirve para ensayar los gestos. Una prueba controlada con progreso requiere simular o igualar la recompensa en ambas variantes.
-2. Pedir «Dale de comer» o «Juega con él» sin explicar el gesto. Observar si la persona empieza sola, retira y vuelve a acercar el objeto, completa la tarea y explica qué provocó la reacción. Anotar los fallos de puntería y las órdenes accidentales de marcha.
-3. Tras el primer intercambio de juego ofrecer **Otra vez, sin coste ni premio** y **Terminar** con el mismo peso. Contar la repetición voluntaria sobre todos los inicios. Separar abandonos y reintentos por error. Preguntar por disfrute y esfuerzo por separado. Repetir otro día para aislar el efecto de novedad.
-4. En curación o sueño, observar si el jugador elige el gesto o la vía breve en la próxima ocasión natural. Comprobarlo en silencio, con una mano, con VoiceOver y con movimiento reducido. En el teléfono, interrumpir antes y después de confirmar, rotar la pantalla y añadir un segundo dedo.
-5. Conservar el gesto si se entiende y se vuelve a elegir. Si al quinto uso casi todos buscan el atajo, recortar pasos o dejarlo como juego libre. Detener la integración ante pérdidas de progreso, premios dobles o un cuidado esencial inaccesible. Una muestra pequeña sirve para descubrir problemas. Las preferencias de toda la comunidad requieren una prueba posterior más amplia.
-
-La comprobación técnica de las escenas se hizo en WebKit y Chromium de escritorio con tamaños móviles simulados. Quedan pendientes las sesiones con jugadores y la validación física en iPhone.
+La prioridad será corregir una señal que no se entiende antes de añadir más juegos. La mejor razón para abrir el valle de nuevo sería querer comprobar qué ha aprendido el compañero y descubrir qué podemos hacer juntos.

@@ -1,10 +1,16 @@
 // IBERIS — carácter, confianza y aspecto. No se envían datos personales al rival.
 (function () {
   IB.NATURES = {
-    inquieto: { name: 'Inquieto', favorite: 'jugar', likes: 'jugar contigo', pace: 1.24, line: '¿Echamos una carrera?' },
-    afectuoso: { name: 'Afectuoso', favorite: 'pet', likes: 'recibir caricias', pace: .86, line: '¡Qué bien que estés aquí!' },
-    curioso: { name: 'Curioso', favorite: 'entrenar', likes: 'entrenar contigo', pace: 1.06, line: '¿Qué aprendemos hoy?' },
+    inquieto: { name: 'Inquieto', favorite: 'jugar', likes: 'jugar contigo', pace: 1.24, line: 'Prepara el siguiente salto.' },
+    afectuoso: { name: 'Afectuoso', favorite: 'pet', likes: 'recibir caricias', pace: .86, line: 'Se acerca a tu mano.' },
+    curioso: { name: 'Curioso', favorite: 'entrenar', likes: 'entrenar contigo', pace: 1.06, line: 'Explora el terreno.' },
   };
+
+  IB.careTechniques = {
+    pet: 'pulso', comer: 'corte', jugar: 'duo', lavar: 'manto', curar: 'alivio', dormir: 'ocaso',
+  };
+  const validTechniques = new Set(Object.values(IB.careTechniques));
+  IB.hasDusk = c => (c?.cuaderno?.length ?? 0) >= 2;
 
   // Se ejecuta también en guardados v1 que aún no tienen estos campos.
   IB.initCompanion = (c) => {
@@ -14,6 +20,8 @@
     // La preferencia se sortea una vez, también en las partidas anteriores.
     // Las dos presentaciones del pan sacian exactamente igual.
     if (typeof c.gustos?.panPartido !== 'boolean') c.gustos = { panPartido: IB.pick([true, false]) };
+    const notes = Array.isArray(c.cuaderno) ? c.cuaderno : [];
+    c.cuaderno = [...new Set(notes.filter(id => validTechniques.has(id)))];
     return c;
   };
 

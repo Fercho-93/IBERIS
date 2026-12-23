@@ -38,9 +38,11 @@ Las estadísticas y las reglas de daño siguen siendo las mismas en práctica y 
 - **Defensa** 🛡️ — reduce el daño recibido y aumenta los PS.
 
 ### Necesidades (0–100)
-Hambre, Energía, Alegría, Higiene y Salud. Bajan con el tiempo real, también con el juego cerrado (máx. 24 h de
-cálculo). Si el hambre, la higiene o la energía se quedan muy bajas, baja la salud; con salud < 30 la criatura enferma
-y no puede entrenar ni combatir hasta curarla. **No muere**: la idea es que el castigo sea suave para no frustrar.
+Comida, energía, alegría, higiene y salud cambian con el tiempo real. En juego, las carencias prolongadas reducen
+la salud. Por debajo de 30 la criatura enferma y se bloquean el entrenamiento y el combate hasta curarla.
+Al regresar tras más de cinco minutos, el refugio limita el desgaste a una hora, conserva la salud y deja una
+reserva de 25 en las demás necesidades si ya alcanzaban ese valor. Dormir recupera energía. La criatura no muere.
+La [guía del Cuaderno de campo](cuidados/README.md) explica los gestos, los encargos y el ensayo libre.
 
 ### Evolución por etapas
 | Etapa | Nivel | Cambio |
@@ -165,7 +167,7 @@ Pendiente para la versión de las stores:
 4. Cuentas de usuario y criaturas guardadas en el servidor (antitrampas), reconexión y ranking.
 5. Más especies y tipos; evoluciones ramificadas según el entrenamiento.
 6. Objetos y economía (bellotas como moneda, comida especial, accesorios).
-7. Notificaciones ("¡Lucero tiene hambre!"), sonido y música.
+7. Recordatorio local opcional al día siguiente, sonido y música.
 8. Publicación en Google Play y App Store.
 9. Contenido educativo: ficha de cada animal real (hábitat, estado de conservación).
 

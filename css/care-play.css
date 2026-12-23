@@ -1,0 +1,55 @@
+/* Objetos sobre la hierba. La luz de la guía queda por debajo de la pelota. */
+.duet-shade,.duet-ball,.duet-leaf,.duet-target,.duet-glove,.duet-reed,.duet-score {
+  position:absolute; pointer-events:none; user-select:none;
+}
+.duet-shade {
+  z-index:0; width:17%; height:4%; border-radius:50%;
+  background:radial-gradient(ellipse,#2c2918a8,transparent 71%);
+}
+.duet-ball,.duet-leaf {
+  z-index:2; width:14%; min-width:40px;
+  filter:drop-shadow(0 2px 2px #30251170);
+}
+.duet-leaf { width:16% }
+.duet-ball svg,.duet-leaf svg { width:100%; display:block }
+.duet-target,.duet-glove {
+  z-index:1; width:23%; height:6px; border-radius:60% 60% 95% 95%;
+  background:#ffe5a0; box-shadow:0 0 0 2px #47321e9a,0 0 10px 2px #fad57c8c;
+}
+.duet-target.shoulder {
+  width:12%; height:4%; background:transparent; border-bottom:3px solid #fff3c9;
+  box-shadow:0 2px 1px #593809; filter:drop-shadow(0 2px 3px #55390a94);
+}
+.duet-target.caught { background:#fffef3; box-shadow:0 0 0 2px #276152,0 0 11px #d5fff3 }
+.duet-glove { z-index:2; width:12%; height:5px; background:#fffcea }
+.duet-reed {
+  display:grid; place-items:center; box-sizing:border-box;
+  width:19%; min-width:42px; height:18%; min-height:44px;
+  color:#fff6dc; font:700 clamp(16px,5vw,21px)/1 var(--display, Georgia, serif);
+  border-radius:42% 42% 19% 19% / 24% 24% 13% 13%;
+  border:1.5px solid #efcc7e; box-shadow:0 4px 5px #29221166,inset 0 0 0 3px #264334;
+  background:linear-gradient(115deg,#314838,#44664f 48%,#13362f);
+}
+.duet-reed[hidden],.duet-score[hidden],.duet-score span[hidden] { display:none }
+.duet-reed::after {
+  content:""; position:absolute; bottom:14%; width:calc(50% - var(--tone)*11%);
+  height:3px; border-radius:2px; background:#eac67e;
+}
+.duet-reed.lit { color:#272c20; background:linear-gradient(125deg,#fff1bf,#cc9746); box-shadow:0 0 12px #fff3bf,inset 0 0 0 3px #f7e7bc }
+.duet-reed.lit::after { background:#583b24 }
+.duet-score {
+  top:4%; left:50%; transform:translateX(-50%); display:flex; align-items:center;
+  height:39px; padding:0 12px; border-radius:14px; background:#132b24df;
+  border:1px solid #f5deaa75; color:#f8eaca;
+}
+.duet-score span {
+  width:19px; line-height:19px; border-radius:50%; text-align:center;
+  font-size:15px; font-weight:700; font-variant-numeric:tabular-nums;
+}
+.duet-score .played { color:#213c31; background:#f9d98e }
+.duet-score .other { border-bottom:2px solid #dfa38a }
+@media (orientation:landscape) and (max-width:680px), (max-width:350px) {
+  .care[data-mode="jugar"] #care-options button {
+    flex:1 1 0; min-width:44px; padding-inline:2px; font-size:14px;
+  }
+}

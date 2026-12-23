@@ -10,8 +10,15 @@ function scene(mode, especie = 'lince') {
   let tick, time = 0;
   function element() {
     return {
-      children: [], style: {}, classList: { add:noop, remove:noop, toggle:noop },
-      replaceChildren(){ this.children.length = 0; },
+      children: [], style: {setProperty:noop}, classList: { add:noop, remove:noop, toggle:noop }, ownerDocument:doc,
+      querySelector:()=>element(), querySelectorAll:()=>[element(),element()],remove:noop,
+      get firstElementChild(){return this.children[0] || element();},
+      getContext(){
+        const gradient=()=>({addColorStop:noop});
+        return new Proxy({canvas:this,createLinearGradient:gradient,createRadialGradient:gradient},
+          {get(target,key){return target[key] ?? noop;}});
+      },
+      replaceChildren(...nodes){ this.children = nodes; },
       append(node){ this.children.push(node); },
       contains:()=>false, setAttribute:noop,
       getBoundingClientRect:()=>({left:0,top:0,width:300,height:300}),
@@ -29,8 +36,8 @@ function scene(mode, especie = 'lince') {
   };
   const doc = Object.assign(new EventTarget(), { createElement:element });
   const IB = {
-    mini:{events:new EventTarget()}, frameRate:()=>60,
-    carePreferences:()=>({zone:'cheek'}), icon:noop, scene:noop, esc:String, audio:{play:noop}
+    mini:{events:new EventTarget()}, frameRate:()=>60, hasDusk:()=>false, haptic:noop,clamp:require('../js/data').clamp,
+    carePreferences:()=>({zone:'cheek',half:false}), icon:noop, scene:noop, esc:String, audio:{play:noop}
   };
   const ctx = vm.createContext({
     IB, AbortController, window:new EventTarget(), document:doc,
@@ -39,8 +46,10 @@ function scene(mode, especie = 'lince') {
     setTimeout:noop, clearTimeout:noop, careArt:noop,
     drawCompanion:()=>({mouth:[.5,.5],body:[.5,.7],cheek:[.62,.52],head:[.5,.34]})
   });
-  vm.runInContext(fs.readFileSync(require.resolve('../js/care'),'utf8'),ctx);
-  const close=IB.careScene(box,{especie,nombre:'Luz',durmiendo:false},mode,data=>{
+  for (const name of ['care','care-meal','care-contact','care-play','care-treatment']) {
+    vm.runInContext(fs.readFileSync(require.resolve('../js/'+name),'utf8'),ctx);
+  }
+  const close=IB.careScene(box,{especie,nombre:'Luz',durmiendo:false,nec:{salud:80}},mode,data=>{
     commits.push(data);
     return {ok:true,message:'Listo'};
   },noop);
@@ -52,11 +61,11 @@ function scene(mode, especie = 'lince') {
     const end=time+ms;
     while (tick && time<end) tick(time+=20);
   }
-  return {send,advance,close,commits,doc,field,IB};
+  return {send,advance,close,commits,doc,field,IB,elements};
 }
 
 test('la merienda se guarda al aceptar, nunca al arrastrar, cancelar o soltar fuera',()=>{
-  const {send,commits,doc,field}=scene('comer');
+  const {send,commits,doc,field,advance}=scene('comer');
   for(const abort of ['blur','fuera','cancel','secundario']){
     send('down',.16,.81);
     send('move',.5,.5);
@@ -70,21 +79,71 @@ test('la merienda se guarda al aceptar, nunca al arrastrar, cancelar o soltar fu
   }
   send('down',.16,.81);
   send('up',.5,.5);
+  assert.equal(commits.length,0);
+  send('down',.16,.81);
+  send('move',.5,.5);
+  advance(800);
   send('up',.5,.5);
+  send('up',.5,.5);
+  assert.equal(commits[0].technique,'corte');
   assert.equal(commits.length,1);
 });
 
-test('una pasada rápida puede cubrir ambas manchas, una cancelada no cambia la espuma',()=>{
+test('el aclarado solo cuenta tras enjabonar el manto y se puede interrumpir',()=>{
   const {send,commits}=scene('lavar');
-  for(const action of ['cancel','up']){
-    send('down',.41,.37);
-    send('move',.58,.7);
-    send(action,.58,.7);
-    assert.equal(commits.length,0);
-  }
-  send('down',.58,.7);
-  send('up',.41,.37);
+  const stroke=(x,y,y2,event='up')=>{
+    send('down',x,y);
+    send('move',x,y2);
+    send(event,x,y2);
+  };
+  stroke(.43,.48,.21);
+  stroke(.56,.84,.56);
+  stroke(.43,.21,.49);
+  stroke(.56,.56,.84,'cancel');
+  assert.equal(commits.length,0);
+  stroke(.56,.56,.84);
   assert.equal(commits.length,1);
+});
+
+test('una caricia pausada sobre la zona preferida aprende el ritmo. Un toque breve no cuenta',()=>{
+  const {send,advance,commits}=scene('pet');
+  send('down',.62,.52);
+  send('up',.62,.52);
+  assert.equal(commits.length,0);
+  send('down',.62,.52);
+  advance(1900);
+  send('up',.62,.52);
+  assert.equal(commits[0].technique,'pulso');
+});
+
+test('una interrupción al exhalar quita la indicación de soltar y permite volver a intentarlo',()=>{
+  const {send,advance,commits,doc,elements}=scene('pet');
+  const hint = elements.get('#care-hint'), start = hint.textContent;
+  send('down',.62,.52);
+  advance(1900);
+  assert.notEqual(hint.textContent,start);
+  doc.dispatchEvent(new Event('iberis:cancel-gesture'));
+  assert.equal(hint.textContent,start);
+  send('up',.62,.52);
+  assert.equal(commits.length,0);
+  send('down',.62,.52);
+  advance(2700);
+  send('up',.62,.52);
+  assert.equal(commits[0].technique,'pulso');
+});
+
+test('bajar la luz en dos exhalaciones solo confirma el sueño al soltar la segunda',()=>{
+  const {send,advance,commits}=scene('dormir');
+  advance(1350);
+  send('down',.35,.20);
+  send('up',.35,.50);
+  assert.equal(commits.length,0);
+  advance(2550);
+  send('down',.35,.20);
+  send('move',.35,.62);
+  assert.equal(commits.length,0);
+  send('up',.35,.62);
+  assert.equal(commits[0].technique,'ocaso');
 });
 
 for (const species of ['lince','buho','toro']) {

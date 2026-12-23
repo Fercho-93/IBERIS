@@ -1,7 +1,7 @@
 // IBERIS — estado de la criatura, paso del tiempo y guardado
 (function () {
   const SAVE_KEY = (IB.SAVE_KEY = 'iberis_save_v1');
-  // Cuánto baja cada necesidad por minuto (despierto). También lo usan las notificaciones.
+  // Cuánto baja cada necesidad por minuto de juego (despierto).
   IB.DECAY = { hambre: 0.8, energia: 0.5, alegria: 0.6, higiene: 0.4 };
   const NEED_KEYS = ['hambre', 'energia', 'alegria', 'higiene', 'salud'];
 
@@ -115,21 +115,36 @@
     for (const key in decay) n[key] = IB.clamp(n[key] - decay[key] * minutes);
   }
 
-  // Avanza el tiempo también con el juego cerrado, hasta 24 h.
-  IB.tick = (c, now = Date.now()) => {
-    let min = Math.min((now - c.ultimo) / 60000, 60 * 24);
+  // Al reabrir el juego, una ausencia de hasta cinco minutos conserva la
+  // simulación activa. En ausencias largas el animal se refugia.
+  // Una pestaña suspendida sin evento de pausa también queda protegida.
+  IB.rest = (c, now = Date.now()) => {
+    if (Number.isFinite(c?.ultimo)) elapsed(c, now, true);
+  };
+  IB.tick = (c, now = Date.now()) => elapsed(c, now, false);
+
+  function elapsed(c, now, away) {
+    let min = (now - c.ultimo) / 60000;
     c.ultimo = now;
     if (min <= 0) return;
     const n = c.nec;
+    const refuge = (away && min > 5) || min > 90;
+    // El refugio limita el desgaste a una hora. Mantiene la salud previa y
+    // una reserva de 25 sin reponer lo que ya faltaba. Dormir sí da energía.
+    const previous = refuge ? { ...n } : null;
+    if (refuge) min = Math.min(min, 60);
     if (c.durmiendo) {
       const wake = Math.max(0, (100 - n.energia) / -SLEEP_DECAY.energia);
       advance(n, Math.min(min, wake), SLEEP_DECAY);
-      if (min < wake) return;
-      c.durmiendo = false;
-      min -= wake;
+      if (min >= wake) c.durmiendo = false;
+      min = Math.max(0, min - wake);
     }
     advance(n, min, IB.DECAY);
-  };
+    if (previous) {
+      for (const key in IB.DECAY) n[key] = Math.max(n[key], Math.min(25, previous[key]));
+      n.salud = previous.salud;
+    }
+  }
 
   IB.avgNeeds = (n) => (n.hambre + n.energia + n.alegria + n.higiene) / 4;
 
@@ -155,15 +170,15 @@
 
   IB.moodText = (c, m) => {
     const n = c.nec;
-    if (m === 'dormido') return 'Zzz…';
-    if (m === 'enfermo') return 'No me encuentro bien…';
-    if (n.hambre < 25) return '¡Tengo hambre!';
-    if (n.energia < 20) return 'Estoy agotado…';
-    if (n.higiene < 25) return 'Necesito un baño…';
-    if (n.alegria < 25) return '¿Jugamos un rato?';
-    if (m === 'feliz' && c.ultimaCaricia == null) return '¡Tócame para acariciarme!';
+    if (m === 'dormido') return 'Respira despacio.';
+    if (m === 'enfermo') return 'Necesita atención.';
+    if (n.hambre < 25) return 'Busca comida.';
+    if (n.energia < 20) return 'Necesita descansar.';
+    if (n.higiene < 25) return 'Es hora de limpiar el manto.';
+    if (n.alegria < 25) return 'Busca compañía.';
+    if (m === 'feliz' && c.ultimaCaricia == null) return 'Se acerca a tu mano.';
     if (m === 'feliz') return IB.NATURES[c.caracter].line;
-    return 'Todo bien por aquí.';
+    return 'Observa el valle.';
   };
 
   IB.stageOf = (nivel) => (nivel >= 10 ? 'adulto' : nivel >= 5 ? 'joven' : 'cria');

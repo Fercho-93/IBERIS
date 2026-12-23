@@ -49,7 +49,7 @@
       const name = ($('#name-input').value.trim() || IB.SPECIES[chosen].sugerido).slice(0, 16);
       C = IB.newCreature(chosen, name);
       showGame();
-      toast(`¡${name} ha nacido!`);
+      toast(`${name} llega al valle.`);
       IB.haptic('success');
       setTimeout(() => IB.notify.ask(), 1500); // pedir permiso de avisos en contexto
     };
@@ -66,6 +66,7 @@
     IB.save(C);
     IB.preloadArt(C.especie, IB.stage(C));
     renderGames();
+    IB.rest(C);
     render(false);
     if (C.vinculo >= 20 && IB.mood(C) === 'feliz') {
       IB.animateSprite($('#sprite-holder'), 'jugar');
@@ -85,6 +86,7 @@
     $('#c-xp-txt').textContent = `${C.xp} / ${IB.xpNext(C)} XP`;
     $('#persona').textContent = IB.NATURES[C.caracter].name;
     $('#bond').textContent = 'Vínculo ' + C.vinculo + '/100';
+    $('#note-count').textContent = C.cuaderno.length + '/6';
     $('#companion').setAttribute('aria-label', `${IB.NATURES[C.caracter].name}, vínculo ${C.vinculo} de 100. Ver evoluciones`);
     const holder = $('#sprite-holder'), key = C.especie + mood + stage + IB.coat(C);
     if (holder.dataset.key !== key) {
@@ -99,10 +101,11 @@
     $('#stage').className = 'stage ' + (C.durmiendo ? 'night' : '');
     $('#needs').innerHTML = NEEDS.map(([k, l]) => {
       const v = Math.round(C.nec[k]);
-      return `<div class="need ${v < 25 ? 'low' : v < 50 ? 'mid' : ''}" style="--v:${v}" role="img" aria-label="${l}: ${v} de 100"><div class="ring">${IB.icon(k)}</div><span>${l}</span><b>${v}</b></div>`;
+      return `<div class="need ${v < 25 ? 'low' : v < 50 ? 'mid' : ''}" style="--v:${v}" role="img" aria-label="${l}: ${v} de 100"><span>${l}</span><b>${v}</b></div>`;
     }).join('');
     $('#act-dormir').innerHTML = C.durmiendo ? IB.icon('despertar') + '<span>Despertar</span>' : IB.icon('dormir') + '<span>Dormir</span>';
-    $('#act-curar').disabled = C.nec.salud >= 60;
+    $('#act-curar span').textContent = C.nec.salud >= 60 ? 'Revisar' : 'Curar';
+    $('[data-act="lavar"] span').textContent = C.nec.higiene > 95 ? 'Cepillar' : 'Lavar';
     $('#stats').innerHTML = STATS.map((k) => `<div class="stat">${IB.icon(k)}<b>${C.stats[k]}</b><small>${IB.STAT_NAMES[k]}</small></div>`).join('');
     $('#record').textContent = `${C.victorias} victorias · ${C.derrotas} derrotas`;
     if(persist) IB.save(C);
@@ -137,10 +140,10 @@
       // Cada pasada puede descubrir una zona. La alegría y el vínculo
       // mantienen su propio intervalo, incluso al acariciar en el paisaje.
       const result = (session || IB.careSession(C, action))(details);
-      if (result.ok && !result.replayed) {
+      if (result.ok && (!result.replayed || result.learned)) {
         if (IB.trainingCost(C) !== previousCost) trainingTip();
         render();
-        IB.haptic(result.discovered || result.evolved ? 'success' : 'light');
+        IB.haptic(result.learned || result.discovered || result.evolved ? 'success' : 'light');
       }
       return result;
     };
@@ -381,6 +384,20 @@
       }, C?.especie));
     };
     $('#album-start').onclick = $('#companion').onclick = album;
+    $('#notebook').onclick = () => {
+      album();
+      $('.field-notes').open = true;
+      $('.field-notes summary').focus({preventScroll:true});
+    };
+    IB.openRehearsal = () => {
+      if (!C || C.durmiendo || !C.cuaderno.includes('duo')) return;
+      const rehearse=IB.rehearsal(C);
+      openOverlay(box => IB.careScene(box, C, 'jugar', details => {
+        const result=rehearse(details);
+        if (result.ok) IB.save(C);
+        return result;
+      }, closeOverlay, true));
+    };
     $('#overlay-close').onclick = closeOverlay;
     $('#btn-wild').onclick = () => startFight(IB.rival(C.nivel));
     $('#btn-online').onclick = () => startOnline('queue');

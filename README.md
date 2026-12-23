@@ -9,17 +9,17 @@ La criatura pasa a joven en el nivel 5 y a adulta en el 10. El atributo que más
 Toca la barra de vínculo para ver su carácter, su actividad favorita y las tres etapas. El álbum permite probar posturas sin alterar la partida.
 En GitHub Pages puedes practicar contra la máquina. Las salas online requieren configurar un servidor de combate accesible por HTTPS.
 
-## Cuidados y encargos · 0.27.0
+## Cuaderno de campo · 0.28.0
 
-[Jugar con mi compañero](https://fercho-93.github.io/IBERIS/?v=0.27.0) · [Probar todas las especies sin tocar mi partida](https://fercho-93.github.io/IBERIS/docs/cuidados/?v=0.27.0)
+[Jugar con mi compañero](https://fercho-93.github.io/IBERIS/?v=0.28.0) · [Probar las tres especies sin guardar](https://fercho-93.github.io/IBERIS/docs/cuidados/?v=0.28.0) · [Investigación y guía de juego](docs/cuidados/README.md)
 
-En **Cuidar**, acércale el pan de estrella, acaricia su zona favorita o sigue la luciérnaga para acostarlo y despertarlo. Frota las manchas y vuelve sobre la espuma para aclarar. Si ya está limpio puedes cepillarlo. Cuando la salud baje de 60, llévale la hoja de luz. Activa **Por toques** para jugar sin arrastrar. La barra de vínculo abre **Evoluciones**, donde se anotan sus gustos.
+En **Jugar**, prueba a frenar la hoja bajo el hocico del lince. Cuando se agazape, cambia de dirección o eleva la hoja y suelta. Con el búho, inicia un motivo de dos notas y devuelve su respuesta respetando las pausas. Con el toro, apunta al hombro que adelanta y recibe la pelota al bote. Solo el primer intercambio de la sesión gasta energía y da experiencia.
 
-En **Jugar**, prueba a cambiar la velocidad de la hoja con el lince, toca dos flores para que el búho invente el final de tu canción o pásale al toro la pelota de corcho. Solo el primer intercambio de cada sesión consume energía y da experiencia.
+En **Cuidar**, busca la zona que te ofrece al exhalar. Prueba a partir el pan o a acercarlo entero y espera a que abra la boca. Frota las manchas y aclara de arriba abajo. Si ya está limpio puedes cepillarlo. Localiza su pulso para revisarlo o curarlo. Baja la luz para dormir, súbela para despertar. **Por toques** permite jugar sin arrastrar.
 
-En **Encargos**, abre paso a una cría, reparte cartas o planta flores. El primer camino, la ventana elegida o el orden de las semillas cambian el recuerdo que te llevas al paisaje. Puedes repetir sin gastar energía. Hay siete recuerdos entre las tres especies.
+El **Cuaderno** guarda seis técnicas. Descubre dos para jugar al **Ocaso**. Al aprender la de juego aparece **Ensayar**, donde puedes mejorar tu serie sin gastar energía ni ganar XP. El récord se conserva en tu partida.
 
-La [guía de interacción](docs/cuidados/README.md) recoge los referentes, el equilibrio de los cuidados y cómo probarlos en el móvil.
+En **Encargos**, guía a una cría, reparte cartas o planta un jardín. Tras el primer recuerdo, busca huellas, un sello o pétalos. Puedes seguir la sugerencia de tu compañero o elegir otro camino. Hay siete recuerdos entre las tres especies. El último influye en la apertura del juego una vez aprendida la técnica.
 
 ## Espíritus 3D
 
@@ -29,9 +29,9 @@ Los [criterios de arte y rendimiento](docs/pequenos-en-ios.md) explican cómo se
 
 En la versión 0.23, prueba a acariciar la coronilla, la mejilla y el cuerpo de tu espíritu. Desliza despacio y después más rápido para ver cómo cambian los párpados y la postura. Al comer, Ascua mueve la barbilla, Selene abre el pico y Brezal mastica de lado. Al caminar, los brazos contrapesan cada apoyo. Al aterrizar, Selene adelanta una garra y amortigua el peso.
 
-En la versión 0.25, abre el [paisaje a pantalla completa](https://fercho-93.github.io/IBERIS/?v=0.27.0#paisaje) y toca la hierba a un lado del animal, a la altura de sus patas. Cambia de lado a mitad del recorrido. Ascua y Brezal aceleran y giran antes, conservando el paso largo y el balanceo del brazo contrario. Selene puede desviar el vuelo con un segundo toque durante el planeo. Si ya está frenando para aterrizar, atenderá el toque al posarse.
+En la versión 0.25, abre el [paisaje a pantalla completa](https://fercho-93.github.io/IBERIS/?v=0.28.0#paisaje) y toca la hierba a un lado del animal, a la altura de sus patas. Cambia de lado a mitad del recorrido. Ascua y Brezal aceleran y giran antes, conservando el paso largo y el balanceo del brazo contrario. Selene puede desviar el vuelo con un segundo toque durante el planeo. Si ya está frenando para aterrizar, atenderá el toque al posarse.
 
-En la versión **0.26**, el paisaje ajusta el detalle mientras juegas. Activa los efectos de sonido en **Ajustes**. Puedes [probar el paisaje con el contador de rendimiento](https://fercho-93.github.io/IBERIS/?v=0.27.0&perf=1#paisaje). El [protocolo para iPhone](docs/rendimiento-ios.md) explica cómo interpretar las cifras y qué funciones requieren la app instalada.
+En la versión **0.26**, el paisaje ajusta el detalle mientras juegas. Activa los efectos de sonido en **Ajustes**. Puedes [probar el paisaje con el contador de rendimiento](https://fercho-93.github.io/IBERIS/?v=0.28.0&perf=1#paisaje). El [protocolo para iPhone](docs/rendimiento-ios.md) explica cómo interpretar las cifras y qué funciones requieren la app instalada.
 
 La [guía de movimiento y entrenamiento en móvil](docs/movimiento-movil.md) recoge las referencias de biomecánica, la tecnología, los controles y las pruebas.
 

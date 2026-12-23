@@ -60,6 +60,10 @@
 
     // Misma proyección que el sombreador de brizna.js con la cámara frontal.
     // La mandíbula se mueve más que el labio superior, tomar su punto medio.
+    function orient(x, y, z) {
+      const cos = Math.cos(pose.yaw), sin = Math.sin(pose.yaw);
+      return [cos * x + sin * z, y, cos * z - sin * x];
+    }
     function point(bone, local, jaw) {
       let [x, y, z] = bone.at(local);
       if (jaw) {
@@ -68,6 +72,7 @@
         y = (y + lower[1]) / 2;
         z = (z + lower[2]) / 2;
       }
+      [x, y, z] = orient(x, y, z);
       const k = 1 + .00021 * z;
       const height = 170 + pose.lift + (y - slope * z - 170) * k;
       return [unit(.5 + actor.zoom * x * k / width), unit((floor - actor.zoom * height) / width)];
@@ -94,7 +99,7 @@
       ctx.globalAlpha = .52 - .33 * air;
       IB.sceneArt.glow(ctx, 217.5 - 16 * pose.env.sunX, ground, 132, 22 + 10 * air, '#281e20');
       for (let i = 0; i < 2; i++) {
-        const [x, y, z] = joints[anchors.feet[i]].at([i ? anchors.x : -anchors.x, 0, anchors.z]);
+        const [x, y, z] = orient(...joints[anchors.feet[i]].at([i ? anchors.x : -anchors.x, 0, anchors.z]));
         const k = 1 + .00021 * z;
         const load = unit(1 - (pose.lift + y * k) / 13);
         if (load > 0) {
@@ -169,9 +174,7 @@
       else p.stretch = pulseJoy;
     } else if (mode === 'jugar') {
       if (owl) {
-        // Tres notas a los .35, .72 y 1.09 s de la respuesta de 1.8 s.
-        const note = reduced ? .4 * joy : pulse((f * 1.8 - .35) / .27) +
-          pulse((f * 1.8 - .72) / .27) + pulse((f * 1.8 - 1.09) / .27);
+        const note = unit(options.note || 0);
         expression.jaw = note;
         p.lookY -= .44 * note;
       } else if (bull) {
@@ -190,6 +193,16 @@
       p.lookY += (1 - p.lookY) * pulseJoy;
       p.touchPitch = pulseJoy;
     }
+    // Los ojos preceden al cuello, el torso gira con más inercia. La misma
+    // rotación se usa al proyectar la boca sobre la mano del jugador.
+    const lean = IB.clamp(options.lean || 0, -1, 1);
+    p.touchRoll += .84 * lean;
+    p.tilt += .107 * lean;
+    p.stalk = Math.max(p.stalk, unit(options.stalk || 0));
+    if (Number.isFinite(options.breath)) p.breath = reduced ? 0 : options.breath;
+    if (Number.isFinite(options.jaw)) expression.jaw = unit(options.jaw);
+    if (options.relief) p.blink = Math.max(p.blink, unit(options.relief));
+    if (!reduced && options.shiver) p.shake += Math.sin(p.t * 37) * .32 * options.shiver;
     p.lookY = IB.clamp(p.lookY, -1, 1);
   }
 
@@ -208,7 +221,7 @@
     const s = actor.motion;
     const variant = IB.papelHomeForm?.(species);
     Object.assign(s, {
-      t: p.t, dt: options.dt || 0, head: .68 * p.lookX, pitch: p.lookY,
+      t: p.t, dt: options.dt || 0, head: .68 * p.lookX, pitch: p.lookY, yaw: p.yaw,
       eyeX: .25 * p.irisX, eyeY: -.22 * p.irisY, breath: p.breath,
       blink: p.blink, rest: p.rest, hipFold: p.hipFold, chestFold: p.chestFold, tuck: p.tuck,
       pet: p.pet, lean: p.touchRoll, tilt: p.tilt, chew: p.eat,
@@ -255,7 +268,8 @@
     }
     const {ctx, viewer, pose} = actor;
     const stage = options.stage ?? (companion && IB.stage?.(companion)) ?? 'adulto';
-    actor.zoom = sizes[stage];
+    const closeUp = mode === 'pet' || mode === 'curar' || mode === 'lavar';
+    actor.zoom = sizes[stage] * (closeUp ? 1.17 : mode === 'comer' || mode === 'dormir' ? 1.08 : 1);
     if (actor.stage !== stage || actor.companion !== companion) {
       actor.stage = stage;
       actor.companion = companion;
@@ -269,9 +283,9 @@
     const action = playing ? (reduced ? .44 : play) : 0;
     // La luminosidad ya viene interpolada por la escena.
     const env = IB.sceneLight({ owl, bull: species === 'toro', width, h: width,
-      base: 387.5, depth: 0, flight: 0, dt: 0 }, { night, warm: 0 });
+      base: 387.5, depth: 0, flight: 0, dt: 0 }, { night, warm: options.warm ?? 0 });
     env.quality = { model: Math.min(512, actor.budget?.(dt, fps).model ?? 512) };
-    const concern = mode === 'curar' && !options.healed ? 1 - unit(approach) * .8 : 0;
+    const concern = mode === 'curar' && !options.healed && companion?.nec?.salud < 60 ? 1 - unit(approach) * .8 : 0;
     Object.assign(pose, { t: reduced ? 0 : t, blink: 0, rest, pet, eat, joy, kind, action, env, concern });
     if (reduced || !dt) {
       actor.pet = pet;
@@ -282,6 +296,8 @@
       IB.followMotion(actor, 'tilt', tilt, 19, dt);
     }
     IB.miniGesture(pose);
+    const yaw = .41 * IB.clamp(options.turn || 0, -1, 1);
+    pose.yaw = reduced || !dt ? yaw : pose.yaw + (yaw - pose.yaw) * (1 - Math.exp(-dt * 9));
     if (playing) {
       const eager = companion?.caracter === 'inquieto' ? .15 : 0;
       const strength = reduced ? 0 : unit(.12 + .85 * vigor + eager);
