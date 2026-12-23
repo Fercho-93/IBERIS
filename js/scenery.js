@@ -233,7 +233,7 @@
       ctx.globalAlpha=1;
     }
 
-    function prepare(plate,ctx,s,dpr,resize) {
+    function prepare(plate,ctx,s,dpr,resize,elapsed=s.dt) {
       const {w,h,t,owl,bull}=s;
       const env=s.environment;
       const {night,warm,day}=env;
@@ -247,7 +247,7 @@
         last=null;
       }
       const motion=IB.clamp((s.u-.5)*18+sin(s.orbit||0)*4,-8,8);
-      pan+=(motion-pan)*(1-exp(-s.dt*2.7));
+      pan+=(motion-pan)*(1-exp(-elapsed*2.7));
       // No repetir la composición de alta resolución por un parpadeo o
       // una pisada. El agua, los pájaros y los haces de luz siguen animados.
       if(plate===ctx || !last || last.low!==env.low || abs(last.pan-pan)>.35 ||

@@ -2,7 +2,7 @@
 
 ## Cómo medir una sesión
 
-Abre el [paisaje con diagnóstico](https://fercho-93.github.io/IBERIS/?v=0.26.0&perf=1#paisaje) en Safari. El enlace normal omite el contador. La medición es local y no se conserva ni se transmite.
+Abre el [paisaje con diagnóstico](https://fercho-93.github.io/IBERIS/?v=0.26.1&perf=1#paisaje) en Safari. El enlace normal omite el contador. La medición es local y no se conserva ni se transmite.
 
 - El primer número indica cuántas veces por segundo se ha dibujado el paisaje y el segundo, el objetivo actual. El contador emplea el intervalo entre dibujos. La presentación física de la pantalla y el tiempo interno de la GPU requieren instrumentos del dispositivo.
 - El **p95** es el tiempo que abarca el 95 % de los intervalos más rápidos. A 60 fps, el presupuesto para cada imagen es de 16,7 ms. Un p95 de 33 ms indica que al menos parte del recorrido tarda cerca de dos refrescos. Las ventanas duran unos dos segundos y se reinician al cambiar de objetivo o al volver de una pausa larga.
@@ -24,6 +24,8 @@ El paisaje activo y el visor durante los gestos buscan 60 fps. En reposo bajan a
 | Alto | 704 px | 832 px | 2 | 26 |
 | Medio | 544 px | 640 px | 1,5 | 17 |
 | Bajo | 416 px | 448 px | 1 | 9 |
+
+En el nivel bajo, el fondo del paisaje de los espíritus se actualiza unas 15 veces por segundo. Un toque nuevo o un cambio de tamaño fuerzan su repintado inmediato. El personaje y la franja de hierba que recibe las sombras y las pisadas se dibujan en cada fotograma. Al ampliar el paisaje se oculta la pantalla que queda detrás y se conserva la posición de desplazamiento.
 
 La app nativa también limita la carga cuando iOS avisa de calor o ahorro de energía. El nivel térmico grave limita a 30 fps y el crítico a 20. Safari se adapta mediante el intervalo observado entre dibujos. Las escenas cubiertas o fuera de pantalla dejan de dibujarse.
 

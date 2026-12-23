@@ -542,6 +542,7 @@ details.server summary { font-size: 16px; margin: 0; padding-block: 12px; }
   background: radial-gradient(ellipse farthest-corner at 50% 52%, #29243800 58%, #17162733 86%, #1513266e),
     linear-gradient(#39334300 80%, #17162156);
 }
+.habitat-front.ground-strip { z-index: 0; background: none; bottom: auto; }
 .habitat-firefly {
   position: absolute; z-index: 2; pointer-events: none; left: -24px; top: -24px; width: 48px; height: 48px;
   background: radial-gradient(circle closest-side, #fffde0 7%, #ffe56ad9 11%, #ffcf4966 26%, #ff962700);
@@ -586,6 +587,9 @@ details.server summary { font-size: 16px; margin: 0; padding-block: 12px; }
   background: rgba(255,251,238,.91); color: var(--ink); box-shadow: 0 2px 6px #38281429;
 }
 .scene-expand .icon { width: 21px; height: 21px; }
+/* El paisaje ampliado es opaco. Evitar que WebKit pinte detrás de él
+   todas las tarjetas del inicio. Conservar su espacio y desplazamiento. */
+#app:has(> .landscape-view) > .screen { visibility: hidden; }
 /* Las dos barras quedan fuera del recorrido de la criatura. */
 .landscape-view { padding: 0; background: #192f30; }
 .landscape-view .overlay-panel {
@@ -614,6 +618,12 @@ details.server summary { font-size: 16px; margin: 0; padding-block: 12px; }
 }
 .landscape-view .scene-controls { bottom: calc(15px + var(--safe-bottom)); }
 .landscape-view .scene-controls button { padding-inline: clamp(5px, 2.45vw, 16px); font-size: clamp(14px, 4vw, 16px); }
+/* Cuando el fondo se compone en una sola capa, usar papel opaco en las
+   barras y prescindir de los desenfoques que se repiten con cada paso. */
+.landscape-view:has(.habitat-base[hidden]) :is(.switcher:first-of-type, .scene-controls, .scene-expand) {
+  box-shadow: none; background: var(--card);
+}
+.landscape-view:has(.habitat-base[hidden]) .switcher button { box-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
   .habitat-front, .habitat-base, .habitat-back, .album-light, .album-roam { display: none; }
 }

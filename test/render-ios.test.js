@@ -56,6 +56,46 @@ test('el contador opcional mide los intervalos reales y separa los cambios de ca
   assert.ok(badge.destroyed);
 });
 
+test('el nivel bajo conserva los apoyos y actualiza el fondo al tocar o girar',()=>{
+  const layers=[];
+  const document={createElement(){
+    const canvas={style:{},hidden:false,classList:{toggle(){}},removeAttribute(){this.style={};},setAttribute(){}};
+    const ctx={canvas,clears:0,clearRect(){this.clears++;},setTransform(){}};
+    canvas.getContext=()=>ctx;
+    layers.push(ctx);
+    return canvas;
+  }};
+  const IB=load('landscape',{document,window:{devicePixelRatio:3}});
+  let low=true;
+  const calls=[];
+  Object.assign(IB,{
+    sceneLight:()=>({night:0}),soil:()=>()=>{},wildflowers:()=>()=>{},
+    scenery:()=>({ready:()=>false,prepare:(_,ctx,s,dpr,resize,dt)=>calls.push({resize,dt})}),
+    frameBudget:()=>()=>({background:low?1:2,layers:low?1:1.75})
+  });
+  const world=IB.landscape({append(){},querySelector(){},classList:{contains:()=>false}},'lince');
+  const [plate,back,front]=layers;
+  const s={w:393,h:852,width:290,base:699,size:278,t:0,dt:0,mini:true};
+  world.prepare(s);
+  assert.ok(plate.canvas.hidden && !front.canvas.hidden);
+  assert.ok(front.canvas.height<300);
+  s.dt=1/60;
+  for(let i=1;i<=4;i++) world.prepare(Object.assign(s,{t:i/60}));
+  assert.equal(front.clears,5);
+  assert.equal(back.clears,2);
+  assert.equal(calls[1].dt,4/60);
+  world.prepare(Object.assign(s,{t:5/60,marker:{}}));
+  assert.equal(back.clears,3);
+  world.prepare(Object.assign(s,{t:6/60,w:852,h:393,base:300}));
+  assert.equal(back.clears,4);
+  assert.ok(calls.at(-1).resize);
+  low=false;
+  world.prepare(Object.assign(s,{t:7/60}));
+  assert.equal(front.canvas.style.top,undefined);
+  assert.equal(front.canvas.height,Math.round(393*1.75));
+  assert.ok(!plate.canvas.hidden && !front.canvas.hidden);
+});
+
 test('el atlas contiene tres hábitats y la LUT preserva el orden de los grises',()=>{
   const IB=load('materiales'),lut=IB.gradeTable();
   assert.equal(IB.habitatAtlas.length,5*15*3);

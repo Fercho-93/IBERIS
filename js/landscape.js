@@ -212,7 +212,24 @@
       return bar ? bar.offsetTop+bar.offsetHeight+3 : 0;
     }
     const budget=IB.frameBudget();
-    let lastSize,last,dimensions,low=false;
+    let lastSize,last,dimensions,low=false,strip=false,redraw=true;
+    let paintedAt,lastMarker,stripKey;
+    function clearGround(s,key){
+      // El terreno jugable recorre el 16 % de la altura. Dejar holgura
+      // para el radio de la sombra, las pezuñas y la tierra levantada.
+      const {w,h,base,width}=s;
+      const margin=Math.ceil(width*.17+10);
+      const top=Math.max(0,Math.floor(base-.16*h)-margin);
+      const height=Math.min(h,base+margin)-top;
+      if(stripKey!==key){
+        resizeLayer(front,w,height,1);
+        front.canvas.style.top=top+'px';
+        front.canvas.style.height=height+'px';
+        front.setTransform(1,0,0,1,0,-top);
+        stripKey=key;
+      }
+      front.clearRect(0,top,w,height);
+    }
     const changed=()=>!dimensions || dimensions.w!==stage.clientWidth ||
       dimensions.h!==stage.clientHeight || dimensions.ceiling!==ceiling() || scenery.ready();
     function prepare(s) {
@@ -220,12 +237,31 @@
       const quality=budget(still?0:s.dt,s.frameRate);
       const dpr=Math.min(window.devicePixelRatio || 1,quality.background);
       meter?.sample(s.elapsed,s.frameRate,s.mini?quality.model:Math.round(w*dpr));
+      const key=[w,h,dpr,s.base,s.width].join('/');
       if(!still) {
         low=quality.layers===1;
-        if(plate.canvas.hidden!==low) plate.canvas.hidden=front.canvas.hidden=low;
-        for(const ctx of low?[back]:[back,front]) {
-          resizeLayer(ctx,w,h,Math.min(dpr,quality.layers));
-          ctx.clearRect(0,0,w,h);
+        const useStrip=low && !!s.mini;
+        // En el nivel bajo sólo la franja de pisadas necesita seguir al
+        // personaje en cada cuadro. Un toque siempre actualiza el indicador.
+        redraw=!useStrip || !strip || key!==lastSize || s.marker!==lastMarker ||
+          s.t-paintedAt>=1/15-.001 || scenery.ready();
+        if(strip!==useStrip){
+          strip=useStrip;
+          front.canvas.classList.toggle('ground-strip',strip);
+          front.canvas.removeAttribute('style');
+          stripKey=null;
+        }
+        if(plate.canvas.hidden!==low) plate.canvas.hidden=low;
+        if(front.canvas.hidden!==(low && !strip)) front.canvas.hidden=low && !strip;
+        const density=Math.min(dpr,quality.layers);
+        if(redraw){
+          resizeLayer(back,w,h,density);
+          back.clearRect(0,0,w,h);
+        }
+        if(strip) clearGround(s,key);
+        else if(!low){
+          resizeLayer(front,w,h,density);
+          front.clearRect(0,0,w,h);
         }
       }
       resizeLayer(plate,w,h,dpr);
@@ -237,17 +273,19 @@
       if(!still && env.night>.01) env.firefly=IB.firefly(s,env.night);
       last=env;
       if(still) dimensions={w,h,ceiling:s.ceiling};
-      const key=[w,h,dpr,s.base].join('/');
-      scenery.prepare(plate,back,s,dpr,key!==lastSize);
+      if(!redraw) return;
+      const elapsed=paintedAt===undefined?s.dt:Math.min(.16,s.t-paintedAt);
+      scenery.prepare(plate,back,s,dpr,key!==lastSize,elapsed);
+      paintedAt=s.t;
+      lastMarker=s.marker;
       lastSize=key;
     }
     function frame(s) {
-      // Cuando el compositor va justo se presenta una sola capa de entorno.
-      // La hierba que cruza la silueta se sigue resolviendo en profundidad.
-      compose(s,low?back:front);
+      if(strip) soil(front,front,s);
+      else soil(back,low?back:front,s);
+      if(redraw) compose(s,low?back:front);
     }
     function compose(s,front) {
-      soil(back,front,s);
       const perches=flowers(front,s);
       if(!still) {
         const count=low?1:s.bull?2:s.owl?3:5;
