@@ -8,12 +8,16 @@
   <title>IBERIS · Criaturas de la fauna ibérica</title>
   <link rel="icon" href="img/icono.png">
   <link rel="apple-touch-icon" href="img/icono.png">
-  <link rel="stylesheet" href="css/style.css?v=0.28.0">
-  <link rel="stylesheet" href="css/ideas.css?v=0.28.0">
-  <link rel="stylesheet" href="css/cuaderno.css?v=0.28.0">
-  <link rel="stylesheet" href="css/cuidados.css?v=0.28.0">
-  <link rel="stylesheet" href="css/care-play.css?v=0.28.0">
-  <link rel="stylesheet" href="css/encargos.css?v=0.28.0">
+  <link rel="stylesheet" href="css/style.css?v=0.29.0">
+  <link rel="stylesheet" href="css/ideas.css?v=0.29.0">
+  <link rel="stylesheet" href="css/cuaderno.css?v=0.29.0">
+  <link rel="stylesheet" href="css/cuidados.css?v=0.29.0">
+  <link rel="stylesheet" href="css/care-play.css?v=0.29.0">
+  <link rel="stylesheet" href="css/encargos.css?v=0.29.0">
+  <link rel="stylesheet" href="css/escuela.css?v=0.29.0">
+  <link rel="stylesheet" href="css/disciplinas.css?v=0.29.0">
+  <link rel="stylesheet" href="css/especialidades.css?v=0.29.0">
+  <link rel="stylesheet" href="css/arena.css?v=0.29.0">
 </head>
 <body>
 <div id="app">
@@ -66,6 +70,7 @@
     </div>
 
     <main>
+      <div id="playtest" hidden></div>
       <div id="tab-cuidar" class="tab">
         <div id="needs" class="needs"></div>
         <div class="actions">
@@ -85,17 +90,41 @@
         </div>
       </div>
 
-      <div id="tab-entrenar" class="tab hidden">
-        <div id="stats" class="stats"></div>
-        <p id="training-tip" class="note"></p>
-        <div id="games" class="games"></div>
+      <div id="tab-entrenar" class="tab school hidden">
+        <header class="school-heading">
+          <div><small class="school-name"></small><h2>Entrenamiento</h2></div>
+          <div class="supply"></div>
+        </header>
+        <div id="stats"></div>
+        <div class="school-modes" role="group" aria-label="Tipo de entrenamiento">
+          <button id="score-mode" aria-pressed="true">Entrenar</button>
+          <button id="free-mode" aria-pressed="false">Ensayo libre</button>
+        </div>
+        <p id="training-tip"></p>
+        <div id="games"></div>
+        <p class="school-foot">Con 60 puntos en un entrenamiento desbloqueas +2 en ese atributo para el circuito. Puedes equipar uno por duelo.</p>
       </div>
 
-      <div id="tab-combatir" class="tab hidden">
-        <p id="record" class="record"></p>
-        <div class="card">
-          <h3>Combate online</h3>
-          <p class="note">En tiempo real contra la criatura de otra persona. Los dos elegís movimiento a la vez.</p>
+      <div id="tab-combatir" class="tab school hidden">
+        <header class="school-heading">
+          <div><small class="school-name"></small><h2>Circuito del valle</h2></div>
+          <div class="supply"></div>
+        </header>
+        <div class="circuit-head">
+          <select id="region" aria-label="Ruta del circuito"></select>
+          <span id="seal-count"></span>
+        </div>
+        <div id="circuit-plate"></div>
+        <div id="challengers" role="group" aria-label="Elige rival"></div>
+        <div id="kit"></div>
+        <div class="duel-actions">
+          <button id="btn-wild" class="school-main">Combatir</button>
+          <button id="btn-spar">Ensayo libre</button>
+        </div>
+        <p id="record"></p>
+        <details id="network">
+          <summary>Combate online</summary>
+          <p id="net-info"></p>
           <button id="btn-online" class="btn big">Buscar rival</button>
           <button id="btn-room" class="btn">Crear sala privada para un amigo</button>
           <div class="row">
@@ -109,12 +138,7 @@
               <button id="btn-server" class="btn">Guardar</button>
             </div>
           </details>
-        </div>
-        <div class="card">
-          <h3>Práctica</h3>
-          <p class="note">Combate contra una criatura salvaje controlada por la máquina. Funciona sin conexión.</p>
-          <button id="btn-wild" class="btn">Luchar contra la máquina</button>
-        </div>
+        </details>
       </div>
     </main>
 
@@ -134,75 +158,78 @@
   <div id="toast" class="toast" role="status"></div>
 </div>
 
-<script src="js/config.js?v=0.28.0"></script>
-<script src="js/data.js?v=0.28.0"></script>
-<script src="js/native.js?v=0.28.0"></script>
-<script src="js/render-budget.js?v=0.28.0"></script>
-<script src="js/audio.js?v=0.28.0"></script>
-<script src="js/companion.js?v=0.28.0"></script>
-<script src="js/state.js?v=0.28.0"></script>
-<script src="js/care-state.js?v=0.28.0"></script>
-<script src="js/sprites.js?v=0.28.0"></script>
-<script src="js/poses.js?v=0.28.0"></script>
-<script src="js/locomotion.js?v=0.28.0"></script>
-<script src="js/movement.js?v=0.28.0"></script>
-<script src="js/vendor/gl-matrix-min.js?v=0.28.0"></script>
-<script src="js/animal-mesh.js?v=0.28.0"></script>
-<script src="js/mammals.js?v=0.28.0"></script>
-<script src="js/owl.js?v=0.28.0"></script>
-<script src="js/faces.js?v=0.28.0"></script>
-<script src="js/markings.js?v=0.28.0"></script>
-<script src="js/illustration.js?v=0.28.0"></script>
-<script src="js/wildlife.js?v=0.28.0"></script>
-<script src="js/terrain.js?v=0.28.0"></script>
-<script src="js/grass.js?v=0.28.0"></script>
-<script src="js/gpu-faces.js?v=0.28.0"></script>
-<script src="js/gpu-markings.js?v=0.28.0"></script>
-<script src="js/gpu-grass.js?v=0.28.0"></script>
-<script src="js/gpu-scene.js?v=0.28.0"></script>
-<script src="js/webgpu.js?v=0.28.0"></script>
-<script src="js/landmarks.js?v=0.28.0"></script>
-<script src="js/scenery.js?v=0.28.0"></script>
-<script src="js/wildflowers.js?v=0.28.0"></script>
-<script src="js/landscape.js?v=0.28.0"></script>
-<script src="js/habitat.js?v=0.28.0"></script>
-<script src="js/animation.js?v=0.28.0"></script>
-<script src="js/training.js?v=0.28.0"></script>
-<script src="js/reto-lince.js?v=0.28.0"></script>
-<script src="js/reto-buho.js?v=0.28.0"></script>
-<script src="js/reto-toro.js?v=0.28.0"></script>
-<script src="js/engine.js?v=0.28.0"></script>
-<script src="js/battle.js?v=0.28.0"></script>
-<script src="js/vendor/socket.io.min.js?v=0.28.0"></script>
-<script src="js/online.js?v=0.28.0"></script>
-<script src="js/ideas.js?v=0.28.0"></script>
-<script src="js/ideas-lince.js?v=0.28.0"></script>
-<script src="js/ideas-buho.js?v=0.28.0"></script>
-<script src="js/ideas-toro.js?v=0.28.0"></script>
-<script src="js/papel-malla.js?v=0.28.0"></script>
-<script src="js/papel-lince.js?v=0.28.0"></script>
-<script src="js/papel-buho.js?v=0.28.0"></script>
-<script src="js/papel-toro.js?v=0.28.0"></script>
-<script src="js/papel.js?v=0.28.0"></script>
-<script src="js/papel-hogar.js?v=0.28.0"></script>
-<script src="js/materiales.js?v=0.28.0"></script>
-<script src="js/brizna.js?v=0.28.0"></script>
-<script src="js/brizna-lince.js?v=0.28.0"></script>
-<script src="js/brizna-buho.js?v=0.28.0"></script>
-<script src="js/brizna-toro.js?v=0.28.0"></script>
-<script src="js/brizna-atencion.js?v=0.28.0"></script>
-<script src="js/brizna-movimiento.js?v=0.28.0"></script>
-<script src="js/brizna-juego.js?v=0.28.0"></script>
-<script src="js/estudio.js?v=0.28.0"></script>
-<script src="js/album.js?v=0.28.0"></script>
-<script src="js/care-animal.js?v=0.28.0"></script>
-<script src="js/care-art.js?v=0.28.0"></script>
-<script src="js/care-contact.js?v=0.28.0"></script>
-<script src="js/care-meal.js?v=0.28.0"></script>
-<script src="js/care-treatment.js?v=0.28.0"></script>
-<script src="js/care-play.js?v=0.28.0"></script>
-<script src="js/care.js?v=0.28.0"></script>
-<script src="js/encargos.js?v=0.28.0"></script>
-<script src="js/main.js?v=0.28.0"></script>
+<script src="js/config.js?v=0.29.0"></script>
+<script src="js/data.js?v=0.29.0"></script>
+<script src="js/native.js?v=0.29.0"></script>
+<script src="js/render-budget.js?v=0.29.0"></script>
+<script src="js/audio.js?v=0.29.0"></script>
+<script src="js/companion.js?v=0.29.0"></script>
+<script src="js/state.js?v=0.29.0"></script>
+<script src="js/care-state.js?v=0.29.0"></script>
+<script src="js/sprites.js?v=0.29.0"></script>
+<script src="js/poses.js?v=0.29.0"></script>
+<script src="js/locomotion.js?v=0.29.0"></script>
+<script src="js/movement.js?v=0.29.0"></script>
+<script src="js/vendor/gl-matrix-min.js?v=0.29.0"></script>
+<script src="js/animal-mesh.js?v=0.29.0"></script>
+<script src="js/mammals.js?v=0.29.0"></script>
+<script src="js/owl.js?v=0.29.0"></script>
+<script src="js/faces.js?v=0.29.0"></script>
+<script src="js/markings.js?v=0.29.0"></script>
+<script src="js/illustration.js?v=0.29.0"></script>
+<script src="js/wildlife.js?v=0.29.0"></script>
+<script src="js/terrain.js?v=0.29.0"></script>
+<script src="js/grass.js?v=0.29.0"></script>
+<script src="js/gpu-faces.js?v=0.29.0"></script>
+<script src="js/gpu-markings.js?v=0.29.0"></script>
+<script src="js/gpu-grass.js?v=0.29.0"></script>
+<script src="js/gpu-scene.js?v=0.29.0"></script>
+<script src="js/webgpu.js?v=0.29.0"></script>
+<script src="js/landmarks.js?v=0.29.0"></script>
+<script src="js/scenery.js?v=0.29.0"></script>
+<script src="js/wildflowers.js?v=0.29.0"></script>
+<script src="js/landscape.js?v=0.29.0"></script>
+<script src="js/habitat.js?v=0.29.0"></script>
+<script src="js/animation.js?v=0.29.0"></script>
+<script src="js/training.js?v=0.29.0"></script>
+<script src="js/reto-lince.js?v=0.29.0"></script>
+<script src="js/reto-buho.js?v=0.29.0"></script>
+<script src="js/reto-toro.js?v=0.29.0"></script>
+<script src="js/disciplinas.js?v=0.29.0"></script>
+<script src="js/circuito.js?v=0.29.0"></script>
+<script src="js/escuela.js?v=0.29.0"></script>
+<script src="js/engine.js?v=0.29.0"></script>
+<script src="js/battle.js?v=0.29.0"></script>
+<script src="js/vendor/socket.io.min.js?v=0.29.0"></script>
+<script src="js/online.js?v=0.29.0"></script>
+<script src="js/ideas.js?v=0.29.0"></script>
+<script src="js/ideas-lince.js?v=0.29.0"></script>
+<script src="js/ideas-buho.js?v=0.29.0"></script>
+<script src="js/ideas-toro.js?v=0.29.0"></script>
+<script src="js/papel-malla.js?v=0.29.0"></script>
+<script src="js/papel-lince.js?v=0.29.0"></script>
+<script src="js/papel-buho.js?v=0.29.0"></script>
+<script src="js/papel-toro.js?v=0.29.0"></script>
+<script src="js/papel.js?v=0.29.0"></script>
+<script src="js/papel-hogar.js?v=0.29.0"></script>
+<script src="js/materiales.js?v=0.29.0"></script>
+<script src="js/brizna.js?v=0.29.0"></script>
+<script src="js/brizna-lince.js?v=0.29.0"></script>
+<script src="js/brizna-buho.js?v=0.29.0"></script>
+<script src="js/brizna-toro.js?v=0.29.0"></script>
+<script src="js/brizna-atencion.js?v=0.29.0"></script>
+<script src="js/brizna-movimiento.js?v=0.29.0"></script>
+<script src="js/brizna-juego.js?v=0.29.0"></script>
+<script src="js/estudio.js?v=0.29.0"></script>
+<script src="js/album.js?v=0.29.0"></script>
+<script src="js/care-animal.js?v=0.29.0"></script>
+<script src="js/care-art.js?v=0.29.0"></script>
+<script src="js/care-contact.js?v=0.29.0"></script>
+<script src="js/care-meal.js?v=0.29.0"></script>
+<script src="js/care-treatment.js?v=0.29.0"></script>
+<script src="js/care-play.js?v=0.29.0"></script>
+<script src="js/care.js?v=0.29.0"></script>
+<script src="js/encargos.js?v=0.29.0"></script>
+<script src="js/main.js?v=0.29.0"></script>
 </body>
 </html>

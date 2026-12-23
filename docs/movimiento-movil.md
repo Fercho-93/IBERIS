@@ -68,13 +68,13 @@ Cada criatura nace con su propia distribución de Fuerza, Agilidad, Mente y Defe
 
 | Especie | Reto propio | Qué se practica | Efecto |
 |---|---|---|---|
-| Lince | Rastro fugaz | Distinguir y tocar doce huellas entre hojas y otras pisadas, cada vez con menos tiempo | Agilidad para Zarpazo veloz |
-| Búho | Constelaciones | Reconstruir de memoria dibujos de dos a cinco estrellas, en cualquier orden | Mente para Ulular hipnótico |
+| Lince | Rastro fugaz | Seguir el rumbo en doce cruces de huellas, con reloj opcional | Agilidad para Zarpazo veloz |
+| Búho | Constelaciones | Recordar, reflejar y girar figuras de dos a cinco estrellas | Mente para Ulular hipnótico |
 | Toro | Empuje | Soltar un tronco con el impulso justo para que ruede hasta la meta | Fuerza para Embestida |
 
-En Empuje, el tronco acelera mientras se empuja y frena con la misma intensidad al soltar. Con una meta a ocho metros hay que soltar al llegar a cuatro. La opción **Por toques** permite ajustar esos cuatro metros con los botones y se activa inicialmente al reducir el movimiento.
+En Empuje, el tronco rueda con distinta fricción sobre tierra, hierba, arena y arcilla. La cuña permite frenar antes de llegar al límite. La opción **Por toques** permite ajustar el impulso. La [guía del circuito](circuito.md) explica las cuatro disciplinas comunes y cómo se usan sus atributos en la arena.
 
-Cada reto entrega una puntuación de 0 a 1. Al alcanzar el 30 %, el 60 % o el 90 % se ganan respectivamente 1, 2 o 3 puntos. Se suman de 5 a 20 XP y se mantiene el punto de especialidad por subida de nivel. La sesión terminada consume 6 de comida y 10, 11 o 12 de energía según el vínculo. Salir antes del resultado no cobra ni premia la sesión.
+Cada reto entrega una puntuación de 0 a 1. En ensayo se muestra sobre 100 y se omiten las recompensas. En entrenamiento, al alcanzar el 30 %, el 60 % o el 90 % se ganan respectivamente 1, 2 o 3 puntos. Se suman de 5 a 20 XP y se mantiene el punto de especialidad por subida de nivel. La sesión terminada consume 6 de comida y 10, 11 o 12 de energía según el vínculo. Salir antes del resultado no cobra ni premia la sesión.
 
 Para una especie nueva, definir su base y especial en `IB.SPECIES`, registrar su juego en `IB.retos[especie]` y cargarlo antes de la interfaz. El juego debe entregar una puntuación, un texto de resultado y una función de limpieza. La aplicación centraliza las recompensas en `IB.train`. Mientras no haya reto propio, siguen disponibles los cuatro comunes.
 

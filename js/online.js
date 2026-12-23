@@ -16,8 +16,9 @@
   };
 
   // mode: 'queue' (rival aleatorio) | 'create' (sala privada) | 'join' (unirse con código)
-  // onEnd(victoria, rival) se llama al terminar el combate.
-  IB.onlineBattle = (box, creature, mode, code, onEnd) => {
+  // settle confirma el resultado del servidor. onEnd presenta el informe
+  // tras la animación, solo si la persona sigue en la arena.
+  IB.onlineBattle = (box, creature, mode, code, onEnd, settle) => {
     const lobby = (html) => { box.innerHTML = `<div class="lobby">${html}</div>`; };
     if (!window.io) { lobby('<h2>Sin conexión</h2><p>No se ha podido cargar el módulo de red.</p>'); return null; }
 
@@ -68,13 +69,19 @@
       countdown();
       ui.setButtons(!chosen && Date.now() < deadline, cd);
     }
+    let receipt, resolved=false;
+    function confirm(win) {
+      if (resolved) return;
+      resolved=true;
+      receipt=settle?.(win,rival);
+    }
     async function finish(win, msg) {
       if (ended || closed) return;
       ended = true;
       lock();
       if (ui) await ui.finish(win, msg);
       socket.disconnect();
-      if (!closed) onEnd(win, rival);
+      if (!closed) onEnd(win, rival, receipt);
     }
 
     lobby('<h2>Combate online</h2><p class="mg-status">Conectando…</p><div class="spinner"></div>');
@@ -117,7 +124,8 @@
     socket.on('opponentBack', () => { if (ui) ui.log('El rival ha vuelto.'); });
 
     socket.on('round', (r) => {
-      if (!ui || closed || ended) return;
+      if (!ui || closed || ended || resolved) return;
+      if (r.over) confirm(r.winner===me);
       const id = lock(), until = Date.now() + r.timeLimit * 1000;
       // Los resultados se muestran en orden. Una desconexión u otro
       // turno invalidan cualquier acción anticipada del turno anterior.
@@ -148,13 +156,15 @@
       });
     });
     socket.on('rejoinFailed', () => {
-      if (ended || closed || !ui) return;
+      if (ended || closed || !ui || resolved) return;
+      confirm(false);
       lock();
       playing = playing.then(() => finish(false, 'El combate terminó mientras estabas desconectado.'));
     });
 
     socket.on('opponentLeft', ({ reason } = {}) => {
-      if (!ui || ended || closed) return;
+      if (!ui || ended || closed || resolved) return;
+      confirm(true);
       lock();
       playing = playing.then(() => {
         if (closed || ended) return;

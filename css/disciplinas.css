@@ -1,0 +1,156 @@
+/* Campo de entrenamiento. El mapa mantiene idéntica proyección al rotar. */
+.overlay:has(.drill) { padding:0; background:#0b211fe8 }
+.overlay-panel:has(.drill) {
+  padding:0; width:100%; max-width:540px; background:#102624; border-radius:0;
+}
+.overlay-panel:has(.drill) .close {
+  right:calc(10px + var(--safe-right)); top:calc(10px + var(--safe-top));
+  width:44px; height:44px; background:#112926c7; color:#fff9e8; border:1px solid #fff9e866;
+  border-radius:50%; font-size:17px;
+}
+.drill {
+  --gold:#f2cb8a; --bright:#fcf4da; --mint:#acddc0; --edge:#c9dcc440;
+  display:grid; height:100vh; height:100dvh;
+  min-height:calc(492px + var(--safe-top) + var(--safe-bottom));
+  grid-template-rows:minmax(0,1fr) min(89vw,51dvh,478px) auto; grid-template-columns:minmax(0,1fr);
+  color:var(--bright); background:#102624; text-align:left; overflow:hidden;
+}
+.drill header {
+  display:flex; position:relative; isolation:isolate; justify-content:space-between; align-items:center;
+  padding:var(--safe-top) 0 0 5%; background:var(--drill-scene) center 39% / cover; overflow:hidden;
+}
+.drill header::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(90deg,#0d292af7, #0d292acc 26%,transparent 80%),linear-gradient(0deg,#102624, transparent 20%);
+}
+.drill header > div { max-width:60%; z-index:1; text-shadow:0 1px 5px #081c17 }
+.drill header small,.drill-info {
+  font-size:14px; font-weight:700; color:var(--gold); text-transform:uppercase; letter-spacing:.09em;
+}
+.drill header h2 { font:800 clamp(25px,8vw,40px)/1 var(--display); text-align:left; margin:4px 0; text-wrap:balance }
+.drill header canvas {
+  position:absolute; bottom:0; right:4%; width:47%; height:calc(100% - var(--safe-top));
+  object-fit:contain; object-position:50% 100%; pointer-events:none;
+}
+.drill-stage {
+  display:grid; place-items:center; min-height:0; min-width:0; container-type:size;
+  background:radial-gradient(ellipse at center,#3e6965, #13302d 84%);
+}
+.drill-board {
+  width:min(100cqw,112.5cqh); aspect-ratio:9/8; isolation:isolate; position:relative;
+  border-radius:18px; touch-action:none; overflow:hidden;
+}
+.drill-board > svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.drill-board button {
+  position:absolute; transform:translate(-50%,-50%); touch-action:none; border:0;
+  background:none; padding:0; display:grid; place-items:center; border-radius:50%;
+}
+.drill button:focus-visible { outline:3px solid #f5d894; outline-offset:0 }
+.drill-board button svg { width:100%; height:100% }
+.drill footer { padding:14px 5% calc(18px + var(--safe-bottom)) }
+.drill-info { display:flex; justify-content:space-between; line-height:1.2; gap:5px }
+.drill-info span { color:var(--mint); letter-spacing:.05em }
+.drill-meter { overflow:hidden; background:var(--edge); border-radius:3px; margin:9px 0 11px }
+.drill-meter i { height:3px; display:block; background:var(--gold); transform-origin:left }
+.drill footer p { font-size:18px; line-height:1.16; min-height:3.48em; margin:0 0 9px; text-wrap:pretty }
+.drill-controls { display:flex; gap:7px; align-items:center; flex-wrap:wrap }
+.drill-controls button {
+  color:var(--bright); border:1px solid var(--edge); border-radius:11px; background:#27453f;
+  min-height:48px; font-size:17px; font-weight:700; padding:6px; flex:1;
+}
+.drill-controls :is([data-control="cross"],[data-control="test"],[data-control="shoot"],[aria-pressed=true]) {
+  background:var(--gold); color:#172f2b;
+}
+.drill-controls button:active { background:#98bea2; color:#0d2720 }
+.drill-controls button.drill-mode {
+  flex:1 0 100%; min-height:44px; padding:0; font-size:16px; background:#26463e; border-color:#84b09a; color:#ffe4ad;
+}
+.drill-controls button.drill-mode[aria-pressed=true] { border-color:var(--mint); background:var(--mint); color:#122e24 }
+.drill-controls button.drill-mode:disabled { opacity:.74 }
+.drill-controls [data-control="shoot"] { flex-grow:1.9 }
+.drill-controls :is([data-control=up],[data-control=down],[data-control=left],[data-control=right]) {
+  font:700 23px/1 system-ui;
+}
+.drill[data-drill="memoria"] .drill-board,.drill[data-drill="fuerza"] .drill-board {
+  background:repeating-radial-gradient(ellipse 75% 13% at 12% 0,#73c2be20,transparent 11% 22%),
+    linear-gradient(#548a7e,#245e62 46%,#103039);
+}
+.drill[data-drill="memoria"] .drill-board button { width:19.8%; aspect-ratio:1 }
+.drill-board button b {
+  position:absolute; color:#fff1b7; background:#17342f; font:800 clamp(17px,5vw,25px)/1 var(--display);
+  border-radius:50%; display:grid; place-items:center; width:60%; height:60%; z-index:1;
+}
+.drill-board button b:empty { display:none }
+.drill-board button:is(.passed,.current) b { border:2px solid #f6d79a }
+.drill-board button.current b { background:var(--gold); color:#173430 }
+.drill-board button.error::before { content:"×"; position:absolute; color:#ffd2b6; font-size:32px; z-index:1 }
+.drill[data-drill="logica"] .drill-board {
+  color:#efd3a1;
+  background:repeating-radial-gradient(ellipse at 115% 96%,#648c662e 1px 2px,transparent 3px 14px),
+    radial-gradient(ellipse at top left,#447266, #254638 57%, #173d36);
+}
+.drill[data-drill="logica"] .drill-board button { width:17%; aspect-ratio:1; color:#d5dec5 }
+.drill[data-drill="logica"] button[aria-pressed=false] svg path { display:none }
+.drill[data-drill="logica"] .drill-board button[aria-pressed=true] { color:#ffcb77 }
+.drill-board [data-line].open { color:#ffa789; stroke-dasharray:6 9 }
+.drill-board [data-line].blocked { color:#acf5c3 }
+.drill[data-drill="precision"] .drill-board { background:var(--drill-scene) center 60% / cover; overflow:hidden }
+.drill-splash ellipse { transform-origin:center; transform-box:fill-box }
+@media (prefers-reduced-motion:no-preference) {
+  .drill-board.in-mist::after {
+    content:""; position:absolute; inset:0; pointer-events:none; opacity:0;
+    background:linear-gradient(100deg, transparent, #edf5e49c, transparent);
+    animation:fog-cross .6s ease-out;
+  }
+  @keyframes fog-cross {
+    0% { opacity:0; transform:translateX(-70%) }
+    40% { opacity:1 }
+    100% { opacity:0; transform:translateX(70%) }
+  }
+  .drill-splash ellipse { animation:drill-ripple .85s ease-out both }
+  @keyframes drill-ripple {
+    from { transform:scale(.3); opacity:1 }
+    to { transform:scale(2.2); opacity:0 }
+  }
+}
+@media (orientation:portrait) {
+  .drill[data-drill="precision"]::before {
+    content:""; grid-area:1/1/3/2; background:var(--drill-scene) center 48% / cover;
+  }
+  .drill[data-drill="precision"] header { grid-area:1/1; background:none }
+  .drill[data-drill="precision"] header::before { background:radial-gradient(ellipse 82% 50% at 0% 50%,#071d23f0,transparent 100%) }
+  .drill[data-drill="precision"] .drill-stage { grid-area:2/1; background:none }
+  .drill[data-drill="precision"] .drill-board { background:none }
+}
+.drill-board canvas { width:39%; position:absolute; bottom:11%; transform:translateX(-50%); pointer-events:none }
+.drill-board[data-gate]::after {
+  content:""; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 32px 5px #c2f599cc; pointer-events:none;
+}
+.drill-board[data-gate=miss]::after { box-shadow:inset 0 0 32px 5px #ff8e62 }
+@media (max-height:740px), (max-width:359px) {
+  .drill { grid-template-rows:minmax(0,1fr) min(89vw,46dvh) auto }
+  .drill footer { padding:8px 4% calc(8px + var(--safe-bottom)) }
+  .drill footer p { font-size:16px; margin-bottom:6px }
+  .drill-info, .drill header small { font-size:13px }
+  .drill header h2 { font-size:27px }
+  .drill-meter { margin:6px 0 7px }
+  .drill-controls { gap:4px }
+  .drill-controls button { min-height:44px; font-size:15px; padding:4px }
+}
+@media(min-width:540px) and (orientation:landscape) {
+  .overlay-panel:has(.drill) { max-width:980px }
+  .drill {
+    padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    grid-template-columns:52% 48%; grid-template-rows:minmax(0,1fr) auto; min-height:308px;
+  }
+  .drill-stage { grid-area:1/1/3/2 }
+  .drill header { padding:3px 0 0 12px }
+  .drill header canvas { right:10%; height:100%; width:40% }
+  .drill footer { padding:6px 12px 8px }
+  .drill header h2 { font-size:23px }
+  .drill header small,.drill-info { font-size:12px; letter-spacing:.06em }
+  .drill-controls button { font-size:15px; padding:4px }
+  .drill-controls [data-control="shoot"] { flex:1.9; padding:3px }
+  .drill footer p { font-size:16px; min-height:3.48em }
+  .drill-controls { gap:3px }
+}

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const IB = { ...require('../js/data') };
-for (const name of ['companion', 'state', 'training', 'reto-lince', 'reto-buho', 'reto-toro']) {
+for (const name of ['companion', 'state', 'training', 'disciplinas', 'reto-lince', 'reto-buho', 'reto-toro']) {
   vm.runInNewContext(fs.readFileSync(require.resolve('../js/' + name), 'utf8'), { IB });
 }
 

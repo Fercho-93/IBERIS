@@ -1,0 +1,143 @@
+/* El claro sigue visible detrás de cada reto. El tablero conserva el mismo
+   tamaño en todas las fases para poder seguir los cambios con el pulgar. */
+.overlay:has(.especialidad) { padding:0; background:#0a1819db }
+.overlay-panel:has(.especialidad) {
+  padding:0; max-width:540px; border-radius:0; background:#102625; color:#f8f2de;
+}
+.overlay-panel:has(.especialidad) .close {
+  right:calc(10px + var(--safe-right)); top:calc(10px + var(--safe-top));
+  width:44px; height:44px; color:#fff9e8; background:#0e231faa;
+  border:1px solid #fff9e861; font-size:17px;
+}
+.especialidad {
+  --pale:#f9f4e3; --brass:#efc888; --seam:#b7c8b73b; --field:url(../img/valle-monte.webp);
+  --air:clamp(6px,1.7dvh,16px);
+  display:flex; flex-direction:column; gap:var(--air); align-items:stretch;
+  padding:calc(var(--safe-top) + 14px) calc(var(--safe-right) + 20px)
+    calc(var(--safe-bottom) + 20px) calc(var(--safe-left) + 20px);
+  height:100vh; height:100dvh;
+  min-height:calc(505px + var(--safe-top) + var(--safe-bottom));
+  background:linear-gradient(180deg,#0b2423db,#09231eb0 36%,#102625de 65%,#102625 81%),var(--field) 50% 50% / cover;
+  color:var(--pale); font-size:17px; line-height:1.2;
+}
+.especialidad.astros { --field:url(../img/valle-bosque.webp) }
+.especialidad.carga { --field:url(../img/valle-dehesa.webp) }
+.especialidad header {
+  display:flex; flex-direction:column; justify-content:center;
+  min-height:clamp(68px,13dvh,130px); padding:0 40px 0 clamp(65px,18vw,82px);
+  position:relative;
+}
+.especialidad header::before {
+  content:''; position:absolute; inset:0 auto 0 -12px; width:clamp(82px,22vw,98px);
+  background:url(../img/brizna-lince.webp) center / contain no-repeat;
+}
+.astros header::before { background-image:url(../img/brizna-buho.webp) }
+.carga header::before { background-image:url(../img/brizna-toro.webp) }
+.rastreo header:has([data-brujula]:not(:empty))::before { visibility:hidden }
+.rastreo [data-brujula] {
+  position:absolute; inset:0 auto 0 -7px; display:flex; align-items:center;
+  width:clamp(62px,17vw,80px);
+}
+.rastreo [data-brujula] svg { width:100%; max-height:100% }
+.especialidad header span {
+  color:var(--brass); font-size:13px; font-weight:800;
+  letter-spacing:.08em; text-transform:uppercase;
+}
+.especialidad header h2 {
+  margin:2px 0 0; text-align:left; font-size:clamp(24px,7vw,34px); line-height:1.08;
+}
+.especialidad .mg-info {
+  font-size:17px; line-height:1.25; text-align:left; color:var(--pale);
+  margin:0; min-height:3.75em; text-wrap:pretty;
+}
+.especialidad .mg-status {
+  min-height:1.4em; margin:0; padding-top:var(--air); color:var(--brass);
+  font-size:17px; font-weight:700; font-variant-numeric:tabular-nums;
+  border-top:1px solid var(--seam);
+}
+.especialidad .prueba {
+  min-height:0; display:flex; flex:1; align-items:center;
+  justify-content:center; flex-direction:column; container-type:size;
+}
+.especialidad .reto-tablero {
+  width:min(100%,100cqh,414px); max-width:100%;
+  aspect-ratio:1; grid-template-rows:repeat(3,minmax(0,1fr));
+  border-radius:18px; box-shadow:0 0 0 1px #e6d7a58c,0 6px 12px #0f201d52;
+  gap:1px; background:#485e5d;
+}
+.especialidad .reto-casilla {
+  min-height:0; width:100%; height:100%; touch-action:none;
+}
+.especialidad .reto-casilla:focus-visible { outline:3px solid #f5af59; outline-offset:-4px }
+.rastreo .reto-tablero {
+  width:min(100%,calc(100cqh - 18px),414px); background:#ae905d;
+}
+.rastreo .reto-casilla {
+  background:radial-gradient(ellipse at 60% 48%,#f6dfb4,#e8cd9d 82%,#ddba83);
+}
+.rastreo .timer {
+  margin:0 0 12px; width:min(100%,calc(100cqh - 18px),414px);
+  height:5px; background:#ced3a829;
+}
+.rastreo .timer .fill { background:var(--brass) }
+.astros .reto-casilla { background:#263e51 }
+.astros .reto-casilla[data-sonando] { filter:brightness(1.48); outline:3px solid var(--brass); outline-offset:-4px }
+.astros .reto-casilla[aria-pressed=true] { outline:2px solid #ffe4a980; outline-offset:-3px }
+.especialidad :is(.switcher,.mandos-astro,.mandos-empuje) {
+  display:flex; align-items:center; gap:8px;
+}
+.especialidad :is(.btn,.sin-reloj,.switcher button,[data-eco],[data-cuna]) {
+  color:var(--pale); background:#223f3b; border:1px solid var(--seam);
+  font-weight:700; font-size:17px; padding:6px 10px; min-height:46px;
+  line-height:1.1; border-radius:12px;
+}
+.especialidad .btn.big {
+  background:var(--brass); color:#172f2b; font-size:18px; flex:1;
+  box-shadow:none; padding:10px 6px; border:0;
+}
+.especialidad .btn.big:active { background:#f7d9a6 }
+.especialidad button[aria-pressed=true]:not(.reto-casilla) { border-color:#eed6a663; color:var(--brass) }
+.especialidad .switcher { padding:0; background:none }
+.especialidad .switcher button { background:none; color:#c7d3c3 }
+.especialidad .switcher button[aria-pressed=true] { background:#32514b; box-shadow:none }
+.especialidad [data-eco] { min-width:35%; color:var(--brass) }
+.carga .mg-status { width:100%; padding:0; border-top:none }
+.carga .prueba { gap:var(--air) }
+.carga .prueba svg {
+  width:min(100%,calc((100cqh - 6em) * 2.722)); height:auto; flex-shrink:0;
+  background:#ccba79 var(--field) 50% 40% / cover; box-shadow:0 0 0 1px #f7d09373;
+}
+.carga [data-pista] { margin:0; min-height:3.6em; color:#efecd9; text-align:center; text-wrap:balance }
+.carga [data-cuna]:enabled { color:var(--brass) }
+@media (max-width:354px), (max-height:650px) {
+  .especialidad { --air:8px; padding-inline:calc(14px + var(--safe-left)) calc(14px + var(--safe-right)); padding-block:calc(var(--safe-top) + 8px) calc(var(--safe-bottom) + 10px); }
+  .especialidad header { min-height:58px; padding-left:56px }
+  .especialidad header::before { width:74px }
+  .especialidad header span { font-size:11px; letter-spacing:.045em }
+  .especialidad header h2 { font-size:23px }
+  .especialidad :is(.mg-info,.mg-status,[data-pista],.switcher button,.sin-reloj,[data-eco],[data-cuna],.btn.big) { font-size:16px }
+}
+@media (orientation:landscape) and (max-height:540px) {
+  .overlay-panel:has(.especialidad) { max-width:1024px }
+  .especialidad {
+    display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    gap:6px 20px; align-items:center; align-content:center; min-height:calc(286px + var(--safe-top) + var(--safe-bottom));
+  }
+  .especialidad .prueba {
+    grid-area:1/1/5; align-self:stretch;
+    height:calc(100dvh - 26px - var(--safe-top) - var(--safe-bottom));
+  }
+  .especialidad.carga .prueba { grid-row-end:6 }
+  .especialidad :is(.mg-status,.mg-info) { min-height:0; padding-top:0; border:0 }
+  .especialidad :is(header,.mg-info,.mg-status,.switcher,.mandos-empuje,.mandos-astro,.sin-reloj,[data-cuna]) { grid-column:2 }
+  .especialidad header { align-self:center; min-height:48px; padding-left:46px }
+  .especialidad header::before { width:56px }
+  .rastreo [data-brujula] { width:54px }
+  .especialidad header h2 { font-size:21px }
+  .especialidad :is(.mg-info,.mg-status,[data-pista],.switcher button,.sin-reloj,[data-eco],[data-cuna],.btn.big) { font-size:15px }
+  .especialidad :is(.btn,.sin-reloj,.switcher button,[data-eco],[data-cuna]) { min-height:44px; padding:5px 8px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .astros .reto-casilla[aria-pressed=true] path:last-child,.rastreo .reto-casilla[aria-disabled=true] svg > circle:last-of-type { animation:eco-estrella .26s ease-out }
+  @keyframes eco-estrella { from{opacity:.42} to{opacity:1} }
+}

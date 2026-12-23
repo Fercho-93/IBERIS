@@ -1,0 +1,181 @@
+/* El campo deja paso a un menú de pantalla completa. El animal de la
+   portada queda fuera de vista y detiene su renderizado con el observador. */
+#screen-game.in-school { display:flex; background:#0f2423; padding-inline:var(--safe-left) var(--safe-right) }
+.in-school>.hero { display:none }
+#screen-game.in-school main {
+  flex:1 1 0; min-height:0; max-height:none; border-radius:0;
+  background:radial-gradient(ellipse at 30% 0%,#25433d 0%,transparent 55%),#102625;
+  color:#fcf1da; padding:calc(var(--safe-top) + 15px) 16px 14px;
+}
+#screen-game.in-school nav:has([hidden]) {grid-template-columns:1fr 1fr}
+#screen-game.in-school nav [hidden],#network[hidden] {display:none}
+#playtest:not([hidden]),.school-heading,.supply,.circuit-head,.drill-type,.route-goal,#kit,.drill-score {
+  display:flex; align-items:center;
+}
+#playtest:not([hidden]) {gap:6px; justify-content:space-between; margin-bottom:11px; font-size:14px; border-bottom:1px solid #fff3cc33; padding-bottom:6px}
+#playtest a {color:#ffd69a; display:flex; align-items:center; min-height:44px}
+.school,.school-result { --gold:#f3cb8b; --paper:#fcf3dc; --soft:#c7d7c9; --edge:#adc6b741; color:var(--paper); line-height:1.16 }
+.school {max-width:510px; margin:auto}
+.school-heading {justify-content:space-between; gap:5px; margin-bottom:14px}
+.school-heading>div {min-width:0}
+.school-heading {flex-wrap:wrap}
+.school .school-name,.school .drill-type,.rival-inset small,.school-result header small {
+  display:flex; gap:5px; align-items:center; color:var(--gold); font-weight:800;
+  font-size:13px; letter-spacing:.09em; text-transform:uppercase; overflow-wrap:anywhere
+}
+.school h2,.school-result h2,.rival-inset h3 {text-align:left; color:inherit; font:800 34px/1.05 var(--display); margin:3px 0 0; letter-spacing:-.02em}
+.school .supply {flex:none; color:var(--gold); gap:3px; font-weight:700; font-size:21px}
+.supply .icon {width:21px; height:21px}
+.supply span {color:var(--soft); font-size:14px; font-weight:500; margin:4px 0 0}
+#stats {display:grid; grid-template-columns:repeat(4,1fr); margin:0 0 14px; text-align:center}
+#stats>div+div {border-left:1px solid var(--edge)}
+#stats span {display:flex; align-items:center; justify-content:center; gap:6px; font-size:22px; font-weight:800; margin-bottom:1px}
+#stats .icon {color:var(--gold); width:21px; height:21px}
+#stats b {font-size:15px}
+#stats small {display:block; font-size:14px; color:var(--soft)}
+.school button,.school-result button,.school select,#playtest select {
+  font:700 17px/1.1 'Alegreya Sans',sans-serif; background:#26463f; color:inherit;
+  border:1px solid var(--edge,#ffffff33); border-radius:11px; padding:8px; min-height:46px; touch-action:manipulation
+}
+.school select, #playtest select {
+  appearance:none; -webkit-appearance:none; padding:6px 31px 6px 12px; color:#fff1d2;
+  background:#24443e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23f3cb8b' stroke-width='2' fill='none'/%3E%3C/svg%3E") right 11px center / 12px 8px no-repeat;
+}
+#playtest select {font-size:16px; max-width:42%}
+.school .school-main,.school-result .school-main,.school .school-modes button[aria-pressed=true] {
+  background:var(--gold); color:#102626;
+}
+.school-modes,.duel-actions,.school-result footer {display:grid; grid-template-columns:repeat(2,1fr); gap:8px}
+.school-modes {background:#0d2222; border-radius:13px; padding:3px; gap:3px; border:1px solid var(--edge)}
+.school-modes button {min-height:44px; border:0; background:transparent}
+.school #training-tip,.school #record,.school .school-foot {
+  font-size:16px; font-weight:500; text-align:center; margin:9px 0 12px; color:var(--soft);
+}
+.school .school-foot {text-wrap:pretty; font-size:15px; margin:13px auto 0}
+#games {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
+#games .game-card {
+  --inked:linear-gradient(180deg,#0c2123ba,#0f2624af 32%,#0d2324fa 87%);
+  background:#173736 50% 49% / cover; border-radius:14px;
+  position:relative; isolation:isolate; display:flex; flex-direction:column; gap:6px;
+  align-items:flex-start; text-align:left; padding:14px 12px 12px; overflow:hidden;
+  min-height:clamp(146px,18dvh,184px); text-shadow:0 1px 5px #0e2424;
+}
+#games .drill-type .icon {width:18px;height:18px}
+#games .game-card strong {font:800 23px/1 var(--display); margin-top:3px; text-wrap:balance}
+.drill-desc {font-size:16px; font-weight:500; line-height:1.13; color:#f0f3e7; text-wrap:pretty}
+.drill-best {margin-top:auto; padding-top:5px; font-size:14px; color:var(--soft)}
+.drill-best.master {color:var(--gold)}
+.drill-best.master::before {content:'◆ ';font-size:12px}
+#games .native-drill {grid-column:1/-1; padding:16px 36% 16px 16px; border-color:#deb272ab; --inked:linear-gradient(98deg,#0a1e1ffe,#102520b5 49%,#11292417 92%); min-height:clamp(142px,19dvh,194px)}
+#games .native-drill strong {font-size:28px}
+.native-drill img {position:absolute; z-index:-1; right:-3%; bottom:-3%; width:44%; height:104%; object-fit:contain; filter:drop-shadow(0 5px 5px #16211688)}
+#games .game-card:active {border-color:var(--gold)}
+.circuit-head {justify-content:space-between; gap:12px; margin-bottom:12px}
+#seal-count {color:var(--gold); font-size:17px}
+#circuit-plate {
+  position:relative; isolation:isolate; border-radius:16px; border:1px solid #ecc8887a;
+  overflow:hidden; background-position:50% 55%; background-size:cover;
+}
+#circuit-plate::before,.school-result header::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(90deg,#0b201fef,#0b201fab 43%,#1027220d 80%),linear-gradient(0deg,#0d2525 1%,transparent 35%)
+}
+.rival-inset {position:relative; z-index:1; padding:19px 0 12px 17px; width:54%; min-height:clamp(181px,24dvh,264px); text-shadow:0 1px 6px #152524}
+.rival-inset h3 {font-size:42px}
+.rival-inset span {display:inline-block; margin:5px 0 9px; color:var(--gold); font-weight:800; font-size:17px}
+.rival-inset p {margin:0; text-wrap:pretty; font-size:16px}
+.rival-portrait {position:absolute; right:-4%; width:56%; bottom:22%; pointer-events:none}
+.rival-portrait .sprite {width:min(100%,29dvh); margin:auto}
+.route-goal {gap:8px; position:relative; margin:0; font-size:17px; font-weight:700; color:var(--paper); padding:12px 14px; background:#102422e0}
+.route-goal svg {color:var(--gold); width:22px}
+#challengers {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin-block:10px 13px}
+#challengers button {display:flex; align-items:center; gap:4px; padding:8px 4px; justify-content:center; background:#1b3634}
+#challengers img {width:36%; max-width:49px; aspect-ratio:1; object-fit:contain}
+#challengers button[aria-pressed=true] {border-color:var(--gold); color:var(--gold); background:#294640}
+#challengers small {display:block; color:var(--soft); font-weight:500; font-size:14px; margin-top:3px}
+#kit {flex-wrap:wrap; gap:7px; justify-content:space-between}
+#kit label {font-weight:700}
+#kit p {margin:0; font-size:15px; color:var(--soft); width:100%}
+#kit #learn-kit {background:transparent; color:var(--soft); font-size:16px; font-weight:500; text-align:left; padding:9px 13px; width:100%; display:flex; justify-content:space-between; align-items:center}
+#learn-kit b {font-size:24px; color:var(--gold)}
+.duel-actions {grid-template-columns:1.25fr 1fr; margin-top:14px}
+.duel-actions button {min-height:57px; font-size:19px}
+#btn-wild small {display:block; font-size:14px; font-weight:500; margin-top:3px}
+#network {border-top:1px solid var(--edge)}
+#network summary{color:var(--gold); padding-block:12px; font-weight:700; cursor:pointer}
+#network p {color:var(--soft); margin:0 0 12px}
+#network .btn {width:100%; margin:0 0 10px}
+#network .row {display:flex; gap:8px; align-items:stretch}
+#network .row input {flex:1 1 55%; min-width:0}
+#network .row button {flex:1; margin:0}
+.overlay-panel:has(.school-result) {padding:0; background:#142c2b; color:#fcf1da}
+.overlay-panel:has(.school-result) .close {background:#0b211fd4; border:1px solid #fff3; color:#fff5da; position:absolute; z-index:4; top:8px; right:8px; border-radius:50%}
+.school-result header {isolation:isolate; display:flex; position:relative; overflow:hidden; padding:24px 0 20px 19px; min-height:clamp(150px,26dvh,252px); align-items:flex-end; background-position:50% 65%; background-size:cover}
+.school-result header>div:last-child {width:62%; z-index:1; text-shadow:0 2px 6px #11211c}
+.school-result .result-animal {position:absolute; width:45%; bottom:10%; right:2%}
+.result-animal .sprite {width:min(100%,25dvh); margin:auto}
+.school-result .result-body {padding:15px 19px 18px}
+.school-result p {color:var(--soft); margin:7px 0; font-size:17px}
+.school-result .analysis-note {color:var(--paper); font-size:19px; margin-top:0; text-wrap:pretty}
+.drill-score {gap:16px; margin-bottom:13px}
+.drill-score span {font:800 30px/1 var(--display); color:var(--gold)}
+.drill-score small {font:500 17px 'Alegreya Sans',sans-serif; color:var(--soft)}
+.drill-score div {position:relative; height:7px; background:linear-gradient(to right,#f3cb8b var(--score),#39584e var(--score)); flex:1; border-radius:5px}
+.drill-score div i {position:absolute; top:-2px; bottom:-2px; width:2px; background:#102523; left:30%}
+.drill-score i:nth-child(2) {left:60%}
+.drill-score i:nth-child(3) {left:90%}
+.school-result footer {margin-top:16px}
+.school-result footer :first-child {grid-column:1/-1}
+.school-result #res-ok {background:transparent}
+.school-result #res-ok:nth-child(2) {grid-column:1/-1}
+@media (max-width:365px) {
+  #screen-game.in-school main {padding-inline:10px}
+  .school h2 {font-size:29px}
+  .school .supply span {display:none}
+  #games .game-card {padding:11px 9px}
+  #games .game-card strong {font-size:21px}
+  #games .native-drill {padding-right:34%}
+  #games .native-drill strong {font-size:24px}
+  .school .drill-type {font-size:12px; letter-spacing:.03em}
+  #stats small {font-size:12px}
+  #challengers img {display:none}
+  #kit #learn-kit {font-size:15px; padding:7px}
+  #playtest:not([hidden]) {font-size:13px}
+  #playtest select {max-width:39%; padding-inline:5px 19px; background-position:right 4px center}
+  .rival-inset {padding-left:12px}
+}
+@media (orientation:landscape) and (max-height:500px) {
+  .school {max-width:840px}
+  .in-school nav {padding-bottom:calc(var(--safe-bottom) + 2px)}
+  #screen-game.in-school main {padding-top:calc(var(--safe-top) + 7px)}
+  #tab-entrenar,#tab-combatir {display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); gap:8px 18px; align-content:start; align-items:center}
+  #games {grid-column:2; grid-row:1/7}
+  #games .game-card {padding:10px; min-height:112px}
+  #games .game-card strong {font-size:20px}
+  #games .native-drill {padding-right:34%}
+  #games .drill-desc {font-size:15px}
+  #tab-entrenar> :not(#games) {grid-column:1}
+  #tab-combatir {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .school h2 {font-size:26px}
+  .school .supply span {display:none}
+  #region {max-width:62%}
+  #tab-combatir .school-heading,.circuit-head,#circuit-plate {grid-column:1}
+  #circuit-plate {grid-row:3/6}
+  #challengers,#kit,.duel-actions,#record,#network {grid-column:2}
+  #challengers {grid-row:1}
+  #kit {grid-row:2}
+  .duel-actions {grid-row:3; align-self:start}
+  #tab-combatir #record {grid-row:4; margin:0}
+  #network {grid-row:5}
+  #challengers,.school-heading,.circuit-head {margin:0}
+  .rival-portrait .sprite {width:100%}
+  #stats small {display:none}
+  #challengers img {display:none}
+  .overlay-panel:has(.school-result) {max-width:825px}
+  .school-result {display:grid; grid-template-columns:35% 65%}
+  .school-result .result-animal {bottom:auto; top:4%; right:14%; width:72%}
+  .result-animal .sprite {width:min(100%,45dvh)}
+  .school-result .result-body {padding:16px 18px}
+  .school-result header>div:last-child {width:100%}
+  .school-result .analysis-note {padding-right:44px}
+}

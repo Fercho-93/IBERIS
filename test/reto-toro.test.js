@@ -57,7 +57,8 @@ function partida(reducido = false) {
   const meta = () => Number(estado.textContent.match(/Meta a (\d+) m/)[1]);
   const posicion = () => Number(nodos['[data-tronco]'].transform.match(/translate\(([\d.]+)/)[1]);
   const tocar = cual => nodos[`[data-${cual}]`].emitir('click');
-  return { boton, estado, puntero, pasar, pendientes, meta, posicion, tocar, cerrar, resultados, window, document };
+  return { boton, estado, puntero, pasar, pendientes, meta, posicion, tocar, cerrar, resultados, window, document,
+    pista:nodos['[data-pista]'], cuna:nodos['[data-cuna]'] };
 }
 
 test('Empuje conserva los otros retos y registra solo la especialidad del toro', () => {
@@ -97,11 +98,13 @@ test('el toro acelera el tronco y al soltarlo este sigue rodando y pierde veloci
 });
 
 test('espacio e Intro permiten cuatro metas distintas y un único resultado perfecto', () => {
-  const { boton, pasar, meta, resultados, pendientes, cerrar } = partida();
+  const { boton, pasar, meta, resultados, pendientes, cerrar, pista } = partida();
   const metas = new Set();
   for (const key of [' ', 'Enter', 'Enter', ' ']) {
     metas.add(meta());
-    const ms = 1000 * Math.sqrt(meta() / 4);
+    const [suelo,extra]=[['Tierra',1],['Arcilla lisa',1.25],['Arena',.5],['Hierba',.75]][metas.size-1];
+    assert.ok(pista.textContent.startsWith(suelo));
+    const ms = 1000 * Math.sqrt(meta() / (2*(1+extra)));
     boton.emitir('keydown', { key });
     pasar(ms / 2);
     boton.emitir('keydown', { key, repeat: true });
@@ -152,9 +155,42 @@ test('con movimiento reducido se puede ajustar y puntuar sin animación', () => 
     assert.equal(pendientes.size, 1);
     pasar(1500);
   }
-  // El primer empuje se quedó a dos metros. Los demás se pasaron de largo.
-  assert.ok(resultados[0][0] > 0 && resultados[0][0] < 0.25);
+  // El primer empuje se quedó a dos metros. El último se pasó por dos
+  // al rodar seis metros sobre la hierba tras empujar ocho.
+  assert.equal(resultados[0][0],.35);
   assert.equal(resultados.length, 1);
+});
+
+test('colocar la cuña a mitad de rodada conserva la posición y reduce el recorrido restante a un tercio',()=>{
+  const p=partida();
+  const x=p.posicion();
+  p.puntero('pointerdown');
+  p.pasar(1000);
+  p.puntero('pointerup');
+  p.pasar(500);
+  assert.equal(p.posicion()-x,3.5*16);
+  p.tocar('cuna');
+  p.pasar(0);
+  assert.equal(p.posicion()-x,3.5*16);
+  assert.ok(p.cuna.disabled);
+  p.tocar('cuna');
+  p.pasar(200);
+  assert.ok(Math.abs((p.posicion()-x)/16-(3.5+.5/3))<1e-8);
+  assert.match(p.estado.textContent,/Entre las banderas/);
+  p.cerrar();
+});
+
+test('la cuña anticipada funciona sin depender del tiempo y se retira al cambiar de terreno',()=>{
+  const p=partida(true);
+  const x=p.posicion();
+  p.tocar('cuna');
+  assert.equal(p.cuna['aria-pressed'],'true');
+  p.boton.emitir('click');
+  assert.equal(p.posicion()-x,4*16);
+  p.pasar(1500);
+  assert.equal(p.cuna['aria-pressed'],'false');
+  assert.match(p.pista.textContent,/Arcilla/);
+  p.cerrar();
 });
 
 test('perder la captura o el foco, salir y cancelar conservan la ronda', () => {

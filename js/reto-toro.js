@@ -1,30 +1,22 @@
 // IBERIS — Empuje, entrenamiento de fuerza del toro.
 (function () {
-  const rondas = 4, escala = 16, salida = 110, radio = 19, margen = 20 / escala;
+  const rondas = 4, salida = 110, radio = 19, margen = 1.25;
   const medida = m => (Math.round(m * 10) / 10).toString().replace('.', ',') + ' m';
 
   const dehesa = `<svg viewBox="0 0 392 144" width="100%" aria-hidden="true" focusable="false"
       style="display:block;border-radius:14px" stroke-linejoin="round" stroke-linecap="round">
-    <path fill="#fbe8bc" d="M0 0h392v144H0z"/>
-    <circle cx="293" cy="36" r="23" fill="#fffbdf"/>
-    <path fill="#fff5d8" d="M32 29q4-8 16-6 7-16 28-5 14-1 19 11zm138-11q6-7 14-5 15-12 30 5z"/>
-    <path fill="none" stroke="#997256" stroke-width="2" d="M119 26q6-1 9 4 2-6 8-7m8 12q5-1 7 3 2-5 7-6"/>
-    <path fill="#bdc29b" d="M0 57Q45 21 117 54C190 83 217 20 279 46S359 30 392 28v72H0Z"/>
-    <path fill="#93a96e" d="M0 50C81 71 142 30 216 60S312 41 392 57v47H0Z"/>
-    <path fill="#d9c170" d="M0 66Q85 79 181 64T392 74v70H0Z"/>
-    ${[[34, 73, .9], [224, 67, .5], [351, 78, 1.15]].map(([x, y, s]) => `
-      <g transform="translate(${x} ${y}) scale(${s})">
-        <ellipse rx="25" ry="3" fill="#bba655"/>
-        <path fill="#705038" d="M-5 0Q1-12-14-23L-1-17 1-27 4-17 17-25Q-1-9 5 0Z"/>
-        <path fill="#4a693e" d="M-25-18Q-35-23-23-30Q-21-38-12-36Q0-47 10-37Q21-39 24-31Q36-24 23-19Q19-14 8-18Q-1-11-9-18Q-18-14-25-18Z"/>
-        <path fill="#71894c" d="M-28-24Q-27-35-15-34Q-3-47 10-37Q23-39 24-30L13-31Q8-25 1-30Q-4-24-12-28Z"/>
-      </g>`).join('')}
-    <path fill="#ecce89" d="M0 87Q68 77 179 82T392 85v46H0Z"/>
-    <path fill="#cfa465" d="M0 105q101-6 193 0t199-3v20Q188 126 0 120Z"/>
-    <path fill="none" stroke="#f9dda0" stroke-width="3" d="M14 114h84m20-5h28m-2 7h30m84-4h39m21 3h54"/>
-    <path fill="#90a353" d="M0 126Q82 135 137 130T276 131T392 123v21H0Z"/>
+    <defs>
+      <linearGradient id="luz-dehesa" x2="0" y2="1">
+        <stop stop-color="#f8d58a" stop-opacity=".04"/><stop offset="1" stop-color="#462619" stop-opacity=".24"/>
+      </linearGradient>
+    </defs>
+    <path fill="url(#luz-dehesa)" d="M0 0h392v144H0z"/>
+    <path fill="#654734" d="M0 94Q68 86 180 89T392 93v37Q295 128 117 132T0 128Z"/>
+    <path data-piso fill="#cfa465" d="M0 95Q68 87 180 90T392 94v35Q295 124 117 129T0 125Z"/>
+    <path fill="none" stroke="#fff4cc" stroke-opacity=".44" stroke-width="1.5" d="M0 101q87-5 159-3t233 0M14 114h84m20-5h28m-2 7h30m84-4h39m21 3h54"/>
+    <path fill="#55452b" fill-opacity=".29" d="M0 120q130-8 230-2t162-1v12Q295 124 117 129T0 125Z"/>
     <path stroke="#60783e" fill="none" stroke-width="3" d="M21 135l-5-8m6 8 4-13m34 16 6-7m273 7-5-13m7 13 7-8m21 2 3-10"/>
-    <path fill="none" stroke="#ba5632" stroke-width="5" d="M27 122h2m37 9h1m264-6h3m38-3h2"/>
+    <path fill="none" stroke="#fde69d" stroke-width="4" d="M27 130h2m37 9h1m264-6h3m38-3h2"/>
     <g data-meta>
       <rect x="-20" y="98" width="40" height="25" rx="4" fill="#55733d" stroke="#fff9d8" stroke-width="2"/>
       ${[-1, 1].map(s => `<g transform="scale(${s} 1)">
@@ -33,6 +25,7 @@
         <circle cx="20" cy="42" r="3" fill="#79462c"/>
       </g>`).join('')}
     </g>
+    <g data-regla fill="#392f23"></g>
     <g data-toro>
       <ellipse cx="46" cy="111" rx="36" ry="5" fill="#946339" opacity=".5"/>
       <path d="M26 73Q12 67 11 84T4 97Q18 99 15 84T26 78" fill="#713829"/>
@@ -55,6 +48,7 @@
     </g>
     <g data-tronco>
       <ellipse cy="111" rx="22" ry="5" fill="#805232" opacity=".55"/>
+      <path data-calzo fill="#603726" stroke="#ffe0a2" stroke-width="1.25" d="M12 109L25 99V110H12Z"/>
       <g data-corte stroke="#60391f" stroke-width="2">
         <circle r="${radio}" fill="#986038"/>
         <path d="M-14-4Q-9-19 6-14T14 7Q5 21-8 13T-14-4Z" fill="#edb76b"/>
@@ -64,20 +58,34 @@
     </g>
   </svg>`;
 
-  function play(box, finish) {
-    box.innerHTML = `<h2>Empuje</h2>
+  const firmes = [
+    {nombre:'Tierra', rueda:1, color:'#c78d4d', pista:'El tronco rodará otro tanto. Suelta a mitad de camino.'},
+    {nombre:'Arcilla lisa', rueda:1.25, color:'#b55d3b', pista:'Rueda un cuarto más de lo empujado. Suelta antes de la mitad.'},
+    {nombre:'Arena', rueda:.5, color:'#f1cf80', pista:'Rueda la mitad de lo empujado. Acércate más a la meta.'},
+    {nombre:'Hierba', rueda:.75, color:'#799855', pista:'Rueda tres cuartos de lo empujado. Avanza algo más de la mitad.'},
+  ];
+
+  function play(box, finish, c) {
+    const mejor=Number(c?.marcas?.empuje)||0;
+    box.innerHTML = `<section class="especialidad carga">
+      <header><span>Dehesa · Fuerza${mejor ? ' · '+mejor+'%' : ''}</span><h2>Empuje</h2></header>
       <p class="mg-info" id="empuje-ayuda"></p>
-      ${dehesa}
-      <p class="mg-status" id="empuje-estado" role="status" aria-atomic="true"></p>
+      <div class="prueba">
+        <p class="mg-status" id="empuje-estado" role="status" aria-atomic="true"></p>
+        ${dehesa}
+        <p data-pista></p>
+      </div>
       <div class="switcher" role="group" aria-label="Cómo empujar">
         <button type="button" data-mantener>Mantener</button>
         <button type="button" data-toques>Por toques</button>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;margin-top:10px">
-        <button type="button" class="btn" data-menos aria-label="Empujar un metro menos" style="min-width:44px">−</button>
+      <div class="mandos-empuje">
+        <button type="button" class="btn" data-menos aria-label="Empujar un metro menos">−</button>
         <button type="button" class="btn big" aria-describedby="empuje-ayuda empuje-estado" style="touch-action:none"></button>
-        <button type="button" class="btn" data-mas aria-label="Empujar un metro más" style="min-width:44px">+</button>
-      </div>`;
+        <button type="button" class="btn" data-mas aria-label="Empujar un metro más">+</button>
+      </div>
+      <button type="button" data-cuna>Colocar cuña</button>
+    </section>`;
     const buscar = selector => box.querySelector(selector);
     const ayuda = buscar('.mg-info'), estado = buscar('.mg-status'), boton = buscar('.big');
     const mantener = buscar('[data-mantener]'), toques = buscar('[data-toques]');
@@ -85,6 +93,8 @@
     const meta = buscar('[data-meta]'), toro = buscar('[data-toro]'), pecho = buscar('[data-pecho]');
     const paso = buscar('[data-paso]'), apoyo = buscar('[data-apoyo]');
     const tronco = buscar('[data-tronco]'), corte = buscar('[data-corte]');
+    const pista=buscar('[data-pista]'), cuna=buscar('[data-cuna]'), calzo=buscar('[data-calzo]');
+    const piso=buscar('[data-piso]'), regla=buscar('[data-regla]');
     const reloj = IB.trainingClock?.();
     const ahora = reloj?.now ?? (() => performance.now());
     const animar = reloj?.frame ?? requestAnimationFrame;
@@ -95,9 +105,10 @@
     const cerca = [4, 6, 8], lejos = [10, 12, 14];
     let ronda = 0, objetivo, aciertos = 0, puntos = 0;
     let manual = reducido.matches, metros = 3, fase = 'listo', pulsacion = null, inicio, frame, pausa;
-    let ultimoAvance, ultimaFuerza;
+    let ultimoAvance, ultimaFuerza, ultimoCalzo, firme, escala, frenar, conCuna;
+    const orden = IB.randInt(0,1) ? [0,3,2,1] : [0,1,2,3];
 
-    function dibujar(distancia, avance, fuerza) {
+    function dibujar(distancia, avance, fuerza, enRodada=false) {
       // Tras soltar y recuperar la postura, solo sigue moviéndose el tronco.
       if (avance !== ultimoAvance || fuerza !== ultimaFuerza) {
         const zancada = Math.sin(avance * 4) * fuerza;
@@ -108,6 +119,9 @@
         ultimoAvance = avance;
         ultimaFuerza = fuerza;
       }
+      const aplicar = conCuna && enRodada;
+      if (aplicar!==ultimoCalzo) calzo.setAttribute('opacity',aplicar?'1':'0');
+      ultimoCalzo=aplicar;
       tronco.setAttribute('transform', `translate(${salida + distancia * escala} 0)`);
       corte.setAttribute('transform', `translate(0 91) rotate(${distancia * escala / radio * 180 / Math.PI})`);
     }
@@ -122,10 +136,14 @@
       toques.setAttribute('aria-pressed', String(manual));
       boton.setAttribute('aria-live', manual && !ocupado ? 'polite' : 'off');
       boton.setAttribute('aria-disabled', String(fase === 'rodando' || fase === 'resultado'));
+      cuna.disabled=ocupado;
+      cuna.setAttribute('aria-pressed',String(conCuna));
+      cuna.textContent=conCuna ? (ocupado?'Cuña colocada':'Retirar cuña') : 'Colocar cuña';
       if (!ocupado) {
         ayuda.textContent = manual
-          ? 'Deja el tronco entre las banderas. Ajusta con − y +. Rodará otro tanto al soltarlo.'
-          : 'Deja el tronco entre las banderas. Suelta a mitad de camino y seguirá rodando.';
+          ? 'Ajusta el impulso con − y +. La cuña reduce la rodada a un tercio.'
+          : 'Deja el tronco entre las banderas. Puedes frenar una vez al rodar.';
+        pista.textContent=firme.nombre+' · '+(conCuna ? 'Cuña activa. La rodada se reduce a un tercio.' : firme.pista);
         boton.textContent = manual ? `Empujar ${metros} m` : 'Mantén para empujar';
       }
     }
@@ -143,19 +161,26 @@
         limpiar();
         return finish(puntos / rondas, `Dejaste el tronco en la meta ${aciertos} de ${rondas} veces.`);
       }
+      firme=firmes[orden[ronda]];
+      conCuna=false;
+      escala=Math.min(16,260/(8*(1+firme.rueda)));
+      piso.setAttribute('fill',firme.color);
+      regla.innerHTML=Array.from({length:Math.floor(260/escala)+1},(_,i)=>
+        `<rect x="${salida+i*escala-.8}" y="119" width="1.6" height="${i%2 ? 3 : 6}"/>`).join('');
       const opciones = ronda % 2 ? lejos : cerca;
       objetivo = opciones.splice(IB.randInt(0, opciones.length - 1), 1)[0];
-      meta.setAttribute('transform', `translate(${salida + objetivo * escala} 0)`);
+      meta.setAttribute('transform', `translate(${salida + objetivo * escala} 0) scale(${escala/16} 1)`);
       preparar();
     }
 
     function puntuar(distancia) {
       fase = 'resultado';
-      const error = Math.abs(distancia - objetivo), dentro = error <= margen;
+      cuna.disabled=true;
+      const error = Math.abs(distancia - objetivo), dentro = error <= margen+1e-8;
       puntos += dentro ? 1 : Math.max(0, 1 - (error - margen) / (2 * margen));
       if (dentro) aciertos++;
       ronda++;
-      estado.textContent = dentro ? '¡Entre las banderas!' : distancia < objetivo ? 'Faltó impulso' : 'Demasiado impulso';
+      estado.textContent = dentro ? 'Entre las banderas' : (distancia < objetivo ? 'Faltó impulso' : 'Demasiado impulso')+' · '+medida(error);
       boton.textContent = `Llegó a ${medida(distancia)}`;
       IB.beep?.(dentro ? 620 : 180, 130);
       IB.haptic?.(dentro ? 'success' : 'light');
@@ -169,26 +194,55 @@
       if (boton.textContent !== texto) boton.textContent = texto;
     }
 
-    // Acelera a 4 m/s² mientras hay contacto. Con el mismo rozamiento al
-    // soltar, el tronco rueda por sí solo la misma distancia que se empujó.
+    // El empuje acelera a 4 m/s². Cada firme determina la deceleración
+    // durante la rodada libre. La cuña triplica el rozamiento restante.
+    // Recalcular desde el contacto mantiene continuas posición y velocidad,
+    // aunque la pulsación llegue a mitad de dos fotogramas.
+    function tramo(x, velocidad, t, frenando) {
+      const freno=(frenando ? 12 : 4)/firme.rueda;
+      const duracion=velocidad/freno;
+      const final=x+velocidad*duracion/2;
+      return {
+        restante:ahora=>Math.max(0,duracion-(ahora-t)),
+        posicion:queda=>final-.5*freno*queda*queda,
+        rapidez:queda=>freno*queda, final
+      };
+    }
     function lanzar(avance) {
       fase = 'rodando';
       controles();
       const duracion = Math.sqrt(avance / 2);
       const comienzo = ahora() - (manual ? 0 : duracion * 1000);
+      const tiempo=()=>Math.max(0,(ahora()-comienzo)/1000);
+      let curva=tramo(avance,4*duracion,duracion,conCuna);
       IB.haptic?.('medium');
+      frenar=()=>{
+        if(fase!=='rodando' || conCuna || reducido.matches) return;
+        const t=tiempo(), queda=curva.restante(t);
+        if(t<duracion || !queda) return;
+        curva=tramo(curva.posicion(queda),curva.rapidez(queda),t,true);
+        conCuna=true;
+        controles();
+        IB.audio?.play('crust',{species:'toro'});
+        IB.haptic?.('light');
+      };
       function rodar() {
         if (fase !== 'rodando') return;
-        const t = (ahora() - comienzo) / 1000, queda = 2 * duracion - t;
-        if (reducido.matches || queda <= 0) {
-          dibujar(2 * avance, avance, 0);
-          return puntuar(2 * avance);
+        const t=tiempo(), queda=curva.restante(t);
+        if (reducido.matches || queda<1e-6) {
+          dibujar(curva.final, avance, 0, true);
+          return puntuar(curva.final);
         }
-        if (t < duracion) {
-          empujar(t);
-        } else {
-          dibujar(2 * avance - 2 * queda * queda, avance, Math.max(0, 1 - (t - duracion) * 5));
-          if (boton.textContent !== 'Rodando…') boton.textContent = 'Rodando…';
+        if (t < duracion) empujar(t);
+        else {
+          dibujar(curva.posicion(queda),avance,Math.max(0,1-(t-duracion)*5),true);
+          if(boton.textContent!=='Rodando…') {
+            boton.textContent='Rodando…';
+            if(!conCuna) {
+              cuna.disabled=false;
+              cuna.textContent='Frenar con cuña';
+            }
+          }
         }
         frame = animar(rodar);
       }
@@ -238,7 +292,7 @@
       soltar();
       if (reloj) reloj.stop();
       else clearTimeout(pausa);
-      for (const b of [mantener, toques, menos, mas, boton]) b.onpointerdown = b.onclick = b.onkeydown = null;
+      for (const b of [mantener, toques, menos, mas, boton, cuna]) b.onpointerdown = b.onclick = b.onkeydown = null;
     }
 
     const pulsar = IB.trainingPress ?? ((b, accion) => escuchar(b, 'click', accion));
@@ -246,6 +300,12 @@
     pulsar(toques, () => { manual = true; controles(); });
     pulsar(menos, () => { metros--; controles(); });
     pulsar(mas, () => { metros++; controles(); });
+    pulsar(cuna, () => {
+      if(fase==='listo') {
+        conCuna=!conCuna;
+        controles();
+      } else frenar?.();
+    });
     pulsar(boton, () => {
       if (manual && fase === 'listo') lanzar(metros);
     });
@@ -291,5 +351,5 @@
   }
 
   IB.retos = IB.retos || {};
-  IB.retos.toro = { id: 'empuje', nombre: 'Empuje', icon: 'fuerza', stat: 'fuerza', desc: 'Deja el tronco en la meta.', play };
+  IB.retos.toro = { id: 'empuje', nombre: 'Empuje', icon: 'fuerza', stat: 'fuerza', desc: 'Ajusta el empuje al terreno y frena.', play };
 })();

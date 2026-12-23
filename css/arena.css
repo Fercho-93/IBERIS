@@ -1,0 +1,170 @@
+/* El campo de batalla y la selección se mantienen en el mismo sitio al
+   consultar un ataque, aunque el texto de la previsión cambie de longitud. */
+.overlay:has(.battle) { padding:0; background:#0b1c1cf2 }
+.overlay-panel:has(.battle) {
+  padding:0; max-width:540px; border-radius:0; background:#102524; color:#fff6e5;
+}
+.overlay-panel:has(.battle) .close {
+  top:calc(var(--safe-top) + 10px); right:calc(var(--safe-right) + 10px);
+  width:44px; height:44px; color:#fff6e3; background:#142624cc;
+  border:1px solid #fff4d85e; border-radius:50%; font-size:17px; z-index:5;
+}
+.battle {
+  --gold:#f2ca88; --ivory:#fff6e4; --sky:#c3e6db;
+  display:grid; height:min(100dvh,985px); min-height:490px;
+  grid-template: minmax(0,1fr) auto / minmax(0,1fr);
+  align-items:stretch; gap:0;
+}
+.battle .arena {
+  position:relative; isolation:isolate; display:block; min-width:0;
+  padding:0; border-radius:0; background-position:50% 63%; container-type:size;
+}
+.battle .arena::before {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(#0e23245c,transparent 28%,transparent 64%,#102524 100%);
+}
+.battle .fighter {
+  display:block; position:absolute; inset:calc(var(--safe-top) + 13px) 14px 43px;
+  border:0; background:none; padding:0; margin:0; border-radius:0;
+  pointer-events:none; line-height:1.04;
+}
+.battle .f-info {
+  position:absolute; width:46%; color:var(--ivory); padding:10px 12px;
+  background:#102c29ed; border:1px solid #ffe6b83d; border-radius:12px;
+  font-size:clamp(16px,4.7cqw,20px); z-index:2;
+}
+.battle .f-info > div:first-child,.battle .f-line {
+  display:flex; justify-content:space-between; align-items:baseline; gap:4px; flex-wrap:nowrap;
+}
+.battle .f-info b { min-width:0 }
+.battle .f-info .lv,.battle .f-info small { color:#d5e0d5; font-size:14px; white-space:nowrap; flex-shrink:0 }
+.battle .f-info .hp-txt { color:var(--ivory) }
+.battle .hp { position:relative; overflow:hidden; background:#48605a; margin:7px 0 6px; height:6px; border-radius:4px }
+.battle .hp .fill { height:100%; transition:width .25s ease-out; background:#94d2ad }
+.battle .hp .fill.mid { background:#ecc078 }
+.battle .hp .fill.low { background:#fa9f85 }
+.battle .hp-ghost {
+  position:absolute; inset:0 auto 0 0;
+  background:repeating-linear-gradient(130deg,#d5694e 0 3px,#ffe0af 3px 5px);
+}
+.battle .enemy .f-info { left:0; top:0 }
+.battle .player .f-info { right:0; bottom:0 }
+.battle .f-sprite {
+  position:absolute; width:min(52cqw,57cqh); aspect-ratio:1;
+  right:0; top:17%; z-index:1;
+}
+.battle .player .f-sprite { width:min(59cqw,62cqh); top:auto; bottom:3%; left:0 }
+.battle .fighter .f-sprite::before {
+  content:""; position:absolute; inset:auto 12% -3% 12%; height:12%;
+  border-radius:50%; box-shadow:0 4px 11px #2e231336;
+  border:1px solid #ffefce88; background:radial-gradient(closest-side,#25180d66,transparent);
+}
+.battle [data-intent="especial"] .f-sprite::before,.battle [data-intent="replica"] .f-sprite::before {
+  border:2px solid #ffe0a2; box-shadow:0 0 10px #ffd087a6,inset 0 0 9px #d3793f;
+}
+.battle [data-intent="defender"] .f-sprite::before {
+  border:2px solid #bfedd7; box-shadow:0 0 12px #61a688,inset 0 0 8px #61a688;
+}
+.battle .b-impact {
+  display:none; position:absolute; z-index:3; top:10%; right:32%;
+  font:800 28px/1 var(--display); padding:.15em .38em; background:#512419ef;
+  color:#ffdfb4; border-radius:10px; border:1px solid #ffe6c4a6;
+}
+.battle .player .b-impact { inset:auto auto 42% 31% }
+.battle [data-effect] .b-impact { display:block }
+.battle [data-effect="parry"] .b-impact { background:#103d39; color:#b1f1db }
+.battle [data-effect="broken"] .b-impact { background:#872e1a; color:#fff1b1 }
+.battle .b-log {
+  position:absolute; inset:auto 13px 4px; z-index:3; height:30px; border-radius:0;
+  background:none; padding:0; color:#f8eed6; text-align:center;
+  font-size:15px; line-height:30px; text-shadow:0 1px 5px #0c2621;
+}
+.battle .b-log p { margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.battle[data-mode="online"] .b-log {
+  inset:auto 0 0; height:44px; line-height:1.18; background:#0b2421db;
+  padding:4px 10px; font-size:14px;
+}
+.battle[data-mode="online"] .b-log p { white-space:normal; overflow:visible }
+.battle .b-command {
+  align-self:center; min-width:0;
+  padding:12px 19px calc(var(--safe-bottom) + 12px);
+}
+.battle .b-turn {
+  text-transform:uppercase; font-weight:800; letter-spacing:.12em;
+  font-size:14px; line-height:1.2; margin:0; padding:0; color:var(--gold);
+}
+.battle .b-timer { color:var(--ivory) }
+.battle .b-read { min-height:92px }
+.battle .b-intent {
+  color:var(--ivory); font-size:clamp(24px,6.9vw,31px);
+  line-height:1.13; text-align:left; margin:4px 0; overflow-wrap:anywhere;
+}
+.battle .b-clue { color:#dce7dc; font-size:17px; line-height:1.15; margin:0 }
+.battle .b-moves {
+  display:grid; gap:7px; grid-template-columns:repeat(3,minmax(0,1fr)); margin:2px 0 0;
+}
+.battle .b-moves .move {
+  display:grid; justify-items:center; align-items:center; justify-content:stretch;
+  grid-template-rows:24px minmax(2.2em,1fr) auto; gap:3px; touch-action:none;
+  padding:10px 3px 9px; border-radius:12px; font-size:16px; line-height:1.05;
+  border:1px solid #45645c; background:#223d39; color:var(--ivory); box-shadow:none;
+}
+.battle .move .b-kind { display:flex; align-items:center; gap:4px; color:var(--sky); font-size:14px; font-weight:400 }
+.battle .move svg { width:18px; height:18px }
+.battle .move.special { border-color:#bd9863; background:#3a4032 }
+.battle .move.special .b-kind,.battle .move.special small { color:var(--gold) }
+.battle .move small { font-size:14px; color:#c0decf }
+.battle .move:disabled { opacity:.62 }
+.battle .move[data-preview],.battle .move:focus-visible {
+  outline:2px solid #ffe0a0; border-color:#6e5331; background:#f6d395;
+  color:#18312e; outline-offset:1px;
+}
+.battle .move[data-preview] :is(.b-kind,small),.battle .move:focus-visible :is(.b-kind,small) { color:inherit }
+.battle .b-guide {
+  margin:12px 0 0; text-align:center; font-size:14px; color:#bfd0c2; line-height:1.15;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .battle [data-effect] .b-impact { animation:b-impact .47s ease-out both }
+  .battle [data-intent="especial"] .f-sprite::before,
+  .battle [data-intent="replica"] .f-sprite::before { animation:b-charge .75s ease-out }
+  @keyframes b-impact {
+    from { opacity:0; transform:translateY(12px) scale(.8) }
+    25% { opacity:1; transform:translateY(0) scale(1.09) }
+    to { opacity:1; transform:translateY(-8px) }
+  }
+  @keyframes b-charge { from { transform:scale(.55); opacity:.25 } to { transform:none; opacity:1 } }
+}
+@media (prefers-reduced-motion:reduce) {
+  .battle .hp .fill { transition:none }
+}
+@media (max-width:360px), (max-height:680px) {
+  .battle .b-command { padding:6px 12px calc(7px + var(--safe-bottom)) }
+  .battle .b-guide { margin-top:8px; font-size:13px }
+  .battle .b-read { min-height:82px }
+  .battle .b-clue { font-size:15px }
+  .battle .b-moves .move { padding:6px 3px; font-size:15px; grid-template-rows:20px minmax(2.2em,1fr) auto }
+  .battle .move svg { height:15px; width:15px }
+  .battle .move .b-kind { font-size:13px }
+  .battle .b-turn { font-size:13px; letter-spacing:.06em }
+  .battle .move small { font-size:13px }
+  .battle .f-info { padding:7px; width:47% }
+  .battle .f-info small,.battle .f-info .lv { font-size:12px }
+  .battle .fighter { inset-inline:10px; bottom:37px }
+}
+@media (orientation:landscape) and (max-height:600px) {
+  .overlay-panel:has(.battle) { max-width:960px }
+  .battle {
+    grid-template:minmax(0,1fr) / 1fr 1fr; min-height:300px;
+    padding-inline:var(--safe-left) var(--safe-right);
+  }
+  .battle .arena { grid-area:auto }
+  .battle .b-command { padding-block-start:calc(var(--safe-top) + 8px) }
+  .battle .b-turn { font-size:12px; letter-spacing:.045em }
+  .battle .b-intent { font-size:22px; margin-right:36px }
+  .battle .b-read { min-height:84px }
+  .battle .b-moves { gap:5px }
+  .battle .b-moves .move { font-size:14px }
+  .battle .b-log { font-size:13px }
+  .battle .f-info { font-size:14px }
+  .battle .f-info small,.battle .f-info .lv { font-size:11px }
+}

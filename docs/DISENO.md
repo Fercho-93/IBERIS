@@ -29,12 +29,12 @@ Dormir bloquea las caricias. El jugador puede reducir el movimiento desde los aj
 
 El primer minijuego de Entrenar es exclusivo de la especie y mejora el atributo del especial.
 Los cuatro juegos comunes permiten trabajar los demás atributos y practicar el principal de otra forma.
-Las estadísticas y las reglas de daño siguen siendo las mismas en práctica y en salas privadas.
+El circuito permite anticipar el movimiento del rival. En las salas privadas ambas personas eligen a la vez.
 
 ### Estadísticas
 - **Fuerza** 💪 — daño de los ataques básicos (y del especial del toro).
-- **Agilidad** 🌀 — quién ataca primero y probabilidad de esquivar (especial del lince).
-- **Mente** 🧠 — potencia del especial del búho.
+- **Agilidad** 🌀 — iniciativa, especial del lince y probabilidad de esquivar en línea.
+- **Mente** 🧠 — potencia de la réplica local y del especial del búho.
 - **Defensa** 🛡️ — reduce el daño recibido y aumenta los PS.
 
 ### Necesidades (0–100)
@@ -88,34 +88,29 @@ Triángulo: **Dehesa › Monte › Noche › Dehesa** (el ataque especial hace �
 
 Al ampliar especies conviene pasar a 5–6 tipos (Monte, Noche, Dehesa, Cielo, Agua, Roca) con su propia tabla.
 
-## 3. Entrenamiento (minijuegos)
+## 3. Entrenamiento
 
-Cada sesión terminada gasta entre 10 y 12 de energía y 6 de comida, y da de 0 a 3 puntos en una
-estadística según la puntuación, además de 5 a 20 XP. Consulta la [guía de movimiento y entrenamiento](movimiento-movil.md)
-para los controles, las reglas de puntuación y la incorporación de nuevas especies.
-
-| Minijuego | Habilidad | Estadística |
-|---|---|---|
-| Rastro fugaz (lince) | Encontrar la huella entre marcas del monte cada vez más deprisa | Agilidad |
-| Constelaciones (búho) | Reconstruir la posición de las estrellas en cualquier orden | Mente |
-| Empuje (toro) | Dosificar el impulso para que el tronco se detenga entre dos banderas | Fuerza |
-| 🧠 Memoria | Repetir secuencias de colores que van creciendo | Mente |
-| 🎯 Precisión | Parar una aguja dentro de una zona que se estrecha | Agilidad |
-| 🧩 Lógica | Series numéricas y cálculo contrarreloj (30 s) | Defensa |
-| 💪 Fuerza | Golpear el tronco lo más rápido posible (8 s) | Fuerza |
-
-Otras posibilidades para futuras especies incluyen encontrar parejas, resolver un laberinto, seguir un ritmo
-y estimar cuántos animales hay en una escena.
+La [guía del circuito](circuito.md) detalla las siete pruebas, los controles y las marcas. Al finalizar
+un entrenamiento se gastan entre 10 y 12 de energía y 6 de comida, según el vínculo. Se obtienen de 5 a 20 XP
+y hasta 3 puntos en el atributo. Al conseguir 60 puntos sobre 100 se habilita su preparación para el circuito.
+El ensayo libre usa las mismas reglas de juego sin modificar las marcas ni los recursos.
 
 ## 4. Combate
 
-- Por turnos, 1 contra 1. Tres acciones: **ataque básico**, **ataque especial** (más potente, usa el tipo, se recarga
-  durante 2 turnos) y **defender** (siempre va primero, reduce el daño a la mitad y recupera un 5 % de PS).
-- Ataca primero quien tenga más agilidad.
-- Daño ≈ poder × (1 + estadística/8) × 10/(10 + defensa rival) × tipo × crítico × ánimo × aleatorio(0,85–1,15).
-- Ganar da más experiencia cuanto más nivel tenga el rival.
+Los duelos son individuales y por turnos. El ataque especial depende del tipo y queda dos turnos en recarga.
+Ganar da más experiencia cuanto mayor sea el nivel del rival.
 
-### Combates online en tiempo real (ya funciona)
+### Circuito local
+
+Los tres rivales de cada ruta anuncian su intención. El resultado se puede anticipar antes de confirmar.
+Un básico rompe guardias, un especial amortigua el básico y una guardia bien elegida prepara la réplica.
+Se puede repetir un turno desde el informe sin afectar la clasificación. El criterio para ganar un sello
+depende de la ruta. El nivel rival se fija para que entrenar entre duelos permita ganar terreno.
+
+### Combates online en tiempo real
+
+- La guardia actúa primero, reduce a la mitad el daño y recupera hasta un 5 % de PS. El cálculo incluye
+  agilidad, esquivas y críticos. Los refuerzos del circuito quedan fuera de las salas y del emparejamiento.
 - Cada persona entra con **su propia criatura** (sus estadísticas, nivel y ánimo).
 - Dos formas de encontrar rival: **Buscar rival** (emparejamiento aleatorio) o **sala privada** con un código de
   5 caracteres para jugar con un amigo.

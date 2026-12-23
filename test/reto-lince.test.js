@@ -28,12 +28,14 @@ function partida() {
     setTimeout: programar, clearTimeout: cancelar,
   });
   const estado = {}, barra = { style: {} };
+  const modo = {setAttribute(k,v){this[k]=v;}};
+  const tablero = {getBoundingClientRect:()=>({left:0,top:0,width:300,height:300})};
   const box = {
-    querySelector: s => ({ '.mg-status': estado, '.timer .fill': barra })[s],
+    querySelector: s => ({ '.mg-status': estado, '.timer .fill': barra, '.sin-reloj':modo })[s],
     querySelectorAll(selector) {
       assert.equal(selector, '.reto-casilla');
       this.casillas = Array.from(this.innerHTML.matchAll(/<button [^>]*class="reto-casilla"/g), () => ({
-        setAttribute(k, v) { this[k] = v; },
+        parentElement:tablero, setAttribute(k, v) { this[k] = v; },
         focus() { foco = this; },
         querySelector() { return { insertAdjacentHTML: (_, dibujo) => { this.marca = dibujo; } }; },
       }));
@@ -44,10 +46,16 @@ function partida() {
   const { casillas } = box;
   function huella() {
     const huellas = casillas.filter(b => b['aria-label'] === 'Huella de lince');
-    assert.equal(huellas.length, 1);
-    return huellas[0];
+    if(huellas.length===1) return huellas[0];
+    const centro=casillas.findIndex(b=>b['aria-label'].startsWith('Brújula'));
+    const salto={'arriba':-3,'abajo':3,'derecha':1,'izquierda':-1,
+      'arriba a la izquierda':-4,'arriba a la derecha':-2,'abajo a la izquierda':2,'abajo a la derecha':4};
+    const pista=casillas[centro]['aria-label'].replace('Brújula hacia ','');
+    const objetivo=casillas[centro+salto[pista]];
+    assert.ok(huellas.includes(objetivo));
+    return objetivo;
   }
-  return { casillas, estado, barra, huella, cerrar, avanzar, pendientes, resultados,
+  return { casillas, estado, barra, huella, cerrar, avanzar, pendientes, resultados, modo, tablero,
     foco: () => foco, esperar: ms => { ahora += ms; } };
 }
 
@@ -91,6 +99,8 @@ test('cambia la huella, se añaden otras pisadas y cada toque cuenta una sola ve
     assert.notEqual(objetivo, anterior);
     assert.ok(p.casillas.every(b => b['aria-disabled'] === 'false'));
     const nombres = p.casillas.map(b => b['aria-label']);
+    assert.equal(nombres.filter(n=>n==='Huella de lince').length,1+Math.floor(i/4));
+    assert.equal(nombres.filter(n=>n.startsWith('Brújula')).length,1);
     assert.equal(nombres.includes('Huella de ave'), i >= 4);
     assert.equal(nombres.includes('Huella de corzo'), i >= 8);
     objetivo.onclick();
@@ -123,6 +133,45 @@ test('las tres tandas acortan el plazo y se terminan sin tocar ninguna huella', 
   p.avanzar();
   assert.equal(p.resultados.length, 1);
   assert.equal(p.resultados[0][0], 0);
+});
+
+test('sin reloj se puede resolver el rastro de una pasada y distinguir una huella falsa',()=>{
+  const p=partida();
+  p.modo.onclick();
+  assert.equal(p.modo['aria-pressed'],'true');
+  p.tablero.onpointerdown({pointerId:8,button:0,isPrimary:true});
+  const mover=b=>{
+    const i=p.casillas.indexOf(b);
+    p.tablero.onpointermove({pointerId:8,clientX:i%3*100+50,clientY:Math.floor(i/3)*100+50});
+  };
+  mover(p.huella());
+  for(let n=0;n<12;n++) {
+    p.avanzar();
+    assert.equal(p.pendientes.size,0);
+    p.esperar(20000);
+    const objetivo=p.huella();
+    if(n===4) {
+      p.casillas.find(b=>b!==objetivo && b['aria-label']==='Huella de lince').onclick();
+      assert.match(p.estado.textContent,/Rumbo/);
+    } else mover(objetivo);
+  }
+  p.avanzar();
+  assert.equal(p.resultados[0][0],11/12);
+  assert.match(p.resultados[0][1],/cadena de 7/);
+  assert.equal(p.tablero.onpointermove,null);
+});
+
+test('alternar la pausa del reloj cancela y rearma un único vencimiento',()=>{
+  const p=partida();
+  p.huella().onclick();
+  p.avanzar();
+  assert.equal(p.pendientes.size,1);
+  p.modo.onclick();
+  assert.equal(p.pendientes.size,0);
+  p.modo.onclick();
+  assert.equal(p.pendientes.size,1);
+  p.cerrar();
+  assert.equal(p.pendientes.size,0);
 });
 
 test('un fallo y un toque fuera de plazo antes del siguiente fotograma pierden una huella cada uno', () => {

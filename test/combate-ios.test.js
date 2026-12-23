@@ -41,7 +41,13 @@ function setup(reduced=false){
     time=end;
   }
   const hits=[],sounds=[],haptics=[],moves=[],sent=[],results=[];
-  const controls=['basico','especial','defender'].map(m=>({dataset:{m},querySelector:()=>({})}));
+  const controls=['basico','especial','defender'].map((m,i)=>({
+    dataset:{m},querySelector:()=>({}),
+    getBoundingClientRect:()=>({left:100*i,right:100*i+94,top:200,bottom:275}),
+    setPointerCapture(id){this.id=id;},
+    hasPointerCapture(id){return this.id===id;},
+    releasePointerCapture(){this.id=null;},
+  }));
   function node(){
     const children=new Map();
     return {style:{},dataset:{},children:[],
@@ -76,16 +82,22 @@ function setup(reduced=false){
   const pair=['lince','toro'].map(especie=>({especie,nivel:1,stats:IB.SPECIES[especie].base,nombre:especie}));
   const fighters=pair.map(c=>Engine.combatant(c,null));
   const result=win=>results.push(win);
-  const local=(events=[attack])=>{
-    IB.Engine.resolveRound=(f,choices)=>{
-      moves.push(choices[0]);
-      f[0].cd=2;
-      return {events,over:moves.length>1,winner:0};
+  const local=(events=[attack],settle)=>{
+    // Inyectar la misma secuencia para aislar las esperas, la cola y la
+    // interrupción visual de las reglas tácticas probadas en duelo.test.js.
+    IB.Engine.duel=(...args)=>{
+      const match=Engine.duel(...args);
+      match.play=move=>{
+        moves.push(move);
+        match.fighters[0].cd=2;
+        return {events,over:moves.length>1,winner:0};
+      };
+      return match;
     };
-    return IB.battle(box,pair[0],null,pair[1],result);
+    return IB.battle(box,pair[0],null,pair[1],result,null,settle);
   };
-  const online=()=>{
-    const close=IB.onlineBattle(box,pair[0],'queue','',result);
+  const online=settle=>{
+    const close=IB.onlineBattle(box,pair[0],'queue','',result,settle);
     socket.start({you:0,turn:1,token:'test',fighters,timeLimit:30});
     return close;
   };
@@ -93,9 +105,73 @@ function setup(reduced=false){
     IB.paused=paused;
     document.dispatchEvent(new Event(paused?'iberis:pause':'iberis:resume'));
   };
-  return {IB,box,socket,fighters,advance,timers,hits,sounds,haptics,moves,sent,results,pause,local,online,
+  return {IB,box,socket,fighters,advance,timers,hits,sounds,haptics,moves,sent,results,pause,local,online,controls,
     tap:i=>controls[i].onclick(),disabled:i=>controls[i].disabled};
 }
+
+test('cerrar durante el último impacto conserva la victoria sin abrir un informe tardío',async()=>{
+  const c=setup(), commits=[], close=c.local([attack],win=>commits.push(win));
+  c.tap(0);
+  await c.advance(1100);
+  assert.deepEqual(commits,[]);
+  c.tap(0);
+  assert.deepEqual(commits,[true]);
+  close();
+  await c.advance(4000);
+  assert.deepEqual(c.results,[]);
+  assert.deepEqual(commits,[true]);
+});
+
+test('una derrota online se confirma una vez aunque se cierre antes de la animación',async()=>{
+  const c=setup(), commits=[], close=c.online(win=>commits.push(win));
+  const last={events:[attack],turn:2,over:true,winner:1,timeLimit:30};
+  c.socket.round(last);
+  c.socket.round(last);
+  c.socket.opponentLeft({reason:'inactividad'});
+  assert.deepEqual(commits,[false]);
+  close();
+  await c.advance(4000);
+  assert.deepEqual(c.results,[]);
+  assert.deepEqual(commits,[false]);
+});
+
+test('volver al turno decisivo recuerda la jugada anterior y enseña la réplica disponible',()=>{
+  const c=setup(), hero=c.fighters[0], rival=c.fighters[1];
+  const match=Engine.duel(hero,null,rival);
+  match.play('defender');
+  match.play('basico');
+  const point=match.report().checkpoint;
+  const close=c.IB.battle(c.box,hero,null,rival,()=>{},point);
+  const text=c.box.querySelector('.b-log').children.at(-1).innerHTML;
+  assert.match(text,/Antes elegiste/);
+  assert.match(text,point.turn===1?/Guardia/:/Réplica/);
+  close();
+});
+
+test('comparar con un dedo permite cambiar de acción o cancelar sin consumir el turno',()=>{
+  const c=setup(),close=c.local(),button=c.controls[0],bar=c.box.querySelector('.b-clue');
+  const pointer=(x,y=220)=>({pointerId:5,isPrimary:true,button:0,preventDefault(){},clientX:x,clientY:y});
+  button.onpointerdown(pointer(20));
+  assert.ok(c.controls[0].dataset.preview==='');
+  button.onpointermove(pointer(252));
+  assert.match(bar.textContent,/réplica/);
+  assert.equal(c.controls[0].dataset.preview,undefined);
+  assert.equal(c.controls[2].dataset.preview,'');
+  button.onpointerup(pointer(250,40));
+  assert.deepEqual(c.moves,[]);
+  assert.equal(button.id,null);
+  button.onpointerdown(pointer(20));
+  c.pause(true);
+  button.onpointerup(pointer(50));
+  c.pause(false);
+  assert.deepEqual(c.moves,[]);
+  button.onpointerdown(pointer(10));
+  button.onpointermove(pointer(250));
+  button.onpointerup(pointer(250));
+  button.onclick({detail:1,pointerType:'touch'});
+  assert.deepEqual(c.moves,['defender']);
+  close();
+});
 
 test('el impacto retiene sólo la pose y una pulsación anticipada respeta la recarga y el turno',async()=>{
   const c=setup(),close=c.local();

@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const IB = require('../js/data.js');
-for (const name of ['companion', 'state', 'poses', 'training', 'sprites']) {
+for (const name of ['companion', 'state', 'poses', 'training', 'disciplinas', 'sprites']) {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8'), { IB });
 }
 
@@ -49,7 +49,7 @@ for (const [species, sp] of Object.entries(IB.SPECIES)) {
   });
 
   test(sp.especial.nombre + ' tiene un minijuego de su especialidad', () => {
-    assert.equal(IB.GAMES.filter(g => g.stat === sp.especial.stat).length, 1);
+    assert.equal(IB.disciplinas.filter(g => g.stat === sp.especial.stat).length, 1);
   });
 }
 

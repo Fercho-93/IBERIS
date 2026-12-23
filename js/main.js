@@ -2,10 +2,13 @@
 (function () {
   const $ = (s) => document.querySelector(s);
   let C = null; // criatura actual
+  const trial = new URLSearchParams(location.search).get('prueba');
+  const lab = !IB.native && Object.hasOwn(IB.SPECIES,trial);
+  const save = () => { if (!lab) IB.save(C); };
+  let school;
   let cleanup = null;
 
   const NEEDS = [['hambre', 'Comida'], ['energia', 'Energía'], ['alegria', 'Alegría'], ['higiene', 'Higiene'], ['salud', 'Salud']];
-  const STATS = ['fuerza', 'agilidad', 'mente', 'defensa'];
 
   function toast(msg) {
     const t = $('#toast');
@@ -63,9 +66,9 @@
     IB.initCompanion(C);
     // Guardar la adopción o la migración antes de que el reloj actualice
     // las necesidades. Recargar una partida intacta no debe cambiar la copia.
-    IB.save(C);
+    save();
     IB.preloadArt(C.especie, IB.stage(C));
-    renderGames();
+    school=IB.school(C,{open:openOverlay,close:closeOverlay,blocked,save,bond:rewardBond,levelLines,lab});
     IB.rest(C);
     render(false);
     if (C.vinculo >= 20 && IB.mood(C) === 'feliz') {
@@ -100,15 +103,14 @@
     if ($('#bubble').textContent !== message) $('#bubble').textContent = message;
     $('#stage').className = 'stage ' + (C.durmiendo ? 'night' : '');
     $('#needs').innerHTML = NEEDS.map(([k, l]) => {
-      const v = Math.round(C.nec[k]);
+      const v = k==='energia' ? Math.floor(C.nec[k]) : Math.round(C.nec[k]);
       return `<div class="need ${v < 25 ? 'low' : v < 50 ? 'mid' : ''}" style="--v:${v}" role="img" aria-label="${l}: ${v} de 100"><span>${l}</span><b>${v}</b></div>`;
     }).join('');
     $('#act-dormir').innerHTML = C.durmiendo ? IB.icon('despertar') + '<span>Despertar</span>' : IB.icon('dormir') + '<span>Dormir</span>';
     $('#act-curar span').textContent = C.nec.salud >= 60 ? 'Revisar' : 'Curar';
     $('[data-act="lavar"] span').textContent = C.nec.higiene > 95 ? 'Cepillar' : 'Lavar';
-    $('#stats').innerHTML = STATS.map((k) => `<div class="stat">${IB.icon(k)}<b>${C.stats[k]}</b><small>${IB.STAT_NAMES[k]}</small></div>`).join('');
-    $('#record').textContent = `${C.victorias} victorias · ${C.derrotas} derrotas`;
-    if(persist) IB.save(C);
+    school.status();
+    if(persist) save();
   }
 
   function pet(event) {
@@ -125,7 +127,7 @@
   function rewardBond(action) {
     const previousCost = IB.trainingCost(C);
     const added = IB.bond(C, action);
-    if (IB.trainingCost(C) !== previousCost) trainingTip();
+    if (IB.trainingCost(C) !== previousCost) school.tip();
     if (added && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       $('#companion').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], 440);
     }
@@ -141,7 +143,7 @@
       // mantienen su propio intervalo, incluso al acariciar en el paisaje.
       const result = (session || IB.careSession(C, action))(details);
       if (result.ok && (!result.replayed || result.learned)) {
-        if (IB.trainingCost(C) !== previousCost) trainingTip();
+        if (IB.trainingCost(C) !== previousCost) school.tip();
         render();
         IB.haptic(result.learned || result.discovered || result.evolved ? 'success' : 'light');
       }
@@ -193,18 +195,6 @@
     returnFocus?.focus({ preventScroll: true });
     returnFocus = null;
   }
-  function showResult(title, lines, success) {
-    if (cleanup) cleanup();
-    cleanup = null;
-    $('#overlay-box').innerHTML = `<div class="result"><h2>${title}</h2>${IB.sprite(C.especie, success ? 'feliz' : 'triste', IB.stage(C), C)}
-      ${lines.map((l) => `<p>${l}</p>`).join('')}<button class="btn big" id="res-ok">Volver</button></div>`;
-    IB.animateSprite($('.result'), success ? 'win' : '');
-    if(success) IB.audio.play('win',{species:C.especie});
-    $('#res-ok').onclick = closeOverlay;
-    $('.overlay-panel').scrollTop = 0;
-    $('#res-ok').focus({ preventScroll: true });
-  }
-
   function levelLines(ups, stageBefore) {
     const out = [];
     if (ups) out.push(`¡Sube a nivel ${C.nivel}! (+${ups} ${IB.STAT_NAMES[IB.SPECIES[C.especie].especial.stat]})`);
@@ -220,76 +210,11 @@
     return false;
   }
 
-  // ---------------- Entrenar ----------------
-  function trainingTip() {
-    $('#training-tip').textContent = `Cada sesión cuesta ${IB.trainingCost(C)} de energía y 6 de comida.`;
-  }
-
-  function renderGames() {
-    const sp = IB.SPECIES[C.especie];
-    const games = IB.gamesFor(C.especie);
-    trainingTip();
-    $('#games').innerHTML = games.map((g) => g === IB.retos?.[C.especie] ? `
-      <button class="game-card featured" data-id="${g.id}" style="background-image:var(--fade),url(${IB.scene(C.especie)})">
-        <span class="specialty">${sp.nombre} · + ${IB.STAT_NAMES[g.stat]}</span>
-        <strong>${g.nombre}</strong><small>${g.desc}</small>
-        <em>Mejora ${sp.especial.nombre}</em>
-        <img src="img/brizna-${C.especie}.webp" alt="" draggable="false">
-      </button>` : `
-      <button class="game-card" data-id="${g.id}"><span class="gi">${IB.icon(g.icon)}</span>
-        <strong>${g.nombre}</strong><small>${g.desc}</small><em>+ ${IB.STAT_NAMES[g.stat]}</em></button>`).join('');
-    $('#games').onclick = (e) => {
-      const b = e.target.closest('.game-card');
-      if (b) startTraining(b.dataset.id);
-    };
-  }
-
-  function startTraining(id) {
-    const g = IB.gamesFor(C.especie).find((x) => x.id === id);
-    if (!g || blocked(IB.trainingCost(C))) return;
-    const stageBefore = IB.stage(C);
-    openOverlay((box) => IB.train(C, g, box, ({ gain, xp, ups, before, detail }) => {
-      C.ultimaAventura = 'entrenar';
-      const bond = rewardBond('entrenar');
-      const stars = '★'.repeat(gain) + '☆'.repeat(3 - gain);
-      showResult(`${g.nombre}<span class="stars" aria-label="${gain} de 3 estrellas">${stars}</span>`, [
-        IB.esc(detail),
-        gain ? `${IB.STAT_NAMES[g.stat]} ${before} → ${before + gain} · +${xp} XP` : `Sin mejora esta vez · +${xp} XP`,
-        ...(bond ? [`Vínculo +${bond} · ${IB.bondName(C)}`] : []),
-        ...levelLines(ups, stageBefore),
-      ], gain > 0);
-      IB.save(C);
-    }));
-  }
-
-  // ---------------- Combatir ----------------
-  function fightResult(win, rival, online) {
-    const stageBefore = IB.stage(C);
-    IB.tick(C);
-    C.nec.energia -= 15; C.nec.hambre -= 10; C.nec.alegria += win ? 10 : -8;
-    IB.clampNeeds(C);
-    const xp = win ? (online ? 15 : 10) + rival.nivel * 4 : online ? 6 : 4;
-    if (win) C.victorias++; else C.derrotas++;
-    const ups = IB.gainXP(C, xp);
-    C.ultimaAventura = 'combatir';
-    const bond = rewardBond('combatir');
-    showResult(win ? '¡Victoria!' : 'Derrota', [
-      win ? `${IB.esc(C.nombre)} ha vencido a ${IB.esc(rival.nombre)}.` : `${IB.esc(rival.nombre)} ha sido más fuerte. ¡Entrena y vuelve a intentarlo!`,
-      `+${xp} XP` + (bond ? ` · Vínculo +${bond}` : ''),
-      ...levelLines(ups, stageBefore),
-    ], win);
-    IB.save(C);
-  }
-
-  function startFight(rival) {
-    if (blocked(20)) return;
-    openOverlay((box) => IB.battle(box, C, C.nec, rival, (win) => fightResult(win, rival, false)));
-  }
-
+  // Solo el servidor confirma los combates entre jugadores.
   function startOnline(mode, code) {
-    if (blocked(20)) return;
+    if (blocked(15)) return;
     if (mode === 'join' && !/^[A-Z0-9]{5}$/.test(code)) return toast('El código de sala tiene 5 letras o números.');
-    openOverlay((box) => IB.onlineBattle(box, C, mode, code, (win, rival) => fightResult(win, rival || { nombre: 'el rival', nivel: C.nivel }, true)));
+    openOverlay(box => IB.onlineBattle(box,C,mode,code,school.onlineResult,school.settleOnline));
   }
 
   function graphicsSettings() {
@@ -360,14 +285,23 @@
   // ---------------- Arranque ----------------
   async function init() {
     document.querySelectorAll('[data-icon]').forEach((i) => (i.outerHTML = IB.icon(i.dataset.icon)));
-    await IB.nativeInit({ getCreature: () => C, onResume: () => render(false) });
+    await IB.nativeInit({ getCreature: () => lab ? null : C, onResume: () => render(false) });
     try { IB.audio.setEnabled(localStorage.getItem(soundKey)==='on'); } catch { /* sin sonido */ }
     document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => doAction(b.dataset.act)));
     document.querySelectorAll('nav [data-tab]').forEach((b) => (b.onclick = () => {
       document.dispatchEvent(new Event('iberis:cancel-gesture'));
       $('#toast').classList.remove('show');
-      document.querySelectorAll('nav [data-tab]').forEach((x) => x.classList.toggle('active', x === b));
-      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== 'tab-' + b.dataset.tab));
+      const tab=b.dataset.tab;
+      if(lab && tab==='cuidar') return;
+      if(lab) history.replaceState(null,'','#'+tab);
+      $('#screen-game').classList.toggle('in-school',tab!=='cuidar');
+      document.querySelectorAll('nav [data-tab]').forEach((x) => {
+        x.classList.toggle('active',x===b);
+        x.setAttribute('aria-pressed',String(x===b));
+      });
+      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('hidden', t.id !== 'tab-' + tab));
+      if(tab!=='cuidar') school.show(tab);
+      $('#screen-game main').scrollTop=0;
     }));
     const holder = $('#sprite-holder');
     holder.onclick = pet;
@@ -394,12 +328,11 @@
       const rehearse=IB.rehearsal(C);
       openOverlay(box => IB.careScene(box, C, 'jugar', details => {
         const result=rehearse(details);
-        if (result.ok) IB.save(C);
+        if (result.ok) save();
         return result;
       }, closeOverlay, true));
     };
     $('#overlay-close').onclick = closeOverlay;
-    $('#btn-wild').onclick = () => startFight(IB.rival(C.nivel));
     $('#btn-online').onclick = () => startOnline('queue');
     $('#btn-room').onclick = () => startOnline('create');
     $('#btn-join').onclick = () => startOnline('join', $('#room-code').value.trim().toUpperCase());
@@ -411,6 +344,7 @@
       if (v && !/^https?:\/\/[^\s]+$/.test(v)) return toast('La dirección debe empezar por http:// o https://');
       IB.setServerUrl(v);
       $('#server-url').value = IB.serverUrl();
+      school.network();
       toast('Servidor guardado');
     };
     $('#btn-settings').onclick = () => openOverlay(settings);
@@ -420,9 +354,30 @@
       if (!IB.paused && !document.hidden && !$('#screen-game').inert) render(false);
     }, 15000);
 
+    if(lab) {
+      // Este compañero solo vive en esta pestaña. Durante la pausa tampoco
+      // se entrega al guardado nativo la referencia a la partida temporal.
+      C=IB.newCreature(trial,IB.SPECIES[trial].sugerido);
+      const link=$('#playtest');
+      link.hidden=false;
+      link.innerHTML=`<a href="./">‹ Mi partida</a><span>Prueba sin guardar</span>
+        <select aria-label="Cambiar animal">${Object.entries(IB.SPECIES).map(([id,sp])=>'<option value="'+id+'">'+sp.nombre+'</option>').join('')}</select>`;
+      const pick=link.querySelector('select');
+      pick.value=trial;
+      pick.onchange=()=>{
+        const url=new URL(location.href);
+        url.searchParams.set('prueba',pick.value);
+        location.replace(url);
+      };
+      $('nav [data-tab=cuidar]').hidden=true;
+      showGame();
+      $(location.hash==='#combatir'?'nav [data-tab=combatir]':'nav [data-tab=entrenar]').click();
+      return;
+    }
     C = IB.load();
     if (C && IB.SPECIES[C.especie]) showGame();
     else { C = null; renderStart(); }
+    if (C && ['#entrenar','#combatir'].includes(location.hash)) $('nav [data-tab='+location.hash.slice(1)+']').click();
     graphicsSettings();
     if (location.hash === '#espiritus') IB.openStudio(C?.especie);
     if (location.hash === '#criaturas') IB.openIdeas(C?.especie);
