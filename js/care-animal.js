@@ -199,6 +199,24 @@
     p.touchRoll += .84 * lean;
     p.tilt += .107 * lean;
     p.stalk = Math.max(p.stalk, unit(options.stalk || 0));
+    if (mode === 'pet' && options.poise) {
+      // Antes de saltar el lince recoge las patas, el búho separa las
+      // alas y el toro baja el testuz. Un amago solo gira el cuello.
+      const k = unit(options.poise);
+      p.compression = k;
+      p.prick = k;
+      p.listen = k;
+      p.stalk = k;
+      p.touchDrop = k;
+      p.touchPitch = bull ? k : .4*k;
+      p.lookY *= 1-k;
+      expression.pupil = k;
+      p.blink *= 1-k;
+      if (owl) {
+        p.spread = .92*k;
+        p.ruffle = k;
+      }
+    }
     if (Number.isFinite(options.breath)) p.breath = reduced ? 0 : options.breath;
     if (Number.isFinite(options.jaw)) expression.jaw = unit(options.jaw);
     if (options.relief) p.blink = Math.max(p.blink, unit(options.relief));

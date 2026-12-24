@@ -1,466 +1,482 @@
-// Horno de campo. Las posiciones se numeran en sentido horario, desde las once.
-// Cada golpe de calor dora las dos porciones que quedan frente a las brasas.
-(function () {
-  const ring=[0,1,2,3,4,5], mod=i=>(i%6+6)%6, unit=x=>Math.max(0,Math.min(x,1));
-  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-  const xy=(i,r=68)=>[Math.cos((i-2)*Math.PI/3)*r,Math.sin((i-2)*Math.PI/3)*r];
-  const pan=[155,254], oven=[200,250], plate=[110,310];
-  const basket=i=>[341,167+91*i];
-  const fruit={
-    higo:{name:'Higo',plural:'Higos',fem:false},
-    pera:{name:'Pera',plural:'Peras',fem:true},
-    mora:{name:'Mora',plural:'Moras',fem:true},
-    nuez:{name:'Nuez',plural:'Nueces',fem:true}
-  };
-  function recipe(species,{seed,variant,level,weather}) {
-    const pantry={lince:['higo','mora','nuez'],buho:['mora','pera','higo'],toro:['nuez','pera','mora']}[species];
-    const first=variant%3, step=variant<3?1:-1;
-    const items=[0,1,2].map(n=>pantry[(first+3+n*step)%3]);
-    // Basta pedir dos distancias para que siempre exista al menos una solución.
-    const goals=level===0?(variant%2?[3,3]:[1,1]):level===1?(variant%2?[3,1]:[1,3]):
-      [[1,2],[2,3],[2,2],[3,2]][seed%4];
-    function clue(i) {
-      const f=fruit[items[i]];
-      return f.plural+' '+['',f.fem?'juntas':'juntos','con un fruto entre sí',f.fem?'opuestas':'opuestos'][goals[i]];
+// Piedra y brasa. Una sola hogaza sometida a dos fuentes de calor.
+// El color de cada corteza y el calor de la miga son estados independientes.
+(() => {
+  const clamp=(n,lo=0,hi=1)=>Math.min(hi,Math.max(lo,n));
+  const xy=p=>p.map(v=>v*400);
+  const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const stations=[95,305], fireMix=x=>clamp((x-112)/176);
+  const names=['A','B','Miga'];
+  const profile=[
+    ['Miga de nube',1,3],['Pan tierno',2,3],['Corteza fina',2,1],
+    ['Tueste de monte',3,2],['Dorado seco',4,0],['Costra de brasa',5,1]
+  ];
+  // Integración exacta de una fuente constante con saturación. El tiempo
+  // pertenece al contacto, de modo que soltar la pieza detiene la cocción.
+  function heat(state,face,mix,dose,fuel){
+    const [stone,fire]=fuel;
+    for(const i of [face,2]){
+      const k=i===2?1:0;
+      const rate=stone[k]*(1-mix)+fire[k]*mix;
+      state[i]=150-(150-state[i])*Math.exp(-rate*dose/150);
     }
-    const rounds=4+level;
-    return {items,goals,clue:clue(0)+'. '+clue(1)+'.',seed,weather,rounds};
   }
-  function tastes(order,{goals}) {
-    return goals.map((gap,i)=>{
-      const d=order.lastIndexOf(i)-order.indexOf(i);
-      return Math.min(d,6-d)===gap;
-    });
+  function steam(heat){
+    const [a,b,m]=heat;
+    const transfer=Math.min(13,Math.max(0,(a+b)*.5-m*.42)*.36);
+    return [Math.max(0,a-transfer),Math.max(0,b-transfer),m+transfer*1.52];
   }
-  function heat(target,i,change=1) {
-    target[i]+=change;
-    target[mod(i+1)]+=change;
-  }
-  // Se construye el puzle en sentido inverso. Partimos de tres exposiciones
-  // disjuntas y añadimos brasas a los pares según el relleno, el día y el clima.
-  // Cualquier distribución de fruta admite una cocción perfecta en los turnos dados.
-  const firstFire=(order,plan)=>mod(plan.seed+{brisa:1,sol:2,lluvia:3}[plan.weather]+order.indexOf(0));
-  function toasts(order,{seed,weather,rounds}) {
-    const target=ring.map(()=>1), climate={brisa:1,sol:2,lluvia:3}[weather];
-    const start=firstFire(order,{seed,weather});
-    const direction=(seed+order[mod(start+1)])%2?1:-1;
-    heat(target,start);
-    if(rounds>=5) heat(target,mod(start+direction*climate));
-    if(rounds>=6) heat(target,mod(start-direction*(climate===3?1:2)));
-    return target;
+  function appetite(species,{variant,level,seed,weather}){
+    const fuel={
+      brisa:[[4,13],[20,5]],sol:[[5,14],[22,5]],lluvia:[[3,12],[18,4]]
+    }[weather];
+    const index=(variant+{lince:0,buho:2,toro:4}[species])%6;
+    const [name,flame,stone]=profile[index], goal=[0,0,0];
+    // Un tueste alcanzable también solo con toques. Las dos caras no
+    // tienen por qué recibir los mismos pulsos en los niveles avanzados.
+    for(const side of [0,1]){
+      heat(goal,side,0,stone+(level===2 && !side?1:0),fuel);
+      heat(goal,side,1,flame+(side && level && seed%2?1:0),fuel);
+    }
+    const margin=9-level*2;
+    const targets=goal.map(g=>Math.round(g));
+    const miss=(v,i)=>Math.max(0,Math.abs(Math.round(v)-targets[i])-margin);
+    const value=(state,match)=>Math.round(15+(match?16:0)+
+      state.reduce((sum,v,i)=>sum+(i===2?25:22)*clamp(1-miss(v,i)/27),0));
+    return {name,fuel,margin,targets,miss,value};
   }
 
-  // Ilustraciones en coordenadas locales para reutilizar los mismos ingredientes
-  // en la despensa, la masa, el horno y la porción que se lleva a la boca.
-  const art=''+
-    '<defs>'+
-    '<radialGradient id="ck-dough" cx=".4" cy=".35" r=".7"><stop stop-color="#fff0b5"/><stop offset=".7" stop-color="#efbb69"/><stop offset=".91" stop-color="#c57837"/><stop offset="1" stop-color="#83411d"/></radialGradient>'+
-    '<linearGradient id="ck-tile" x2=".28" y2="1"><stop stop-color="#386459"/><stop offset=".8" stop-color="#153937"/><stop offset="1" stop-color="#071d20"/></linearGradient>'+
-    '<linearGradient id="ck-gold" x2=".5" y2="1"><stop stop-color="#ffeea2"/><stop offset=".5" stop-color="#c58238"/><stop offset="1" stop-color="#8f5126"/></linearGradient>'+
-    '<linearGradient id="ck-skin" x2=".36" y2="1"><stop stop-color="#bd899c"/><stop offset=".43" stop-color="#88516c"/><stop offset="1" stop-color="#42263f"/></linearGradient>'+
-    '<pattern id="ck-grain" width="56" height="32" patternUnits="userSpaceOnUse"><path d="M5 8l5-3m20 11 4 2m13 7 3-4M2 28l5-2" stroke="#873d16" opacity=".22" stroke-width="2.5" stroke-linecap="round"/><circle fill="#ffef9f" cx="21" cy="27" r="2"/></pattern>'+
-    '<g id="ck-pear-leaf"><path d="M-1-12Q2-27 21-23Q13-9-1-12" fill="#527336" stroke="#305125" stroke-width="2"/><path d="M2-14l12-6" stroke="#c2d877" stroke-width="1.5"/></g>'+
-    '<g id="ck-higo"><path d="M-4-24Q-2-16-16-6C-36 24 11 30 18 11Q23 1 11-10L0-26Z" fill="url(#ck-skin)" stroke="#4b2943" stroke-width="2"/>'+
-    '<path d="M-2-16C-6-4-22-5-15 10C-11 20 11 20 15 7Q17 0 8-7Z" fill="#c14e45" stroke="#ffe0a6" stroke-width="4"/><path d="M-10 4l5 2m5-12v5m8 3-4 3m-6 7 1-3m10-1-2 2" stroke="#ffb562" stroke-width="2.8" stroke-linecap="round"/></g>'+
-    '<g id="ck-pera"><path d="M0-13Q0-24-9-27" fill="none" stroke="#58301c" stroke-width="4"/><use href="#ck-pear-leaf"/>'+
-    '<path d="M0-17C-8-17-9-9-15-6C-32 19 3 28 15 16Q27 8 10-7Q7-18 0-17" fill="#a2af45" stroke="#575b19" stroke-width="2"/><path d="M-1-14C-8-8-4-6-13 1C-23 23 25 21 13 0Q6-5 5-12Z" fill="#fff1b1"/><path d="M-2 8q-8-3-3-7M3 9q7-4 3-7" fill="#684723"/></g>'+
-    '<g id="ck-mora"><use href="#ck-pear-leaf" transform="rotate(-25)"/>'+
-    [[-10,-9],[3,-12],[12,-5],[-14,3],[-6,14],[7,14],[15,5],[-1,0]].map(([x,y])=>
-      '<circle cx="'+x+'" cy="'+y+'" r="8.5" fill="#473154" stroke="#291f36" stroke-width="2"/><circle cx="'+(x-1)+'" cy="'+(y-3)+'" r="3" fill="#b279ad"/>').join('')+'</g>'+
-    '<g id="ck-nuez"><path d="M-4-23C-13-24-18-15-17-10Q-27-4-17 8C-23 19-9 27-1 19Q7 27 16 19Q22 14 17 7Q27-3 17-11Q17-23 6-22L0-18Z" fill="url(#ck-gold)" stroke="#6b341c" stroke-width="2"/>'+
-    '<path d="M-8-14l6 5-3 11 6 6-3 11M-15-3l6 4m15-15-3 7 3 7-1 5m9-9-4 4m-22 8 4 5m20-6-4 6" fill="none" stroke="#87451d" stroke-width="3.6" stroke-linecap="round"/><path d="M-12-11q-5 5 0 5M7-17q6-1 5 8M-8 7l4 4M8 16l5-5" fill="none" stroke="#ffe5a0" stroke-width="3"/></g>'+
-    '<g id="ck-fire"><path fill="#ed6632" d="M-21 7Q-22-4-13-14L-9-3Q2-15-2-28Q17-18 12-4L18-10Q32 17 6 23Q-18 26-21 7"/><path fill="#ffd367" d="M-11 12Q-10 5 0 0L3-11Q16 7 8 19Q-1 28-11 12"/></g>'+
-    '<g id="ck-crust"><circle cy="4" r="111" fill="#5a2918"/><circle r="111" fill="url(#ck-dough)" stroke="#6e2916" stroke-width="2"/>'+
-    '<circle r="106" fill="url(#ck-grain)"/>'+
-    ring.map(i=>'<path transform="rotate('+60*i+')" d="M-36-95Q-22-105-10-101M-1-101L8-98M19-99Q31-95 34-90" stroke="#ffe9a4" stroke-width="4" stroke-linecap="round" fill="none"/>').join('')+'</g>'+
-    '</defs>';
-  function use(id,x=0,y=0,scale=1) {
-    return '<use href="#ck-'+id+'" transform="translate('+x+' '+y+') scale('+scale+')"/>';
+  // Los detalles del horno se construyen una sola vez. Las animaciones
+  // modifican transformaciones, opacidad y ancho de las tres lecturas.
+  const stone=`
+    <defs>
+      <linearGradient id="ck-slate" x2=".28" y2="1">
+        <stop stop-color="#82776d"/><stop offset=".35" stop-color="#574f4d"/><stop offset="1" stop-color="#312e2e"/>
+      </linearGradient>
+      <linearGradient id="ck-sill" x2=".1" y2="1">
+        <stop stop-color="#b17246"/><stop offset=".13" stop-color="#8c512c"/><stop offset=".94" stop-color="#522912"/><stop offset="1" stop-color="#2b1812"/>
+      </linearGradient>
+      <radialGradient id="ck-coal" cx=".49" cy=".43" r=".65">
+        <stop stop-color="#ffdf72"/><stop offset=".45" stop-color="#ff8822"/><stop offset=".76" stop-color="#b7391c"/><stop offset="1" stop-color="#361a18"/>
+      </radialGradient>
+      <pattern id="ck-grain" width="93" height="24" patternUnits="userSpaceOnUse">
+        <path d="M7 4q26-5 72 0M15 19q53 3 65-1M-4 12q26 5 38 0q21-8 43-3l19 2" fill="none" stroke="#351706" opacity=".32"/>
+        <ellipse cx="46" cy="12" rx="7" ry="2" fill="none" stroke="#481f10" opacity=".48"/>
+        <path d="M6 17l23 1m36-8 12 1" stroke="#ebac6b" opacity=".54"/>
+      </pattern>
+      <pattern id="ck-rock" width="55" height="31" patternUnits="userSpaceOnUse">
+        <path d="M0 5L19 2 38 3 20 9 2 8ZM35 19L50 12 47 23 25 27Z" fill="#e1d3ac" opacity=".10"/>
+        <path d="M3 19l21-4L6 23zm20-8 7-6 10-1zm5 18 10-3 5 3" fill="#160d16" opacity=".32"/>
+        <path d="M6 5l8-2m24 13 8-3" stroke="#ffe0bf" opacity=".24"/>
+      </pattern>
+      <linearGradient id="ck-bread" x2=".16" y2="1">
+        <stop stop-color="#fff3c3"/><stop offset=".47" stop-color="#f8d492"/><stop offset=".83" stop-color="#e4a857"/><stop offset="1" stop-color="#c5782d"/>
+      </linearGradient>
+      <radialGradient id="ck-brown" cx=".43" cy=".49" r=".6">
+        <stop stop-color="#df953c"/><stop offset=".65" stop-color="#a44810"/><stop offset="1" stop-color="#592411"/>
+      </radialGradient>
+      <linearGradient id="ck-rind" x2="0" y2="1">
+        <stop stop-color="#c47528"/><stop offset="1" stop-color="#773614"/>
+      </linearGradient>
+      <pattern id="ck-crumb" width="43" height="25" patternUnits="userSpaceOnUse">
+        <path d="M6 16q-3-7 6-7l3 2q-2 7-9 5M27 21l4-3 5 1-4 4zM31 9q-8-4 1-6l3 2-1 4z" fill="#743104" opacity=".52"/>
+        <path d="M6 16q7 1 9-5M31 9l4-1" stroke="#ffeab0" fill="none" stroke-width="2"/>
+        <path d="M17 7l1-2m3 8 1 2M42 8l-1 1M9 22l1 1" stroke="#422009" stroke-width="2" opacity=".55"/>
+      </pattern>
+      <path id="ck-slice" d="M-65 4Q-75-13-55-27Q-38-44-11-40Q12-47 34-39Q62-38 69-22Q79-8 62 8L59 24Q56 38 38 36L-45 36Q-59 35-60 26Z"/>
+      <clipPath id="ck-left"><rect x="-83" y="-55" width="84" height="120"/></clipPath>
+      <clipPath id="ck-right"><rect y="-55" width="83" height="120"/></clipPath>
+    </defs>`;
+  const rock=Array.from({length:44},(_,i)=>{
+    const x=202+(i%11)*18,y=232+Math.floor(i/11)*21;
+    return '<path transform="translate('+x+' '+y+') rotate('+(i*47%80-35)+')" d="M-6-4L1-10L10-6 8 5-6 9-9 0Z" fill="'+['#53231a','#311e23','#762218','#c04216','#271f26'][i%5]+'" stroke="#fa8027" stroke-width="1"/>';
+  }).join('');
+  const grille=Array.from({length:9},(_,i)=>'<path d="M'+(215+20*i)+' 219l-5 92" stroke="#20171b" stroke-width="9"/><path d="M'+(213+20*i)+' 219l-5 92" stroke="#8e6655" stroke-width="2"/>').join('');
+  const hearth=`
+    <path d="M4 304L15 226Q18 213 37 213H371Q383 213 387 229L398 304Q399 321 382 325H17Q3 325 4 304Z" fill="#462719" stroke="#321d12" stroke-width="4"/>
+    <path d="M5 298L15 225Q18 214 36 214H370Q383 214 386 228L395 300Q396 313 375 314H21Q7 312 5 298Z" fill="url(#ck-slate)" stroke="#d4aa7f" stroke-width="3"/>
+    <path d="M7 301L21 226 196 218V311L19 312Z" fill="url(#ck-rock)"/>
+    <path d="M173 224l-12 8-8 12-10 4m15-11-8-1m-83 77 17-11-2-9 16-6M16 248l22 4 6 7" stroke="#312628" fill="none" stroke-width="2"/>
+    <path d="M198 218H374L388 309H198Z" fill="url(#ck-coal)"/>${rock}${grille}
+    <path d="M202 216H372Q385 216 386 233L394 296Q396 313 382 313H202Z" fill="none" stroke="#241617" stroke-width="8"/>
+    <path d="M199 218H374Q381 218 383 225L394 301M198 219V314H380" fill="none" stroke="#c58454" stroke-width="2"/>
+    <path class="ck-glow" d="M208 216Q210 199 226 190Q219 204 237 202Q244 204 241 213Q256 176 272 173Q259 186 276 205Q281 185 300 180Q286 201 309 210Q316 185 339 172Q328 198 350 196Q364 202 363 216Z" fill="url(#ck-coal)"/>
+    <g class="ck-ashes" fill="#ffb356"><path d="M228 195l3-7 1 7zm112-12 2-8 1 6zM306 186l3-8-1 8Z"/><circle cx="273" cy="193" r="2"/><circle cx="356" cy="199" r="1.6"/></g>`;
+  function slice(side) {
+    return `<g class="ck-half" clip-path="url(#ck-${side})">
+      <use href="#ck-slice" y="12" fill="url(#ck-rind)" stroke="#642e12" stroke-width="4"/>
+      <use href="#ck-slice" fill="#d88426" stroke="#793917" stroke-width="3"/>
+      <use href="#ck-slice" transform="scale(.93 .88)" fill="url(#ck-bread)" stroke="#ffc96c" stroke-width="2"/>
+      <use href="#ck-slice" fill="url(#ck-brown)" class="ck-crust"/>
+      <use href="#ck-slice" fill="url(#ck-crumb)" transform="scale(.91 .85)"/>
+      <path class="ck-marks" d="M-58-10l13 42M-40-26l16 57M-23-33l18 63M-5-36l18 66M15-38l18 69M35-34l16 57M56-23l5 23" stroke="#3d1406" fill="none" stroke-width="5"/>
+      <path d="M-53-16q10-9 16-6-4 9-16 6M-29-28q4-6 14-6-4 9-14 6M-12 5Q-4-7 0-5q-1 9-12 10M32-27q11-4 15 0-4 4-15 0M34 22Q43 10 46 15q1 7-12 7M-34 25Q-26 14-20 19q-4 8-14 6" fill="#ffd789" stroke="#996533" stroke-width="2"/>
+      <use href="#ck-slice" fill="#211614" class="ck-burn"/>
+      <path d="M-46 31l33 2M-52-23q25-18 50-13m33 1 11 2M51-31l7 4" fill="none" stroke="#ffe6aa" stroke-linecap="round" stroke-width="2"/>
+    </g>`;
   }
-  function board() {
-    return '<path d="M0 137Q169 123 400 129V400H0Z" fill="#3e231d" stroke="#d29c60" stroke-width="3"/>'+
-      '<path d="M0 144Q214 130 400 135V400H0Z" fill="#74412b"/>'+
-      [169,215,254,302,356].map((y,i)=>'<path d="M0 '+y+'q83 -'+(i+8)+' 167 -5t233 -6m-391 14q213 -11 385 -6" fill="none" stroke="#45211b" stroke-width="2" opacity=".48"/>').join('')+
-      '<path d="M0 153H400V400H0Z" fill="url(#ck-grain)" opacity=".37"/>';
+
+  function drawing(api) {
+    const {layer,field}=api;
+    field.classList.add('ck-hearth');
+    layer.innerHTML=`<svg class="ck-scene" viewBox="0 0 400 400">${stone}
+      <rect x="-200" y="221" width="800" height="210" rx="8" fill="url(#ck-sill)" stroke="#ce9360" stroke-width="3"/>
+      <rect x="-200" y="221" width="800" height="210" fill="url(#ck-grain)"/>
+      <g class="ck-fire">${hearth}</g>
+      <g class="ck-board">
+        <ellipse cx="198" cy="271" rx="180" ry="56" fill="#34170d"/>
+        <ellipse cx="198" cy="263" rx="178" ry="57" fill="#284c42" stroke="#cfac78" stroke-width="4"/>
+        <ellipse cx="198" cy="262" rx="153" ry="46" fill="#345849" stroke="#bcaf8b" stroke-width="2"/>
+        <path class="ck-cloth" d="M56 237L224 199L335 253L205 317L80 298Z" fill="#eed8ac" stroke="#653326" stroke-width="2"/>
+        <path d="M269 287q14-32 58-43m-38 17q-7-11 0-19 9 2 6 14m11-6 14-15 4 9m-45 30q17 4 24-7-17-5-24 7" fill="#97ac61" stroke="#789348" stroke-width="2"/>
+      </g>
+      <ellipse class="ck-shadow" cy="286" rx="83" ry="19" fill="#291609" opacity=".49"/>
+      <g class="ck-toast">${slice('left')}${slice('right')}</g>
+      <g class="ck-towel">
+        <path d="M129 254Q172 269 268 250L290 296L251 311Q186 293 122 306Z" fill="#d8c49c" stroke="#83593e" stroke-width="2"/>
+        <path d="M132 269Q203 279 274 265M128 279Q213 291 283 275M148 259L137 301M164 259L156 301M251 254L266 305M240 254L254 311" stroke="#994130" fill="none" stroke-width="4" opacity=".8"/>
+        <path d="M198 262L194 298L208 300Z" fill="#bea676"/>
+      </g>
+      <g class="ck-smoke" stroke="#fff5df" stroke-width="4" fill="none" stroke-linecap="round">
+        <path d="M-23-42q9-14-1-25-7-10 1-20M5-47q8-11-3-22-9-10-2-26m26 40q8-6 3-11-5-7 0-17"/>
+      </g>
+      <circle class="ck-taste" r="8" fill="#e1a548" stroke="#863914" stroke-width="2"/>
+    </svg>
+    <div class="ck-strip">${['Cara A','Cara B','Miga'].map(label=>
+      '<div><span>'+label+'</span><b></b><i><s></s><u></u></i></div>').join('')}</div>`;
+    const el=sel=>layer.querySelector('.ck-'+sel);
+    const all=sel=>Array.from(layer.querySelectorAll('.ck-'+sel));
+    const fire=el('fire'),board=el('board'),shadow=el('shadow'),cloth=el('cloth');
+    const crumb=el('taste'),towel=el('towel'),smoke=el('smoke');
+    const halves=all('half'),crust=all('crust'),marks=all('marks'),burn=all('burn');
+    const fields=Array.from(el('strip').children);
+    const meters=fields.map(f=>[f.querySelector('b'),f.querySelector('s'),f.querySelector('u')]);
+    const set=(e,a,v)=>{if(e.getAttribute(a)!==String(v)) e.setAttribute(a,v);};
+    const show=(el,on)=>set(el,'display',on?'inline':'none');
+    const at=(el,x,y,sx=1,sy=sx)=>set(el,'transform','translate('+x.toFixed(1)+' '+y.toFixed(1)+') scale('+sx.toFixed(2)+' '+sy.toFixed(2)+')');
+    function metersAt(values,down,plan,known){
+      meters.forEach(([text,fill,band],i)=>{
+        const value=Math.round(values[i]),matched=known&&!plan.miss(value,i);
+        const percent=x=>clamp(x/115)*100+'%';
+        if(text.textContent!==String(value)) text.textContent=value;
+        fill.style.width=percent(value);
+        band.style.display=known?'block':'none';
+        band.style.left=percent(plan.targets[i]-plan.margin);
+        band.style.width=percent(plan.margin*2);
+        fields[i].classList.toggle('ck-exact',matched);
+        fields[i].classList.toggle('ck-hot',known&&value>plan.targets[i]+plan.margin);
+        fields[i].classList.toggle('ck-side',i===down);
+      });
+    }
+    function table(isFire,covered,values,face){
+      show(fire,isFire);
+      show(board,!isFire);
+      show(cloth,covered);
+      const top=values[1-face];
+      for(let j=0;j<2;j++){
+        set(crust[j],'opacity',clamp(top/74).toFixed(2));
+        set(marks[j],'opacity',clamp((top-17)/70).toFixed(2));
+        set(burn[j],'opacity',clamp((top-80)/41).toFixed(2));
+      }
+    }
+    function animate(x,y,scale,flip,face,sample,steam,time,split,rest,lifted){
+      const sign=face?-1:1;
+      show(towel,rest&&!lifted);
+      const offset=split?(lifted?32*scale:-9):0;
+      at(halves[0],x+offset*sign,y,scale*sign,scale*flip);
+      if(split) at(halves[1],200+sign*9,257,sign,1);
+      else at(halves[1],x,y,scale*sign,scale*flip);
+      show(crumb,!!sample);
+      if(sample) at(crumb,...sample);
+      set(shadow,'cx',Math.round(x));
+      set(shadow,'opacity',(.51*scale*clamp((y-162)/95)).toFixed(2));
+      show(smoke,steam>0);
+      if(steam>0){
+        at(smoke,x,y-(api.reduced?0:time*22%26));
+        set(smoke,'opacity',(steam*(api.reduced?.45:.64*Math.sin((time*22%26)/26*Math.PI))).toFixed(2));
+      }
+    }
+    return {metersAt,table,animate,destroy:()=>field.classList.remove('ck-hearth')};
   }
 
   IB.careKitchen=api=>{
-    const {pref,species}=api, plan=recipe(species,api.challenge);
-    const order=ring.map(()=>null), heatMap=ring.map(()=>0), history=[], fires=[];
-    const mouth=species==='buho'?'el pico':'la boca';
-    let stage='prep', face=0, target, hand, split=false, guided=false, serving, ready=0;
-    let look=pan, received=-3, positive=false, stopped=false;
-    const matched=()=>split===pref.half;
-    const next=()=>order.indexOf(null);
-    const left=i=>2-order.filter(n=>n===i).length;
-    const success=()=>ring.filter(i=>heatMap[i]===target[i]).length;
-    const free=()=>!stopped && !serving;
-    const panX=x=>(x-200)/200;
-    function react(point,good) {
-      look=point;
-      positive=good;
-      received=api.t;
-      api.sound(good?'tap':'brush',good?620:270,panX(point[0]));
-      api.pulse('light');
+    const {species,pref,challenge}=api;
+    const plan=appetite(species,challenge);
+    const view=drawing(api);
+    const heatState=[0,0,0];
+    const serving=[200,257];
+    const mouth=()=>api.anchors.mouth.map((v,i)=>400*(v*.82+(i?-.09:.09)));
+    const foodName=species==='buho'?'pico':'hocico';
+    let face=0, pos=95, stage='fire', hand=null, known=!!challenge.bonus;
+    let covered=false, split=false, refused=false, finished=false;
+    let tasted=-10, flipped=-10, back=-10, eaten=-10, warmth=-10, toasted=false;
+    let arcStart=serving, lastHeat=-10, sniff=false;
+    const reacts=()=>{
+      const values=position();
+      const high=values.some((v,i)=>v>plan.targets[i]+plan.margin);
+      const ready=onTarget(values);
+      return ready?1:high?-1:0;
+    };
+    const position=()=>covered?steam(heatState):heatState;
+    const ready=()=>heatState[2]>.01;
+    const onTarget=values=>values.every((v,i)=>!plan.miss(v,i));
+    const read=values=>values.map((v,i)=>names[i]+' '+Math.round(v)).join(' · ');
+    function repaint(){
+      const values=position();
+      view.table(stage==='fire',covered,values,face);
+      view.metersAt(values,stage==='fire'?face:-1,plan,known);
     }
-
-    function shell(x,y,body,r=123) {
-      return '<g transform="translate('+x+' '+y+')">'+
-        '<circle cy="6" r="'+(r+4)+'" fill="#260f0c" opacity=".6"/><circle r="'+r+'" fill="url(#ck-tile)" stroke="#d99e55" stroke-width="3"/>'+
-        '<circle r="'+(r-5)+'" stroke="#fdedbc" stroke-width="2" fill="none" opacity=".55"/>'+body+'</g>';
+    function description(values=position()){
+      const misses=values.map(plan.miss);
+      const k=misses.indexOf(Math.max(...misses));
+      if(!misses[k]) return 'Se inclina y pide otro bocado. Le encanta el punto.';
+      const high=values[k]>plan.targets[k];
+      if(k===2) return high?'Deja escapar el vapor. La miga se pasó de calor.':'La miga sigue fría. La piedra la calienta despacio.';
+      if(high) return 'Rehúye la costra de la cara '+names[k]+'. El paño la ablanda.';
+      return 'Busca más crujiente en la cara '+names[k]+'. La brasa dora más.';
     }
-    function topping(i,baking) {
-      const [x,y]=xy(i,baking?61:65), id=order[i], count=heatMap[i];
-      if(id===null) {
-        const current=i===next();
-        return '<circle cx="'+x+'" cy="'+y+'" r="27" fill="'+(current?'#315548':'#a35d2c')+'" fill-opacity="'+(current?'.96':'.26')+'" stroke="'+(current?'#fffbd9':'#88481a')+'" stroke-width="2.5" stroke-dasharray="'+(current?'none':'6 5')+'"/>'+
-          (current?'<path transform="translate('+x+' '+y+')" d="M-10 0H10M0-10V10" stroke="#ffe0a3" stroke-width="4" stroke-linecap="round"/>':'');
-      }
-      const toasted=target && count>=target[i], over=target && count>target[i];
-      const body='<g transform="translate('+x+' '+y+') rotate('+(baking?face*60:0)+') translate(0 '+(baking?-5:0)+')">'+
-        '<ellipse cy="8" rx="23" ry="15" fill="#692a14" opacity=".42"/>'+
-        use(plan.items[id],0,0,baking?.82:1.04);
-      let dots='';
-      if(baking) {
-        const n=target[i];
-        dots='<g transform="translate(0 26)"><rect x="-24" y="-10" width="48" height="20" rx="10" fill="'+(over?'#892f1c':toasted?'#1e644e':'#402619')+'" stroke="#fddc95"/>';
-        if(toasted) dots+='<path d="'+(over?'M-5-5L5 5M5-5L-5 5':'M-7 0l5 4 9-9')+'" class="ck-mark"/>';
-        else for(let j=0;j<n;j++) dots+='<circle cx="'+(j-(n-1)/2)*13+'" r="4.3" stroke="#ffedb9" stroke-width="1.8" fill="'+(j<count?'#ffcd58':'none')+'"/>';
-        dots+='</g>';
-      }
-      return body+dots+'</g>';
-    }
-    function loaf(baking=false) {
-      const crust=ring.map(i=>{
-        const over=target && heatMap[i]>target[i], toasted=target && heatMap[i]===target[i];
-        const shade=over?'#6a270e':toasted?'#ba5220':'#e99e3d';
-        return '<path transform="rotate('+(i*60)+')" d="M0 0L-83-48A96 96 0 0 1 0-96Z" stroke="#924316" stroke-opacity=".38" stroke-width="1.8" fill="'+shade+'" fill-opacity="'+(over?.7:toasted?.4:.06*heatMap[i])+'"/>';
-      }).join('');
-      return use('crust')+crust+ring.map(i=>topping(i,baking)).join('')+
-        '<circle r="16" fill="#cd7438" stroke="#fee19d" stroke-width="2"/><path d="M-9 4Q-9-9 4-9Q4 4-9 4M0 9Q0 0 10 0Q10 10 0 9" fill="#fff1b7"/>';
-    }
-    function mise() {
-      const trays=plan.items.map((id,i)=>{
-        const n=left(i);
-        const tray='<g opacity="'+(n?1:.32)+'">'+use(id,0,-6,1.08)+'</g>'+
-          '<rect x="-39" y="15" width="78" height="25" rx="10" fill="#172f2b"/>'+
-          '<text y="33">'+fruit[id].name+' ×'+n+'</text>';
-        return shell(...basket(i),tray,39);
-      }).join('');
-      return board()+shell(...pan,loaf())+trays+'<g class="ck-hand"></g>';
-    }
-    function fire() {
-      const markers='<path d="M-111-62A128 128 0 0 1 111-62" stroke="#692313" stroke-width="14" fill="none"/>'+
-        '<path d="M-111-62A128 128 0 0 1 111-62" stroke="#ffd574" stroke-width="8" stroke-dasharray="15 4" fill="none"/>'+
-        [-1,1].map(s=>'<g transform="translate('+(s*65)+' -111)">'+use('fire',0,0,.8)+'</g>').join('')+
-        '<path d="M-51-90l17 7-5-19M51-90l-17 7 5-19" fill="#fff5c3" stroke="#913810" stroke-width="2"/>';
-      const button=fires.length<plan.rounds?shell(359,250,use('fire',0,0,.92),34):'';
-      return board()+shell(...oven,'<g class="ck-dial" transform="rotate('+(-face*60)+')">'+loaf(true)+'</g>'+markers)+button+
-        '<path d="M79 316Q145 420 268 378m-15-6 15 6-7 15" stroke="#f7db92" stroke-linecap="round" stroke-width="4" fill="none"/>';
-    }
-    function meal() {
-      const half=i=>'<g class="ck-piece'+i+'" transform="translate('+(plate[0]+(split?(i?6:-6):0))+' '+plate[1]+') scale(.67)" clip-path="url(#ck-clip'+i+')"><use href="#ck-food"/></g>';
-      return '<defs><g id="ck-food">'+loaf()+'</g>'+
-        '<clipPath id="ck-clip0"><rect x="-124" y="-125" width="'+(split?124:248)+'" height="250"/></clipPath>'+
-        '<clipPath id="ck-clip1"><rect y="-125" width="124" height="250"/></clipPath></defs>'+
-        '<g transform="translate(110 310) scale(.74)">'+shell(0,0,'')+'</g>'+
-        half(0)+(split?half(1):'')+'<path class="ck-cut" d="M110 225V395" stroke-dasharray="9 7" opacity="0"/>';
-    }
-    api.layer.innerHTML='<svg class="ck-scene" viewBox="0 0 400 400" aria-hidden="true">'+art+'<g class="ck-table"></g></svg>';
-    const table=api.layer.querySelector('.ck-table');
-    let moving,dial,pieces,blade;
-    function paint() {
-      api.field.classList.toggle('ck-preparing',stage!=='share');
-      table.innerHTML=stage==='prep'?mise():stage==='fire'?fire():meal();
-      moving=table.querySelector('.ck-hand');
-      dial=table.querySelector('.ck-dial');
-      pieces=[table.querySelector('.ck-piece0'),table.querySelector('.ck-piece1')];
-      blade=table.querySelector('.ck-cut');
-    }
-
-    function guide() {
-      if(stage==='prep') {
-        const n=order.filter(v=>v!==null).length;
-        api.phase('1 · Receta');
-        api.meter(n/18,n+' de 6 frutos');
-        api.title('Torta de campo');
-        const likes=tastes(order,plan);
-        const how=next()<0?(likes.every(Boolean)?'Le encanta la mezcla.':'Puedes cambiar el orden.'):
-          api.simple?'Toca un fruto para llenar el +.':'Toca un fruto o arrástralo al pan.';
-        api.hint(plan.clue+' '+how);
-      } else if(stage==='fire') {
-        const n=fires.length;
-        api.phase('2 · Brasas');
-        api.meter((1+n/plan.rounds)/3,'Fuego '+n+' de '+plan.rounds);
-        api.title(n===plan.rounds?success()+' de 6 al punto':'Tuesta por parejas');
-        if(n===plan.rounds) api.hint(success()===6?'Dorado uniforme. Es hora de compartirlo.':'Puedes deshacer el último fuego o compartir la torta tal cual.');
-        else {
-          const pending=i=>Math.max(0,target[i]-heatMap[i]);
-          const a=pending(face), b=pending(mod(face+1));
-          const status=a && b?'Puntos por llenar · '+a+' y '+b+'.':
-            a+b===0?'Gira para buscar otra pareja.':'Gira para que no se pase el trozo de la '+(a?'derecha.':'izquierda.');
-          if(heatMap.some((n,i)=>n>target[i])) api.hint('Se ha tostado de más un trozo. Deshaz el fuego o gira la torta para seguir.');
-          else if(!n && api.challenge.bonus && face===firstFire(order,plan)) api.hint('Te señala el primer par. Tuéstalo antes de girar. '+status);
-          else api.hint((api.simple?'Girar cambia la pareja. Tostar dora ambos. ':'Gira la torta y tuesta los dos trozos de arriba. ')+status);
-        }
-      } else {
-        api.phase('3 · Compartir');
-        api.meter(.7,split?'En porciones':'Torta entera');
-        api.title('El primer bocado');
-        const known=pref.halfKnown?(pref.half?'Prefiere un trozo. ':'La prefiere entera. '):'';
-        api.hint(known+(api.simple?'Elige el tamaño y acércala para ver su reacción.':
-          split?'Levanta una mitad y espera a que abra '+mouth+'.':'Corta de arriba abajo o acerca la torta entera a '+mouth+'.'));
+    function notes(hint=''){
+      if(finished) return;
+      const values=position();
+      const count=values.filter((v,i)=>!plan.miss(v,i)).length;
+      const portion=split?'Partida':'Entera';
+      if(stage==='fire'){
+        api.phase('Al fuego · Cara '+names[face]);
+        api.meter(known?count/3:clamp(values[2]/33),known?count+' de 3 al punto':'Sin catar');
+        api.title(plan.name);
+        if(hint) api.hint(hint);
+        else if(!known) api.hint(api.simple?
+          'La piedra calienta la miga y la brasa dora. Cata para descubrir su gusto.':
+          'Mantén sobre piedra o brasa y suelta para parar. Lanza hacia arriba para voltear.');
+        else if(!ready()) api.hint('Al despertar recuerda su gusto. Busca las franjas doradas con piedra y brasa.');
+        else if(api.simple) api.hint(read(values)+'. Busca '+read(plan.targets)+' (±'+plan.margin+').');
+        else api.hint('Piedra para la miga, brasa para la costra. Busca las tres franjas doradas.');
+      }else{
+        api.phase(covered?'Bajo el paño':'La cata');
+        api.meter(count/3,portion+' · '+count+'/3');
+        api.title(covered?'Reposo en paño':'El primer bocado');
+        api.hint(hint||description()+' '+(covered?'El paño pasa calor a la miga.':'Acerca el pan o vuelve al fuego.'));
       }
     }
-    function refresh() {
-      hand=null;
-      paint();
-      guide();
+    function refresh(hint){
+      repaint();
+      notes(hint);
       api.refresh();
     }
-    function put(id,i=next(),from=null) {
-      if(!free() || stage!=='prep' || i<0 || (from===null && !left(id))) return;
-      if(from===null && order[i]!==null) {
-        api.hint('Busca un hueco libre o arrastra un fruto sobre otro para intercambiarlos.');
-        return;
+    function cook(dt,x){
+      if(dt<=0) return;
+      pos=clamp(x,stations[0],stations[1]);
+      const before=plan.miss(heatState[face],face);
+      heat(heatState,face,fireMix(pos),dt/.74,plan.fuel);
+      warmth=api.t;
+      if(known&&before&&!plan.miss(heatState[face],face)) api.pulse('light');
+      const mood=reacts();
+      if(sniff!==mood){
+        if(mood) api.sound(mood===1?'settle':'pulse');
+        sniff=mood;
       }
-      if(history.length>=36) history.shift();
-      history.push(order.slice());
-      if(from!==null) order[from]=order[i];
-      order[i]=id;
-      const [x,y]=xy(i);
-      const like=id<2 && left(id)===0 && tastes(order,plan)[id];
-      react([pan[0]+x,pan[1]+y],next()===-1?tastes(order,plan).every(Boolean):like);
+      if(warmth-lastHeat>.36){
+        api.sound(pos<200?'brush':'crust');
+        lastHeat=warmth;
+      }
+      repaint();
+    }
+    function pulse(i){
+      if(finished||stage!=='fire') return;
+      cook(.74,stations[i]);
       refresh();
     }
-    function undo() {
-      if(!free()) return;
-      if(stage==='prep' && history.length) order.splice(0,6,...history.pop());
-      else if(stage==='fire' && fires.length) {
-        face=fires.pop();
-        heat(heatMap,face,-1);
-      } else return;
+    function flip(){
+      if(finished||stage!=='fire') return;
+      face=1-face;
+      flipped=api.t;
+      api.sound('brush',368);
       refresh();
     }
-    function light() {
-      if(!free() || stage!=='prep' || next()>=0) return;
-      target=toasts(order,plan);
-      if(api.challenge.bonus) face=firstFire(order,plan);
+    function taste(){
+      if(finished||stage!=='fire'||!ready()) return;
+      stage='plate';
+      known=true;
+      tasted=api.t;
+      toasted=onTarget(heatState);
+      api.sound(toasted?'settle':'pet');
+      refresh();
+    }
+    function returnToFire(){
+      if(finished||stage!=='plate') return;
       stage='fire';
-      api.sound('settle',315);
+      covered=false;
+      split=false;
+      refused=false;
+      tasted=back=-10;
       refresh();
     }
-    function turn(i,drag=0) {
-      if(!free() || stage!=='fire' || fires.length===plan.rounds) return;
-      const snap=(i-face)*60+drag;
-      face=mod(i);
-      api.sound('tap',290);
-      refresh();
-      if(!api.reduced && Math.abs(snap)>1) dial.animate?.([
-        {transform:'rotate('+(snap-face*60)+'deg)'},{transform:'rotate('+(-face*60)+'deg)'}
-      ],{duration:160,easing:'ease-out'});
+    function cover(){
+      if(finished||stage!=='plate') return;
+      covered=!covered;
+      api.sound('brush');
+      refresh(covered?'El paño ablanda las dos caras y calienta la miga. '+(onTarget(position())?'Todo al punto.':'Puedes retirarlo.'):'La tostada conserva su costra. '+description());
     }
-    function bake() {
-      if(!free() || stage!=='fire' || fires.length===plan.rounds) return;
-      heat(heatMap,face);
-      fires.push(face);
-      react([200,139],heatMap[face]<=target[face] && heatMap[mod(face+1)]<=target[mod(face+1)]);
-      api.sound('crust',325);
-      refresh();
-    }
-    function share() {
-      if(!free() || stage!=='fire' || fires.length<plan.rounds) return;
-      stage='share';
-      refresh();
-    }
-    function cut() {
-      if(!free() || stage!=='share') return;
+    function cut(){
+      if(finished||stage!=='plate') return;
       split=!split;
-      ready=0;
-      guided=false;
-      api.sound('crust',290,-.4);
-      api.pulse('light');
-      refresh();
+      refused=false;
+      api.sound('crust');
+      refresh(split?'Ofrece media rebanada. Observa si pide la otra mitad.':'Prueba con la rebanada entera.');
     }
-    function feedback() {
-      return matched()?'Se acerca y abre '+mouth+'. Puedes darle el primer bocado.':
-        pref.half?'Duda por el tamaño. Puedes retirarla y ofrecerle una mitad.':'Mira la otra mitad. Prueba a ofrecerle la torta entera.';
-    }
-    function present() {
-      if(!free() || stage!=='share') return;
-      guided=!guided;
-      ready=0;
-      hand=guided?{kind:'lift',at:api.anchors.mouth.map(v=>v*400),piece:0}:null;
-      if(guided) api.hint(feedback());
-      else { paint(); guide(); }
-      api.refresh();
-    }
-    function finish(t) {
-      if(!free() || stage!=='share' || hand?.kind!=='lift') return;
-      const likes=tastes(order,plan).filter(Boolean).length;
-      const golden=success();
-      const precision=ready>=1 || guided;
-      const points=20+likes*15+golden*5+(matched()?15:0)+(precision?5:0);
-      const technique=matched() && precision && likes===2 && golden===6?'corte':undefined;
-      const tip=likes<2?'La próxima vez prueba este orden. '+plan.clue:
-        golden<6?'Hay '+golden+' de 6 al punto. Evita volver a calentar los marcados con ✓.':
-        !matched()?(pref.half?'Prefiere una mitad.':'Le gusta la torta entera.'):
-        !precision?'Espera a que abra '+mouth+' del todo.':'La combinación y el dorado le han encantado.';
-      serving={at:hand.at,piece:hand.piece,t};
-      hand=null;
-      guided=false;
-      if(!api.commit({points,half:split,technique,tip}).ok) {
-        stopped=true;
-        serving=null;
+    function offer(at=serving){
+      if(finished||stage!=='plate') return;
+      tasted=-10;
+      arcStart=at;
+      const match=split===pref.half;
+      if(!match&&!refused){
+        refused=true;
+        back=api.t;
+        api.sound('pulse');
+        refresh(pref.half?'Aparta la rebanada. Puedes partirla o insistir.':'Busca la otra mitad. Puedes unirlas o insistir.');
         return;
       }
+      finished=true;
+      eaten=api.t;
+      const values=position(),points=plan.value(values,match);
+      const tip=!match?(pref.half?'Prefiere media tostada.':'Prefiere la tostada entera.'):
+        onTarget(values)?'El punto justo en las dos caras y el centro. '+(covered?'El reposo suavizó la costra.':'Crujió al primer bocado.'):
+        description(values);
+      api.commit({points,half:split,technique:match&&points>=85?'corte':undefined,tip});
       api.sound('crust');
-      api.phase('Ración aceptada');
-      api.meter(1,points+' / 100');
-      api.title('A mesa puesta');
-      api.hint(tip);
     }
-    function options() {
-      if(!free()) return [];
-      if(stage==='prep') {
-        if(next()<0) return [['Deshacer',undo],['A las brasas',light]];
-        return [...plan.items.map((id,i)=>[fruit[id].name,()=>put(i),!left(i)]),['Deshacer',undo,!history.length]];
-      }
-      if(stage==='fire') return fires.length===plan.rounds?
-        [['Deshacer',undo],['Compartir',share]]:
-        [['Girar',()=>turn(face+1)],['Tostar',bake],['Deshacer',undo,!fires.length]];
-      if(guided) return [['Retirar',present],['Entregar',()=>finish(api.t)]];
-      return [[split?'Unir':'Partir',cut],['Acercar',present]];
+    function options(){
+      if(finished) return [];
+      if(stage==='fire') return [['Piedra',()=>pulse(0)],['Brasa',()=>pulse(1)],['Voltear',flip],['Catar',taste,!ready()]];
+      return [['Al fuego',returnToFire],[covered?'Destapar':'Paño',cover],[split?'Unir':'Partir',cut],
+        [refused?'Insistir':'Ofrecer',()=>offer()]];
     }
 
-    function slot(at) {
-      let best=-1, d=45;
-      for(const i of ring) {
-        const [x,y]=xy(i,65), gap=dist(at,[pan[0]+x,pan[1]+y]);
-        if(gap<d) { d=gap;best=i; }
-      }
-      return best;
-    }
-    const angle=p=>Math.atan2(p[1]-oven[1],p[0]-oven[0])*180/Math.PI;
-    function begin(point) {
-      if(!free() || guided) return;
-      const at=point.map(v=>v*400);
-      if(stage==='prep') {
-        const bin=plan.items.findIndex((_,i)=>dist(at,basket(i))<47);
-        const from=slot(at);
-        if(bin>=0 && left(bin)) hand={kind:'fruit',bin,from:null,origin:at};
-        else if(from>=0 && order[from]!==null) hand={kind:'fruit',bin:order[from],from,origin:at};
-        if(hand) moving.innerHTML=use(plan.items[hand.bin],0,0,1.1);
-      } else if(stage==='fire' && fires.length<plan.rounds) {
-        if(dist(at,[359,250])<36) hand={kind:'fire',origin:at};
-        else if(dist(at,oven)<135 && dist(at,oven)>25) hand={kind:'turn',angle:angle(at),origin:at};
-      } else if(stage==='share' && dist(at,plate)<100) {
-        hand={kind:'plate',origin:at,piece:split && at[0]>plate[0]?1:0};
-      }
-      if(hand) move(point);
-    }
-    function move(point) {
-      if(!hand || guided || !free()) return;
-      const at=point.map(v=>v*400);
-      hand.at=at;
-      if(hand.kind==='fruit') {
-        moving.setAttribute('transform','translate('+at[0]+' '+at[1]+')');
-      } else if(hand.kind==='turn') {
-        if(dist(at,oven)>25) {
-          hand.shift=angle(at)-hand.angle;
-          dial.setAttribute('transform','rotate('+(hand.shift-face*60)+')');
-        }
-      } else if(stage==='share') {
-        const dy=at[1]-hand.origin[1];
-        if(hand.kind==='plate' && Math.abs(dy)>9) hand.kind=dy>0 && !split?'cut':'lift';
-        if(hand.kind==='cut') {
-          blade.setAttribute('opacity','1');
-          blade.setAttribute('d','M'+plate[0]+' 230V'+Math.max(230,at[1]));
-        }
+    function begin(at,t){
+      if(finished||hand) return;
+      const p=xy(at);
+      if(stage==='fire'){
+        if(p[1]<180||p[1]>336) return;
+        hand={fire:true,from:p,at:p,start:t,last:t,origin:pos,old:heatState.slice(),oldWarm:warmth};
+        pos=clamp(p[0],95,305);
+        api.sound(pos<200?'brush':'crust');
+      }else if(distance(p,serving)<107){
+        hand={from:p,at:p};
       }
     }
-    function cancel() {
-      if(!free() || guided) return;
+    function advance(t){
+      if(!hand?.fire||api.simple) return;
+      const elapsed=Math.max(0,t-hand.last);
+      hand.last=t;
+      if(elapsed>0) cook(elapsed,hand.at[0]);
+    }
+    function move(at,t){
+      if(!hand) return;
+      advance(t);
+      hand.at=xy(at);
+      if(hand.fire) pos=clamp(hand.at[0],95,305);
+      else if(!hand.lift&&hand.at[1]<hand.from[1]-14) hand.lift=true;
+    }
+    function restore(){
+      if(hand?.fire){
+        heatState.splice(0,3,...hand.old);
+        pos=hand.origin;
+        warmth=hand.oldWarm;
+      }
       hand=null;
-      ready=0;
-      if(moving) moving.innerHTML='';
-      if(dial) dial.setAttribute('transform','rotate('+(-face*60)+')');
-      if(blade) paint();
-      guide();
     }
-    function end(point,t) {
-      if(!free() || !hand || guided) return;
-      move(point);
-      const {at,origin,kind,bin,from,shift}=hand;
-      if(kind==='fruit') {
-        const to=dist(origin,at)<20 && from===null?next():slot(at);
-        if(to>=0 && to!==from) {
-          cancel();
-          return put(bin,to,from);
+    function cancel(){
+      if(!hand) return;
+      restore();
+      repaint();
+      notes();
+    }
+    function end(at,t){
+      if(!hand) return;
+      move(at,t);
+      const {fire,from,at:p,start,lift}=hand;
+      if(fire){
+        if(p[1]<from[1]-65&&t-start<.5){
+          restore();
+          flip();
+          return;
         }
-      } else if(kind==='turn') {
-        if(dist(origin,at)<16) return turn(face+1);
-        return turn(face-Math.round((shift || 0)/60),shift || 0);
-      } else if(kind==='fire' && dist(at,origin)<36) return bake();
-      else if(kind==='cut' && origin[1]<plate[1]+8 && at[1]>plate[1]+24 && Math.abs(at[0]-plate[0])<64) return cut();
-      else if(kind==='lift' && dist(at,api.anchors.mouth.map(v=>v*400))<85) {
-        if(ready>=.38) return finish(t);
-        cancel();
-        api.hint('Aún estaba olfateando. Acerca la torta y espera a que abra '+mouth+'.');
-        return;
-      }
-      cancel();
-    }
-    function frame(dt,t) {
-      const elapsed=Math.max(0,t-received), reaction=unit(1-elapsed/1.35);
-      if(stage!=='share') {
-        const focus=hand?.at || (reaction?look:stage==='fire'?oven:pan);
-        const x=panX(focus[0]);
-        return {x,y:Math.max(.15,focus[1]/200-.65),turn:x*.58,approach:.35*reaction,
-          joy:positive?.7*reaction:0,tilt:positive?.1*reaction:-.2*reaction,
-          warm:stage==='fire'?.36:0};
-      }
-      const mouthAt=api.anchors.mouth.map(v=>v*400);
-      const lifting=hand?.kind==='lift';
-      if(guided) hand.at=mouthAt;
-      const approach=lifting?unit(1-dist(hand.at,mouthAt)/128):0;
-      if(lifting) {
-        const was=ready;
-        ready=unit(ready+dt*(approach>.32?1/(species==='toro'?.64:.5):-4));
-        if(ready===1 && was<1) {
-          api.pulse('light');
-          api.hint(feedback());
+        if(api.simple||t-start<.21){
+          restore();
+          cook(.74,p[0]);
         }
-        api.meter(.7+.28*ready,ready===1?'Boca abierta':ready?'Olfatea':'Acercamiento');
+        hand=null;
+        refresh();
+      }else{
+        hand=null;
+        if(lift&&distance(p,mouth())<84) offer(p);
+        else if(p[1]-from[1]>54&&Math.abs(p[0]-from[0])<65) cut();
+        else notes('Levanta el pan al '+foodName+' o desliza hacia abajo para cambiar el corte.');
       }
-      const bite=serving?t-serving.t:0;
-      const chew=unit(bite/(split?1.12:1.55));
-      if(serving) table.setAttribute('opacity',String(1-unit((bite-.25)/.38)));
-      const held=serving || (lifting?hand:null);
-      if(held) {
-        const piece=pieces[held.piece], into=unit(bite/.38);
-        const x=held.at[0]*(1-into)+mouthAt[0]*into, y=held.at[1]*(1-into)+mouthAt[1]*into;
-        const scale=(split?.29:.23)*(1-into);
-        const offset=split?(held.piece?-46:46)*scale:0;
-        piece.setAttribute('transform','translate('+(x+offset)+' '+(y+(guided?23:9)*(1-into))+') scale('+scale+')');
+    }
+    function frame(dt,t){
+      const grill=stage==='fire';
+      advance(t);
+      let x=grill?pos:serving[0],y=serving[1],size=1,angle=1;
+      const flipTime=api.reduced?1:clamp((t-flipped)/.42);
+      if(grill&&flipTime<1){
+        angle=-Math.cos(flipTime*Math.PI);
+        y-=Math.sin(flipTime*Math.PI)*69;
       }
-      const focus=held?.at || plate;
-      return {x:panX(focus[0]),y:panX(focus[1]),turn:panX(focus[0])*.65,approach,
-        eat:Math.sin(chew*Math.PI),progress:chew,joy:.6*Math.sin(chew*Math.PI),
-        jaw:lifting?ready*.84:undefined,relief:lifting && matched()?ready*.48:0};
+      const sample=clamp((t-tasted)/.5);
+      const chewing=clamp((t-tasted-.5)/.83);
+      const refusal=clamp((t-back)/.71);
+      const taking=clamp((t-eaten)/.54);
+      const bite=clamp((t-eaten-.43)/1.14);
+      const nose=mouth();
+      let crumb,reach=0,moveAway=0,look=[x,y];
+      if(hand?.lift){
+        [x,y]=hand.at;
+        reach=clamp(1-distance(hand.at,nose)/130);
+        size=.82-.4*reach;
+        look=hand.at;
+      }else if(finished||refusal<1){
+        const lift=finished?taking:Math.sin(refusal*Math.PI);
+        if(!api.reduced){
+          const start=refusal<1&&refusal>.5?serving:arcStart;
+          x=start[0]+(nose[0]-start[0])*lift;
+          y=start[1]+(nose[1]-start[1])*lift;
+        }
+        size=finished?1-lift:1-.69*lift;
+        reach=lift;
+        moveAway=finished?0:lift;
+        look=[x,y];
+      }else if(!grill&&sample<1){
+        const u=api.reduced?1:sample;
+        crumb=[x+(nose[0]-x)*u,y+(nose[1]-y)*u-Math.sin(u*Math.PI)*58,.99-.56*u];
+        reach=u;
+        look=crumb;
+      }
+      const sear=grill?clamp(1-(t-warmth)/.7):0;
+      const lifted=hand?.lift||finished||refusal<1;
+      view.animate(x,y,size,angle,face,crumb,sear,t,split,covered,lifted);
+      const reaction=reacts();
+      if(grill&&ready()){
+        const match=reaction===1;
+        reach=match?.82:reaction===0?.37:0;
+        moveAway=reaction<0?.85:0;
+        if(!match && !hand) look=[position()[2]<plan.targets[2]-plan.margin?95:305,260];
+      }else if(!grill&&t-tasted<1.6&&!lifted&&!toasted){
+        moveAway=(reaction<0?.92:.54)*Math.sin(chewing*Math.PI);
+      }
+      const swallow=finished?bite:chewing;
+      const savor=Math.sin(swallow*Math.PI);
+      const delight=finished?1:toasted?1:.08;
+      const dx=clamp((look[0]-200)/150,-1,1);
+      return {x:dx,y:clamp((look[1]-nose[1])/130,-1,1),turn:.66*dx-.74*moveAway,
+        approach:reach,lean:-.66*moveAway,tilt:.24*moveAway,joy:grill&&reaction===1?.86:savor*delight,
+        eat:savor,progress:swallow,relief:savor*delight*.61,warm:.13+.29*sear,
+        jaw:reach>0&&!moveAway?reach*(grill?.25:.89):undefined};
     }
-    function onSimple() {
-      if(!free()) return;
-      if(guided) present();
-      else cancel();
-    }
-    function destroy() {
-      stopped=true;
+    refresh();
+    return {options,frame,begin,move,end,cancel,onSimple:()=>notes(),destroy(){
+      finished=true;
       hand=null;
-      api.field.classList.remove('ck-preparing');
-    }
-    paint();
-    guide();
-    return {begin,move,end,cancel,frame,options,onSimple,destroy};
+      view.destroy();
+    }};
   };
 })();

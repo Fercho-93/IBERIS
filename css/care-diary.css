@@ -63,3 +63,8 @@
   .day-view b { font-size:17px }
   .day-book { padding-inline:10px }
 }
+.day-difficulty { display:flex; gap:12px; align-items:center; margin:10px 0 14px; font-size:15px; line-height:1.15; color:#d5e0d4 }
+.day-difficulty button { flex:none; padding:5px 12px; display:flex; align-items:center; gap:8px }
+.day-difficulty button::before { content:''; flex:none; width:12px; height:12px; border-radius:50%; border:1px solid currentColor }
+.day-difficulty button[aria-pressed=true] { color:#14312b; background:#f3cd8c }
+.day-difficulty button[aria-pressed=true]::before { background:#14312b; box-shadow:inset 0 0 0 2px #f3cd8c }

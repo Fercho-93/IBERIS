@@ -1,14 +1,13 @@
-// Taller del manto y resonancia. Todas las distancias están en la misma
-// escala que el escenario, independientemente de la densidad de pantalla.
+// Los gestos se miden en el espacio de la cámara. Hasta que se suelta la
+// herramienta, las fibras, el agua y los mandos solo muestran una previsión.
 (function () {
   const tau=Math.PI*2;
   const ink='#102c2b', gold='#ffd588', ivory='#fff3d4', sea='#87f0cb';
   const names=['Frente','Mejilla','Pecho'], zones=['head','cheek','body'];
-  const tools=['Pinzas','Paño','Peine'], timbres=['Redonda','Doble','En punta'];
+  const tools=['Bruma','Paño','Peine'];
   const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-  const limit=(v,min,max)=>Math.max(min,Math.min(v,max));
+  const limit=(v,min=0,max=1)=>Math.max(min,Math.min(v,max));
   const xy=([x,y])=>[x*400,y*400];
-
   function line(g,points,color,width) {
     g.beginPath();
     for(const [x,y] of points) g.lineTo(x,y);
@@ -47,563 +46,535 @@
     }
   }
 
-  // Los medallones siguen al animal, con espacio entre ellos incluso al
-  // inclinar la cabeza. También se puede tocar directamente sobre el cuerpo.
-  function locations(api) {
-    const a=api.anchors;
-    const points=[xy(a.head),xy(a.cheek),xy(a.body)];
-    return points.map(([x,y],i)=>({
-      point:[x,y],
-      badge:i===1?[339,limit(y-17,140,225)]:i===2?[63,limit(y,249,328)]:[62,limit(y-28,62,143)]
-    }));
+
+  function centers(api) {
+    return zones.map((zone,i)=>{
+      const [x,y]=xy(api.anchors[zone]);
+      // La parte alta de la frente y el lateral inferior de la mejilla
+      // dejan la mirada libre incluso cuando el compañero sigue la mano.
+      return [x+(i===1?6:0),y+[-8,14,-4][i]];
+    });
   }
-  function zoneAt(api,p) {
-    let pick=-1, near=50;
-    locations(api).forEach(({point,badge},i)=>{
-      const d=Math.min(distance(p,point),distance(p,badge));
-      if(d<near) { pick=i; near=d; }
+  function nearest(api,at) {
+    let pick=-1, d=55;
+    centers(api).forEach((p,i)=>{
+      const next=distance(p,at);
+      if(next<d){ pick=i; d=next; }
     });
     return pick;
   }
-  function map(g,api,seen,active,paint) {
-    locations(api).forEach(({point:p,badge:[x,y]},i)=>{
-      const color=seen[i]?sea:active===i?ivory:gold;
-      const path=[[x,y],[(x+p[0])/2,y],p];
-      line(g,path,'#132225a8',4);
-      line(g,path,color,1.5);
-      dot(g,...p,5,ink);
-      dot(g,...p,3.5,color);
-      dot(g,x,y,28,'#0f201db5');
-      dot(g,x,y,active===i?27:24,color);
-      dot(g,x,y,22,ink);
-      if(seen[i]) line(g,[[x-9,y],[x-3,y+6],[x+10,y-7]],sea,3);
-      else paint(x,y,i);
-      line(g,[[x-28,y+38],[x+28,y+38]],'#0c2524ea',24);
-      text(g,x,y+38,names[i],color,15);
-    });
-  }
 
-  function material(g,x,y,kind,scale,brush) {
-    g.save();
-    g.translate(x,y);
-    g.scale(scale,scale);
-    if(kind===0) {
-      // Una espiga con dos hileras de aristas.
-      g.rotate(.7);
-      line(g,[[0,14],[0,-12]],gold,1.8);
-      for(let j=0;j<3;j++) for(const side of [-1,1]) {
-        const yy=8-6*j;
-        line(g,[[0,yy],[7*side,yy-11]],'#ffd278',1);
-        line(g,[[1.5*side,yy-1],[4.5*side,yy-6]],j===1?'#de8c35':'#ffce6d',3);
-      }
-    } else if(kind===1) {
-      for(const [a,b,r] of [[-5,-3,7],[4,2,8],[6,-8,3],[-7,6,5],[12,9,2]]) {
-        dot(g,a,b,r,brush?'#9fdcde':'#cf8454');
-        dot(g,a-r*.4,b-r*.42,r*.27,brush?'#e1ffff':'#ffd89d');
-      }
-    } else {
-      for(const k of [-1,1]) {
-        g.beginPath();
-        g.ellipse(0,0,14,6,k*.68,0,tau);
-        g.strokeStyle=k>0?ivory:'#dda455';
-        g.lineWidth=2.3;
-        g.stroke();
-      }
+  // Los tres tipos de fibra pueden coexistir. El agua disuelve el polvo,
+  // pero carga los mechones. En seco, el peine suelta la costra por capas.
+  const effort=({soil,wet,mat})=>soil+wet+mat;
+  function stroke(patch,tool,full,snag) {
+    let {soil,wet,mat}=patch, rough=false, note;
+    if(tool===0) {
+      rough=wet>=2;
+      if(rough) mat=Math.min(4,mat+1);
+      wet=Math.min(4,wet+2);
+      note=rough?'Las fibras acumulan demasiada agua.':'La humedad afloja los restos.';
+    }else if(tool===1) {
+      if(wet) {
+        const take=Math.min(wet,full?2:1);
+        wet-=take;
+        soil=Math.max(0,soil-2*take);
+        note=wet?'Aún queda humedad.':'El paño se lleva la humedad.';
+      }else if(soil){
+        soil--;
+        note='En seco cuesta más. La humedad ayuda a desprender los restos.';
+      }else note='El paño resbala sobre los mechones secos.';
+    }else if(wet>=2 || snag) {
+      rough=true;
+      mat=Math.min(4,mat+1);
+      note=snag?'Se aparta al notar el tirón. Peina con suavidad hacia abajo.':
+        'El agua pesa y las púas se enganchan.';
+    }else{
+      let loose=full?2:1;
+      if(soil){soil--;loose--;}
+      mat=Math.max(0,mat-loose);
+      note=soil?'Caen restos entre las púas.':'Las fibras recuperan su caída.';
     }
-    g.restore();
-  }
-
-  // La herramienta sobresale por encima del dedo. El punto de contacto
-  // sigue visible entre las puntas de las pinzas o bajo los dientes del peine.
-  function implementAt(g,kind,[x,y]) {
-    g.save();
-    g.translate(x,y);
-    g.rotate(x>200?-.42:.42);
-    if(kind===0) {
-      for(const side of [-1,1]) {
-        const prong=[[0,-59],[side*10,-22],[side*6,-12]];
-        line(g,prong,ink,8);
-        line(g,prong,ivory,4);
-      }
-      dot(g,0,-58,5,gold);
-    } else if(kind===1) {
-      for(const [dy,color] of [[-2,ink],[0,'#89baa8'],[6,'#d7e5d4']]) {
-        line(g,[[-10,-37+dy],[10,-37+dy]],color,dy===-2?31:24);
-      }
-      line(g,[[-17,-36],[17,-36]],'#628e84',3);
-      for(const [dx,dy] of [[-21,-16],[11,-11],[23,-21]]) dot(g,dx,dy,3,ivory);
-    } else {
-      for(let j=-2;j<=2;j++) {
-        const tooth=[[j*8,-36],[j*8,-15]];
-        line(g,tooth,ink,7);
-        line(g,tooth,ivory,4);
-      }
-      line(g,[[-17,-36],[17,-36]],ink,17);
-      line(g,[[-17,-36],[17,-36]],gold,12);
-      line(g,[[-16,-39],[16,-39]],ivory,2);
-    }
-    g.restore();
-  }
-
-  // Cada herramienta tiene un recorrido con un cambio de dirección, o más.
-  // El mismo trazado se lee por tramos en el modo sin arrastre.
-  function route(kind,flip,up) {
-    const paths=[
-      [[-116,41],[-116,-38],[-24,-38],[-24,41],[116,41]],
-      [[-98,51],[-98,-51],[100,-51],[100,51],[-16,51],[-16,1],[39,1]],
-      [[-138,-46],[-48,-46],[-48,45],[55,45],[55,-46],[138,-46]]
-    ];
-    const corners=paths[kind].map(([x,y])=>[200+flip*x,302+up*y]);
-    const path=[corners[0]],steps=[];
-    for(let i=1;i<corners.length;i++) {
-      const [x,y]=corners[i], [a,b]=corners[i-1];
-      const length=distance([x,y],[a,b]);
-      const dir=x>a?'Derecha':x<a?'Izquierda':y>b?'Abajo':'Arriba';
-      // Redondear los codos sin perder las direcciones de las pasadas.
-      const k=i===corners.length-1?0:Math.min(24,Math.ceil(length/4));
-      const [nx,ny]=corners[i+1]||[x,y];
-      const r=distance([x,y],[nx,ny])||1;
-      const from=path[path.length-1];
-      const tx=x-(x-a)*k/length, ty=y-(y-b)*k/length;
-      const n=Math.ceil(distance(from,[tx,ty])/4);
-      for(let j=1;j<=n;j++) path.push([from[0]+(tx-from[0])*j/n,from[1]+(ty-from[1])*j/n]);
-      for(let j=1;j<=k;j++) {
-        const f=j/k;
-        path.push([(1-f)**2*tx+2*(1-f)*f*x+f*f*(x+k*(nx-x)/r),
-          (1-f)**2*ty+2*(1-f)*f*y+f*f*(y+k*(ny-y)/r)]);
-      }
-      steps.push({dir,stop:path.length-1});
-    }
-    return {path,steps};
+    return {soil,wet,mat,rough,note};
   }
 
   function atelier(api,g,roll,level) {
+    const {weather,bonus}=api.challenge, {species}=api;
     const brush=api.pref.brush;
-    const coat={lince:'pelaje',buho:'plumaje',toro:'manto'}[api.species];
-    const fibers={lince:'#df9853',buho:'#e3c18b',toro:'#af755a'}[api.species];
-    const materialNames=['Espiga',brush?'Rocío':'Barro','Nudo'];
-    const actions=['Suelta las púas','Frota en espiral','Abre el nudo'];
-    const weather={brisa:0,lluvia:1,sol:2}[api.challenge.weather];
-    const first=roll(3), sign=roll(2)?1:2;
-    const areas=names.map((_,i)=>{
-      const kind=(first+i*sign)%3;
-      const items=[kind];
-      if((kind-weather+3)%3<=level) items.push(kind===2?1:2);
-      return items.map(k=>({kind:k,...route(k,roll(2)?1:-1,roll(2)?1:-1)}));
+    const dustLabel=brush?'el polen':'la tierra';
+    const status=s=>(brush?'Polen ':'Tierra ')+s.soil+' · Agua '+s.wet+' · Nudos '+s.mat;
+    const tones={
+      lince:['#542b16','#bd622b','#f4bd6f','#ffe6ab'],
+      buho:['#262540','#65566f','#ab8f79','#f8e2b9'],
+      toro:['#3b2220','#823d2d','#ba7251','#f5c995']
+    }[species];
+    const start=roll(3), dir=roll(2)?1:2;
+    const areas=zones.map((_,i)=>{
+      const n=(start+i*dir)%3;
+      return {
+        soil:[brush?2:3+Number(level>0),1+roll(2),level===2?1:0][n],
+        wet:[0,weather==='lluvia'?2:roll(2),1+roll(2)][n],
+        mat:[level,1+roll(2),2+Number(level>0)+Number(level===2)][n]
+      };
     });
-    const total=4+level;
-    let selected=-1, working=false, completed=0, fault=0, misses=0;
-    let index=0, hand, done=false, redraw=true, reward=0;
-    const current=()=>areas[selected]?.[0];
-    const fraction=()=>working?index/(current().path.length-1):0;
-    const next=()=>current().steps.find(step=>step.stop>index);
-    const complete=()=>areas.map(a=>!a.length);
-    function meter() {
-      api.meter((completed+fraction())/total,completed+' / '+total+' capas');
+    const dust=areas.findIndex((_,i)=>(start+i*dir)%3===0);
+    if(bonus) areas[dust].wet=2;
+    const total=areas.reduce((v,s)=>v+effort(s),0);
+    const par=areas.reduce((v,s)=>{
+      const wetCost=Math.ceil(s.wet/2)+Math.max(0,s.soil-2*s.wet);
+      const dryCost=s.wet?wetCost:Math.min(2,s.soil);
+      return v+dryCost+Math.ceil(s.mat/2);
+    },0);
+    const grain=areas.map((_,i)=>Array.from({length:32},(_,j)=>({
+      x:i===1?roll(39)-19:roll(45)-22,y:roll(i===0?16:21)-10,w:roll(8)+8,c:roll(4),
+      a:(j%2?1:-1)*(.35+roll(60)/100)
+    })));
+    let selected=-1, tool=1, water=1+(weather==='sol'?0:1);
+    let work=0, strain=0, hand, done=false, residue, recoil=0, lastStroke=-5;
+    const clean=i=>!effort(areas[i]);
+    const progress=()=>limit(1-areas.reduce((v,s)=>v+effort(s),0)/total);
+    function describe(note) {
+      if(done) return;
+      const inspect=selected>=0;
+      if(g.canvas.dataset) g.canvas.dataset.tool=api.simple?'':String(tool);
+      const active=inspect?names[selected]:brush?'Cepillado':'Aseo';
+      api.phase(active+(api.simple?'':' · '+tools[tool]));
+      api.meter(progress(),areas.filter((_,i)=>clean(i)).length+' / 3 zonas');
+      api.title('A flor de piel');
+      const startHint=api.simple?'Examina una zona. La bruma ablanda '+dustLabel+', el paño absorbe y el peine separa.':
+        'Pasa el paño por el manto. La bruma ablanda '+dustLabel+' y el peine suelta nudos.';
+      const text=note || (inspect?(api.simple?'Elige una herramienta para la siguiente pasada.':
+        ['Rocía las zonas secas.','Frota sobre el manto. El paño absorbe la humedad.',
+          'Peina hacia abajo. Si notas resistencia, alivia la presión.'][tool]):startHint);
+      api.hint(inspect && api.simple?status(areas[selected])+'. '+text:text);
     }
-    function describe(hint) {
-      redraw=true;
-      meter();
-      const item=current();
-      if(!item) {
-        api.phase(brush?'Cepillado':'Aseo');
-        api.title(completed?'Otra zona':'Taller del '+coat);
-        api.hint(hint||'Elige una zona. Examina lo que se ha prendido entre las fibras.');
-      } else {
-        const k=item.kind;
-        api.phase(names[selected]+' · '+(areas[selected].length>1?'Dos capas':'Última capa'));
-        api.title(materialNames[k]+(working?' · '+tools[k].toLowerCase():''));
-        api.hint(hint||(working?(api.simple?
-          'Sigue las flechas desde el círculo dorado. Ahora, '+next().dir.toLowerCase()+'.':
-          actions[k]+'. Sigue la línea desde el círculo dorado hasta el aro.'):
-          (api.challenge.bonus && !completed?'En la foto se distingue bien. Prueba con '+tools[k].toLowerCase()+'.':
-          ['Algo rígido se engancha por las puntas. ¿Con qué lo retirarías?',
-            brush?'Las gotas apelmazan las fibras. ¿Con qué las secarías?':'La tierra húmeda cubre las fibras. ¿Con qué la quitarías?',
-            'Las fibras se cruzan y se enredan. ¿Cómo las separarías?'][k])));
-      }
-    }
-    function choose(i) {
-      if(done || !areas[i]?.length || current()) return;
+    function choose(i){
+      if(done || clean(i)) return;
       selected=i;
-      api.sound('tap',330+i*65);
       describe(); api.refresh();
     }
-    function pick(i) {
-      if(done || working || !current()) return;
-      if(current().kind!==i) {
-        fault++;
-        api.hint(['Agarra la espiga con las pinzas.','El paño absorbe la humedad.','Usa el peine para separar las fibras.'][current().kind]);
-        api.sound('tap',184);
+    function change(k){
+      if(done || (k===0 && !water)) return;
+      if(api.simple && selected<0) return;
+      if(api.simple) return apply(selected,k,stroke(areas[selected],k,true,false));
+      tool=k;
+      api.sound('tap',330+70*k);
+      describe(tool===0?'Pulveriza una dosis sobre el manto. Un exceso de agua apelmaza los mechones.':
+        tool===1?'Frota '+dustLabel+'. El paño absorbe la humedad.':'Peina hacia abajo con pasadas suaves y largas.');
+      api.refresh();
+    }
+    function apply(i,k,next) {
+      if(done || i<0 || clean(i) || (k===0 && !water)) return;
+      const old=areas[i];
+      if(k===0) {water--;tool=1;}
+      work++;
+      if(next.rough) strain++;
+      areas[i]=next;
+      const ok=effort(old)>effort(next);
+      lastStroke=api.t;
+      residue={i,k,ok,wet:old.wet>0};
+      recoil=next.rough?1:0;
+      api.pulse(next.rough?'medium':'light');
+      api.sound(next.rough?'tap':clean(i)?'settle':'brush',next.rough?172:350+i*60,i===1 ? .4:-.14);
+      selected=clean(i)?-1:i;
+      if(areas.every((_,j)=>clean(j))){
+        done=true;
+        const points=Math.max(35,100-4*Math.max(0,work-par)-8*strain);
+        const tip=work+' pasadas · '+(strain?strain+' tirones. Peina cuando el manto esté casi seco.':
+          'Sin tirones. '+(work>par+1?'Reserva el agua para los restos más densos.':'Las fibras vuelven a caer con suavidad.'));
+        api.commit({points,tip,technique:points>=75?'manto':undefined});
         return;
       }
-      working=true;
-      api.pulse('light');
-      describe(); api.refresh();
+      describe(clean(i)?names[i]+' en orden. Queda '+names.filter((_,k)=>!clean(k)).join(' y ').toLowerCase()+'.':next.note);
+      api.refresh();
     }
-    function advance() {
-      if(index<current().path.length-1) return;
-      api.pulse('medium');
-      api.sound('brush',460+completed*25);
-      completed++;
-      reward=1;
-      areas[selected].shift();
-      index=0;
-      working=false;
-      if(completed===total) {
-        done=true;
-        redraw=true;
-        const points=Math.max(40,100-fault*7-misses*3);
-        api.meter(1,'3 zonas');
-        api.title('Fibras en orden');
-        api.phase('Acabado');
-        api.hint('El '+coat+' vuelve a moverse con soltura.');
-        const tip=fault?'Revisa el material antes de elegir la herramienta.':misses?
-          'Retoma el trazo en el círculo dorado si pierdes el hilo.':total+' capas · Herramientas a la primera';
-        api.commit({points,tip,
-          technique:points>=75?'manto':undefined});
-      } else {
-        if(!current()) selected=-1;
-        describe(); api.refresh();
+    function begin(p){
+      if(done) return;
+      const at=xy(p), i=nearest(api,at);
+      if(i<0 || clean(i)) {
+        const left=names.filter((_,j)=>!clean(j));
+        describe('Queda por cuidar '+left.join(' · ').toLowerCase()+'.');
+        return;
       }
+      const center=centers(api)[i];
+      hand={i,at,center,origin:at,contact:at.slice(),length:0,dy:0};
     }
-    function step(dir) {
-      if(done || !working) return;
-      if(dir!==next().dir) {
-        misses++;
-        return describe('Mira la flecha que sale del círculo. Sigue hacia '+next().dir.toLowerCase()+'.');
-      }
-      index=next().stop;
-      if(index===current().path.length-1) return advance();
-      api.pulse('light');
-      describe();
-    }
-
-    // Muestrear la línea entre eventos, incluido el último del dedo. Un
-    // salto a la salida no puede cortar los recodos. Al soltar se conserva
-    // el último tramo válido y al cancelar se recupera el estado anterior.
     function move(p) {
-      if(!hand || !working || api.simple) return;
-      const dest=xy(p), path=current().path;
-      const n=Math.ceil(Math.min(800,distance(hand.at,dest))/4);
-      const previous=index;
-      for(let j=1;j<=n;j++) {
-        const at=hand.at.map((v,k)=>v+(dest[k]-v)*j/n);
-        let best=distance(at,path[index]);
-        const end=Math.min(index+12,path.length);
-        for(let i=index+1;i<end;i++) {
-          const d=distance(at,path[i]);
-          if(d<=best && d<=28) { best=d; index=i; }
-        }
-        if(best>38) hand.slipped=true;
+      if(!hand || done || api.simple) return;
+      const h=hand, at=xy(p), delta=distance(at,h.at);
+      if(!delta) return;
+      // Muestrear la superficie y no el número de eventos. Un barrido por
+      // fuera del manto no cuenta aunque la mano empiece junto a la zona.
+      const count=Math.ceil(Math.min(800,delta)/5);
+      const dx=(at[0]-h.at[0])/count, dy=(at[1]-h.at[1])/count;
+      if(delta<800) for(let j=1;j<=count;j++) {
+        const d=distance(h.center,[h.at[0]+j*dx,h.at[1]+j*dy]);
+        const contact=limit((50-d)/21);
+        h.length+=Math.hypot(dx,dy)*contact;
+        h.dy+=dy*contact;
       }
-      hand.at=dest;
-      if(index!==previous) {
-        redraw=true;
-        if(current().steps.some(s=>s.stop>previous && s.stop<=index)) api.pulse('light');
-        meter();
+      h.at=at;
+      if(tool===0) return;
+      const advance=tool===2?h.dy:h.length;
+      const snag=tool===2 && h.dy< -21;
+      const ready=advance>=14 || snag;
+      h.next=ready?stroke(areas[h.i],tool,advance>=33,snag):undefined;
+      if(ready && !h.notified) {
+        h.notified=true;
+        api.sound('brush',290);
       }
     }
     function end(p) {
       if(!hand || done) return;
-      if(!working) {
-        const i=zoneAt(api,xy(p));
-        if(i===hand.zone) choose(i);
-        hand=null;
-        return;
-      }
-      if(api.simple) {
-        hand=null;
-        if(distance(xy(p),current().path[next().stop])<35) step(next().dir);
-        return;
-      }
       move(p);
-      if(hand.slipped) misses++;
+      const h=hand;
       hand=null;
-      if(index>=current().path.length-5) {
-        index=current().path.length-1;
-        return advance();
-      }
-      describe('Puedes continuar desde el círculo dorado, sin repetir el trazo.');
-    }
-
-    function drawDetail() {
-      const {kind,path,steps}=current();
-      panel(g,213);
-      const f=fraction();
-      for(let i=0;i<31;i++) {
-        const x=32+i*11;
-        g.beginPath();
-        g.moveTo(x,231);
-        const bend=5+(1-f)*Math.sin(i*.53)*19;
-        g.bezierCurveTo(x+bend*1.6,275,x-bend,337,x+6,377);
-        g.strokeStyle=fibers;
-        g.lineWidth=2+i%4;
-        g.globalAlpha=(working?.14:.24)+.05*(i%3);
-        g.stroke();
-      }
-      g.globalAlpha=1;
-      if(!working) {
-        material(g,200,302,kind,4.1,brush);
+      if(api.simple) {
+        if(nearest(api,xy(p))===h.i) choose(h.i);
         return;
       }
-      for(let i=0;i<steps.length;i++) {
-        const [x,y]=path[steps[i].stop];
-        if(steps[i].stop>index) material(g,x,y,kind,1.35,brush);
-      }
-      line(g,path,'#0c1919d6',13);
-      line(g,path,'#f3dbacaa',4);
-      if(index) line(g,path.slice(0,index+1),sea,6);
-      let start=0;
-      for(const {stop,dir} of steps) {
-        const [x,y]=path[Math.floor((start+stop)/2)];
-        start=stop;
-        if(stop<=index) continue;
-        g.save();
-        g.translate(x,y);
-        g.rotate(['Derecha','Abajo','Izquierda','Arriba'].indexOf(dir)*tau/4);
-        line(g,[[-5,-6],[2,0],[-5,6]],ink,7);
-        line(g,[[-5,-6],[2,0],[-5,6]],ivory,3);
-        g.restore();
-      }
-      const last=path[path.length-1];
-      dot(g,...last,12,ivory);
-      dot(g,...last,8,ink);
-      dot(g,...path[index],17,'#121f1feb');
-      dot(g,...path[index],14,gold);
-      dot(g,...path[index],6,'#855732');
-      if(hand && !api.simple) implementAt(g,kind,path[index]);
+      if(tool===0 && distance(xy(p),h.center)<55) return apply(h.i,0,stroke(areas[h.i],0,true,false));
+      if(h.next) return apply(h.i,tool,h.next);
+      selected=h.i;
+      describe(tool===2?'Desliza con la caída del manto, desde la raíz hacia las puntas.':
+        'Haz una pasada o activa Por toques para elegir cada acción.');
     }
 
-    return {
-      begin(p) {
-        if(done) return;
-        const at=xy(p);
-        if(working && !api.simple && distance(at,current().path[index])>41) {
-          api.hint('Empieza sobre el círculo dorado. Puedes soltar y continuar.');
-          return;
+    // Los extremos de las fibras siguen un muelle amortiguado. El paño
+    // arrastra más cuando está cargado de agua y el peine al encontrar nudos.
+    function friction(h,dt){
+      const p=areas[h.i];
+      const resistance=tool===2?p.mat+p.wet:p.wet;
+      const alpha=api.reduced?1:1-Math.exp(-dt*27/(1+.38*resistance));
+      for(let j=0;j<2;j++) h.contact[j]+=(h.at[j]-h.contact[j])*alpha;
+    }
+    function fiber(p,i,at,h,active) {
+      if(!effort(p) && !active) return;
+      g.save();
+      g.translate(...at);
+      const xPull=h?limit((h.at[0]-h.contact[0])*.65,-14,14):0;
+      const yPull=h?limit((h.at[1]-h.contact[1])*.45,-9,10):0;
+      g.rotate(i===1?-.22:i===0 ? .12:0);
+      if(p.mat){
+        // Mechones superpuestos. Cada punta se estrecha al volver a su
+        // caída inicial, en vez de dibujar el nudo como un símbolo.
+        for(let j=0;j<4+p.mat*3;j++){
+          const f=grain[i][j], x=f.x, y=f.y;
+          const bend=f.a*(9+p.mat*2), nx=x+xPull, ny=y+yPull;
+          const tipX=nx+bend*.8,tipY=ny+f.w;
+          g.beginPath();
+          g.moveTo(x-3,y-9);
+          g.bezierCurveTo(nx-bend,ny+3,nx+bend*.68,ny+4,tipX,tipY);
+          g.bezierCurveTo(tipX-2,ny+4,nx+6-bend*.42,ny+4,x+2,y-9);
+          g.fillStyle=tones[0]+'c9';g.fill();
+          g.beginPath();
+          g.moveTo(x-1,y-8);
+          g.bezierCurveTo(nx-bend*.78,ny+3,nx+bend*.77,ny+3,tipX,tipY);
+          g.bezierCurveTo(tipX,ny+4,nx+5-bend*.48,ny-1,x+1,y-8);
+          g.fillStyle=tones[j%3===0?2:1];g.fill();
+          g.beginPath();
+          g.moveTo(x-2,y-6);
+          g.bezierCurveTo(nx-bend*.77,ny+3,nx+bend*.54,ny+2,tipX,tipY);
+          g.strokeStyle=tones[3]+'b5';g.lineWidth=.85;g.stroke();
         }
-        hand={at,start:index,zone:zoneAt(api,at)};
-        redraw=true;
-      },
-      move,end,
-      cancel() {
-        if(!hand) return;
-        index=hand.start;
-        hand=null;
-        describe();
-      },
-      onSimple:()=>describe(),
-      options() {
-        if(done) return [];
-        if(!current()) return names.map((name,i)=>[name,()=>choose(i),!areas[i].length]);
-        if(!working) return tools.map((name,i)=>[name,()=>pick(i)]);
-        return api.simple?['Izquierda','Arriba','Abajo','Derecha'].map(dir=>[dir,()=>step(dir)]):[];
-      },
-      frame(dt) {
-        if(redraw || (!done && !current())) {
-          g.clearRect(0,0,400,400);
-          if(!done && !current()) map(g,api,complete(),hand?.zone,(x,y,i)=>material(g,x,y,areas[i][0].kind,1,brush));
-          if(!done && current()) drawDetail();
-          redraw=false;
+      }
+      for(let j=0;j<p.soil*6;j++){
+        const f=grain[i][j], x=f.x+xPull*.6, y=f.y+yPull*.65;
+        const r=(j%6===0?8:1.75+f.c)*(brush ? .74 : 1);
+        g.beginPath();
+        g.ellipse(x,y,r*1.35,r,f.a,0,tau);
+        g.fillStyle=brush?'#ad7822d9':p.wet?'#4c311dd6':'#684127cd';
+        g.fill();
+        line(g,[[x-r*.7,y-r*.4],[x,y-r*.65],[x+r*.34,y-r*.53]],brush?'#ffde82':p.wet?'#d8b287':'#b4845a',1.25);
+        dot(g,x-r*1.52,y+r*1.29,r*.21,brush?'#f7d17d':'#513023cc');
+        dot(g,x+r*1.57,y-r*1.31,r*.29,'#673c20bf');
+      }
+      for(let j=0;j<p.wet*3;j++){
+        const f=grain[i][31-j], x=f.x+xPull, y=f.y+yPull+5;
+        const r=2.65+f.c;
+        g.beginPath();
+        g.ellipse(x,y,r*.76,r,0,0,tau);
+        g.fillStyle='#387e89ab';g.fill();
+        g.strokeStyle='#adf6ffba';g.lineWidth=1;g.stroke();
+        dot(g,x-r*.21,y-r*.4,r*.35,'#f8fffa');
+      }
+      if(active){
+        g.strokeStyle='#fff2caac';g.lineWidth=2;
+        for(const a of [-.6,Math.PI-.6]){
+          g.beginPath();g.ellipse(0,3,41,29,0,a,a+1.24);g.stroke();
         }
-        reward=api.reduced?0:Math.max(0,reward-dt*1.6);
-        const touch=working && hand;
-        return {zone:zones[selected],pet:touch ? .6 : 0,progress:fraction(),joy:done ? .92 : Math.max(reward,completed/total*.6),
-          relief:Math.sin(reward*Math.PI)*.74,
-          tilt:touch?(hand.at[0]-200)/230:0,x:touch?(hand.at[0]-200)/200:0,y:working ? .63 : 0};
-      },
-      detail:()=>!!current(),
-      start:describe
-    };
+      }
+      g.restore();
+    }
+    function implement(h) {
+      g.save();
+      g.translate(...h.contact);
+      g.rotate(h.contact[0]>200 ? .46:-.46);
+      const handle=g.createLinearGradient(-18,0,16,0);
+      handle.addColorStop(0,'#724321');handle.addColorStop(.52,'#d9aa6d');handle.addColorStop(1,'#754220');
+      if(tool===2){
+        for(let j=-4;j<=4;j++){
+          line(g,[[j*6,-21],[j*6,1]],'#4e351d',5);
+          line(g,[[j*6-1,-21],[j*6-1,0]],'#fbe5be',2);
+        }
+        line(g,[[-24,-22],[24,-22]],'#442915',16);
+        line(g,[[-24,-22],[24,-22]],handle,12);
+        line(g,[[-22,-24],[22,-24]],'#f7ce8c',1);
+      }else if(tool===1){
+        g.fillStyle='#28524b';g.beginPath();g.roundRect(-26,-31,53,38,10);g.fill();
+        for(let j=0;j<5;j++) line(g,[[-19,-24+j*6],[9,-24+j*6],[20,-26+j*6]],['#afd8c2','#83b1a3','#548177','#96c6ac','#d3efcf'][j],7);
+        line(g,[[-16,-26],[-17,-2]],ivory,2);
+      }else {
+        for(let j=0;j<12;j++) dot(g,(j%4-1.5)*(j+5)*.8,-(j*2),1+j%2,'#d2f6ffc7');
+      }
+      g.restore();
+    }
+    function motes(at,u) {
+      const color=residue.k===0 || residue.wet?'#c9f8f6':residue.k===2?tones[3]:'#724321';
+      for(let j=0;j<10;j++){
+        const f=grain[residue.i][j], x=at[0]+f.x*(1+u*1.6), y=at[1]+f.y+52*u*u-28*f.a*u;
+        dot(g,x,y,(1-u)*(2+f.c*.5),color);
+      }
+    }
+    function options(){
+      if(done) return [];
+      if(api.simple && selected<0) return names.map((name,i)=>[name,()=>choose(i),clean(i)]);
+      const buttons=tools.map((label,k)=>[k===0?label+' · '+water:label,()=>change(k),k===0&&!water]);
+      if(api.simple) buttons.push(['Zonas',()=>{selected=-1; describe();api.refresh();}]);
+      return buttons;
+    }
+    function frame(dt,t) {
+      const locations=centers(api);
+      const h=hand, active=h?.i??selected;
+      if(h) friction(h,dt);
+      g.clearRect(0,0,400,400);
+      if(!done) {
+        areas.forEach((s,i)=>fiber(h?.i===i&&h.next?h.next:s,i,locations[i],h?.i===i?h:null,i===active));
+        if(active>=0) {
+          line(g,[[60,22],[340,22]],'#102823e8',39);
+          text(g,200,22,status(h?.next||areas[active]),ivory,19);
+        }
+      }
+      const time=t-lastStroke;
+      if(residue && time<.5 && !api.reduced) motes(locations[residue.i],time*2);
+      if(h && !api.simple) implement(h);
+      const positive=residue?.ok || done;
+      const touch=h?.contact || (active>=0?locations[active]:[200,180]);
+      const x=limit((touch[0]-200)/120,-1,1);
+      const y=limit((touch[1]-185)/160,-1,1);
+      recoil=Math.max(0,recoil-dt*3);
+      return {zone:zones[active],x,y,turn:.3*x,lean:h?.next?.rough?-.33:x*.32,pet:h?.next?.rough?0:h ? .48:0,
+        shiver:recoil*.53,tilt:h?x*.74:0,progress:done?limit(time/1.26):0,
+        joy:done ? .92:progress()*.54,relief:positive?Math.sin(limit(time/.69)*Math.PI)*.74:0};
+    }
+    return {start:describe,frame,options,begin,move,end,cancel(){hand=null;},onSimple:()=>describe(),detail:()=>false};
   }
 
+  // Cada columna de las tres lecturas debería sumar cero. Una fuente invierte
+  // su polaridad. Las dos primeras señales no son paralelas, de modo que hay
+  // una única inversión que anula la suma de las tres simultáneamente.
   function resonance(api,g,roll,level) {
-    // El eco es una propiedad fantástica del compañero. Los valores son
-    // divisiones del instrumento y no representan constantes clínicas.
-    const check=api.pref.checkup;
-    const odd=roll(3), count=5+level;
+    const n=2+level, radius=2*n, span=2*n+1;
+    const odd=roll(3), sign=roll(2)?1:-1;
+    const channels=Array.from({length:3},()=>[]);
+    const rows=[0,1,2], first=roll(3);
+    for(let i=0;i<3;i++){
+      const a=1+roll(n), b=1+roll(n);
+      const polarity=roll(2)?1:-1;
+      const column=[-a-b,a,b];
+      rows.forEach(k=>channels[k].push(column[(k+first+i)%3]*polarity*(k===odd?-1:1)));
+    }
     const base=api.species==='buho'?486:api.species==='toro'?226:352;
-    const target=[1+roll(count),1+roll(count),roll(3)];
-    const live=target.map((n,i)=>i===2?(n+1+roll(2))%3:1+(n+roll(count-1))%count);
-    // Solo el efecto «tap» admite altura variable. Escalas discretas
-    // para que dos ecos iguales suenen igual incluso al repetir el juego.
-    const note=s=>base+s[0]*52+s[1]*9;
-    const scanned=[false,false,false];
-    const sample=i=>i===odd?live:target;
-    const active=()=>scanned.filter(Boolean).length;
+    const scanned=new Set();
+    const jump=()=>1+roll(n);
+    const biases=[jump()*sign,jump()*(roll(2)?1:-1)];
+    const pair=level>0 && roll(2)===1;
+    let stage='scan', last=-1, hand, mistakes=0, moves=0, redraw=true, settledAt;
+    let controls=[0,0], rejected=-1;
+    const signed=x=>x>0?'+'+x:String(x);
+    const error=v=>{
+      const a=(v[0]-biases[0])*(pair?-1:1), b=v[1]-biases[1];
+      return [a+b,a-b];
+    };
+    const residual=()=>error(controls);
+    const deviation=v=>Math.abs(v[0]-biases[0])+Math.abs(v[1]-biases[1]);
+    const quality=()=>1-deviation(controls)/(2*radius);
+    const message=k=>names[k]+' '+channels[k].map(signed).join(' ');
     const rail=j=>320+49*j;
-    const track=n=>122+(n-1)*238/(count-1);
-    const status=s=>'ritmo '+s[0]+', fuerza '+s[1];
-    let stage='scan', last=-1, hand, mistakes=0, edits=0, redraw=true;
-    const locked=()=>Number(live[0]===target[0])+Number(live[1]===target[1]);
-    function describe(hint) {
+    const track=k=>114+(k+n)*245/(span-1);
+    const bells=['A','B'];
+    const meterState=()=>{
+      const [x,y]=residual();
+      return 'Pulsos '+signed(x)+' · '+signed(y);
+    };
+    function describe(note) {
       redraw=true;
       switch(stage) {
         case 'scan':
-          api.meter(active()/7,active()+' / 3 ecos');
-          api.phase(check?'Revisión':'Alivio');
-          api.title('Mapa de ecos');
-          api.hint(hint||(last<0?'Escucha las tres zonas. Cada una deja una huella en el visor.':
-            names[last]+' · '+status(sample(last))+'. Explora otra zona.'));
+          api.meter(scanned.size/6,scanned.size+' / 3 lecturas');
+          api.phase(api.pref.checkup?'Revisión':'Alivio');
+          api.title('Contrafase');
+          api.hint(last<0?'Palpa la frente, la mejilla y el pecho. Cada zona emite una secuencia.':
+            message(last)+'. Una de las tres señales vuelve invertida.');
           break;
         case 'compare':
-          api.meter(3/7,'3 / 3 ecos');
-          api.phase('Comparación');
-          api.title('¿Cuál desentona?');
-          api.hint(hint||(api.simple?names.map((n,i)=>n+' '+sample(i).slice(0,2).join(' y ')).join(' · ')+'. Elige el distinto.':
-            'Dos zonas repiten la misma onda. Localiza la que rompe el patrón.'));
+          api.meter(.5,'3 / 3 lecturas');
+          api.phase('Polaridad');
+          api.title('¿Qué señal inviertes?');
+          api.hint(note||(api.simple?'Busca tres ceros. '+rows.map(message).join(' · '):
+            'Invierte una señal para anular los tres pulsos. Mantén una onda para probar.'));
           break;
         case 'tune':
-          api.meter((4+locked())/7,locked()+' / 2 ajustes');
+          api.meter(.6+.4*quality(),meterState());
           api.phase('Resonancia');
-          api.title('Afina el eco');
-          api.hint(hint||(api.simple?'Ahora, '+status(live)+'. Busca '+status(target)+'.':
-            'Desliza los dos mandos. Iguala el número y la altura de las crestas doradas.'));
-          break;
-        case 'shape':
-          api.meter(6/7,'2 / 2 ajustes');
-          api.phase('Timbre');
-          api.title('Dale forma');
-          api.hint(hint||(api.simple?['La cresta forma un arco suave. ¿Qué forma tiene?',
-            'Dos cimas suaves separadas por un valle. ¿Qué forma tiene?',
-            'Dos rectas se juntan en un vértice. ¿Qué forma tiene?'][target[2]]:
-            'Observa la onda dorada. ¿Cómo es cada una de sus crestas?'));
+          api.title('Lleva ambos a cero');
+          api.hint(note||('A '+(pair?'baja':'sube')+' los dos pulsos. B sube el primero y baja el segundo.'));
           break;
       }
     }
     function hear(i) {
       if(stage!=='scan' && stage!=='compare') return;
       last=i;
-      const signal=sample(i);
-      api.sound('tap',note(signal),i===1 ? .4 : -.24);
-      api.pulse(signal[1]>=4?'medium':'light');
+      api.sound('tap',base+channels[i][0]*31,i===1 ? .4:-.24);
       if(stage==='scan') {
-        scanned[i]=true;
-        if(active()===3) stage='compare';
+        scanned.add(i);
+        api.pulse('light');
+        if(scanned.size===3) stage='compare';
         describe();
-      } else if(i!==odd) {
-        mistakes++;
-        describe(names[i]+' comparte su eco con otra zona. Busca el ritmo que no se repite.');
-      } else {
+      }else if(i!==odd){
+        if(rejected!==i) mistakes++;
+        rejected=i;
+        const delta=rows.map(k=>channels.reduce((sum,c,j)=>sum+c[k]*(i===j?-1:1),0));
+        api.pulse('light');
+        describe('Con '+names[i].toLowerCase()+' invertida las sumas dan '+delta.map(signed).join(', ')+'. Busca tres ceros.');
+      }else{
         stage='tune';
+        api.sound('settle',base);
         describe();
       }
       api.refresh();
     }
-    function adjust(j,value) {
-      if(live[j]===value) return;
-      live[j]=value;
-      api.sound('tap',note(live));
-      if(locked()===2 || live[j]===target[j]) api.pulse('light');
+    function adjust(j,k) {
+      if(controls[j]===k) return;
+      controls[j]=k;
+      api.sound('tap',base+controls[0]*22+controls[1]*31);
       describe();
     }
-    function settle() {
-      if(locked()===2) {
-        stage='shape';
-        api.sound('settle',base);
+    function settle(j,start) {
+      const now=controls[j];
+      moves+=Math.abs(now-start);
+      if(deviation(controls)!==0) {
+        describe();
+        api.refresh();
+        return;
       }
-      describe(); api.refresh();
-    }
-    function change(j,delta) {
-      if(stage!=='tune') return;
-      const diff=Math.abs(live[j]-target[j]);
-      adjust(j,limit(live[j]+delta,1,count));
-      if(diff<Math.abs(live[j]-target[j])) edits++;
-      settle();
-    }
-    function finish(i) {
-      if(stage!=='shape') return;
-      if(i!==target[2]) {
-        mistakes++;
-        api.sound('tap',184);
-        return describe(['La cresta dorada es curva y lisa.','Hay dos cimas en cada cresta dorada.','La cresta dorada acaba en un vértice.'][target[2]]);
-      }
+      settledAt=api.t;
       stage='done';
       redraw=true;
       api.sound('settle',base);
       api.pulse('success');
       const errors=Math.max(0,mistakes-(api.challenge.bonus?1:0));
-      const points=Math.max(40,100-10*errors-Math.min(18,3*edits));
-      api.meter(1,'3 zonas');
-      api.phase(check?'Revisión':'Alivio');
-      api.title('En armonía');
-      api.hint({lince:'Afloja los hombros y ronronea.',buho:'Ahueca las plumas y ulula.',toro:'Baja la cabeza y respira con calma.'}[api.species]);
-      api.commit({points,tip:names[odd]+' · '+status(target),
-        technique:points>=75?'alivio':undefined});
+      const extra=moves-deviation([0,0]);
+      const points=Math.max(40,100-errors*12-extra*3);
+      const tip=names[odd]+' en contrafase. '+(extra?extra+' pasos de más en la afinación.':'Afinación por la vía más corta.');
+      api.commit({points,tip,technique:points>=75?'alivio':undefined});
     }
     function move(p) {
+      if(hand && stage==='compare'){
+        const zone=compareAt(xy(p));
+        if(zone!==hand.zone){hand.zone=zone;redraw=true;}
+        return;
+      }
       if(!hand || stage!=='tune') return;
       const [x]=xy(p);
-      const n=1+Math.round(limit((x-122)/238,0,1)*(count-1));
-      adjust(hand.j,n);
+      const k=Math.round(limit((x-114)/245)*(span-1))-n;
+      adjust(hand.j,k);
     }
     function cancel() {
+      if(hand && stage==='compare') redraw=true;
       if(hand && stage==='tune') {
-        live[hand.j]=hand.initial;
+        controls[hand.j]=hand.initial;
         describe();
       }
       hand=null;
     }
-    function waveform(signal,x,y,w,h,color,thickness) {
-      const [beats,volume,shape]=signal;
+    function wave(values,x,y,w,h,color,width) {
       const points=[];
-      for(let j=0;j<=180;j++) {
-        const u=j/180;
-        const s=Math.sin(tau*u*beats);
-        // Pulso de cima redonda, bifurcada o triangular.
-        const v=shape===0?s:shape===1?s*(1.9-1.42*s*s):Math.asin(s)*2/Math.PI;
-        points.push([x+w*u,y-h*(.29+.71*volume/count)*v]);
-      }
-      line(g,points,color,thickness);
+      values.forEach((v,i)=>{
+        const pitch=w/values.length;
+        for(let j=0;j<=32;j++) {
+          const u=j/32;
+          const s=Math.sin(Math.PI*u)**4;
+          points.push([x+(i+u)*pitch,y-v*h*s]);
+        }
+      });
+      line(g,points,color,width);
     }
     function drawScope() {
-      const compare=stage==='compare', tune=stage==='tune';
       panel(g,207);
-      if(compare) {
+      if(stage==='compare') {
         names.forEach((name,i)=>{
           const y=243+57*i;
-          const s=sample(i);
-          text(g,65,y,name,i===last?gold:ivory,16);
-          line(g,[[113,y],[302,y]],'#d9f9e733',1);
-          waveform(s,113,y,189,25,sea,2.4);
-          text(g,345,y,s[0]+' · '+s[1],ivory,16);
+          const testing=hand?.zone===i;
+          const s=testing?channels[i].map(k=>-k):channels[i];
+          if(testing) line(g,[[37,y],[360,y]],'#4f8d7387',48);
+          text(g,62,y,name,rejected===i?'#ffc09c':ivory,19);
+          for(let j=0;j<3;j++){
+            const x=111+89*j;
+            line(g,[[x,y],[x+47,y]],'#d9f9e74f',1.3);
+            wave([s[j]],x,y,47,22/radius,s[j]<0?gold:sea,2.4);
+            text(g,x+64,y,signed(s[j]),ivory,21);
+          }
         });
         return;
       }
-      const y=tune?258:290, height=tune?37:53;
-      for(let i=0;i<9;i++) line(g,[[40+i*40,y-height],[40+i*40,y+height]],'#84c6b221',1);
-      line(g,[[34,y],[366,y]],'#a4cbb654',1);
-      // El timbre se aísla al final para que no oculte el ajuste de altura.
-      waveform(target,36,y,328,height,gold,5);
-      if(!tune) {
-        text(g,200,367,'REFERENCIA',gold,14);
-        return;
+      const levels=residual();
+      for(let j=0;j<2;j++){
+        const x=35+j*179, y=255;
+        const color=levels[j]===0?ivory:j===0?gold:sea;
+        for(let k=0;k<5;k++) line(g,[[x+k*37,y-34],[x+k*37,y+34]],'#84c6b221',1);
+        line(g,[[x,y],[x+150,y]],'#a4cbb654',1.5);
+        wave([levels[j]],x,y,150,39/Math.max(radius,...levels.map(Math.abs)),color,3);
+        text(g,x+12,y-19,signed(levels[j]),color,21);
+        const yy=rail(j), value=controls[j];
+        text(g,65,yy,bells[j]+'  '+signed(value),ivory,20);
+        line(g,[[114,yy],[359,yy]],'#031312',8);
+        line(g,[[track(0),yy],[track(value),yy]],sea,3);
+        for(let k=-n;k<=n;k++) dot(g,track(k),yy,3,'#e6dcc0');
+        const knob=track(value);
+        dot(g,knob,yy,15,'#031e1ffd');
+        dot(g,knob,yy,12,ivory);
+        line(g,[[knob,yy-5],[knob,yy+5]],ink,2);
       }
-      waveform([live[0],live[1],target[2]],36,y,328,height,sea,2.5);
-      for(let j=0;j<2;j++) {
-        const yy=rail(j), color=live[j]===target[j]?sea:ivory;
-        text(g,66,yy,(j?'Fuerza ':'Ritmo ')+live[j],color,16);
-        line(g,[[122,yy],[360,yy]],'#031312',8);
-        line(g,[[122,yy],[track(live[j]),yy]],sea,3);
-        for(let i=1;i<=count;i++) dot(g,track(i),yy,3,'#e6dcc0');
-        const x=track(live[j]);
-        dot(g,x,yy,15,'#031e1ffd');
-        dot(g,x,yy,12,color);
-        line(g,[[x,yy-5],[x,yy+5]],ink,2);
+    }
+    function readBody() {
+      const locations=centers(api);
+      locations.forEach(([x,y],i)=>{
+        const checked=scanned.has(i), active=hand?.zone===i;
+        const color=active?ivory:checked?sea:gold;
+        g.beginPath();g.arc(x,y,15,0,tau);
+        g.strokeStyle='#1429269e';g.lineWidth=4;g.stroke();
+        g.strokeStyle=color;g.lineWidth=2;g.stroke();
+        dot(g,x,y,5,ink);
+        dot(g,x,y,3,color);
+      });
+      if(last>=0){
+        line(g,[[121,34],[279,34]],ink,54);
+        wave(channels[last],105,34,190,20/radius,sea,2.4);
       }
     }
     const compareAt=p=>p[1]>=209?limit(Math.round((p[1]-243)/57),0,2):-1;
     return {
       start:describe,
-      detail:()=>stage!=='scan' && stage!=='done',
+      detail:()=>stage==='compare'||stage==='tune',
       onSimple:()=>describe(),
       begin(p) {
         const at=xy(p);
-        if(stage==='scan') hand={zone:zoneAt(api,at)};
-        if(stage==='compare') hand={zone:compareAt(at)};
-        if(stage==='tune' && at[1]>=292 && at[0]>=88) {
+        if(stage==='scan') hand={zone:nearest(api,at)};
+        if(stage==='compare') {hand={zone:compareAt(at)};redraw=true;}
+        if(stage==='tune' && at[1]>=295 && at[0]>=88) {
           const j=Number(at[1]>=345);
-          hand={j,initial:live[j]};
+          hand={j,initial:controls[j]};
           move(p);
         }
       },
@@ -611,40 +582,42 @@
       end(p) {
         if(!hand) return;
         const {zone,j,initial}=hand;
+        redraw=true;
         if(stage==='tune') {
           move(p);
-          if(Math.abs(live[j]-target[j])>Math.abs(initial-target[j])) edits++;
-          settle();
-        } else if(zone>=0 && zone===(stage==='scan'?zoneAt(api,xy(p)):compareAt(xy(p)))) hear(zone);
+          settle(j,initial);
+        }else if(zone>=0 && zone===(stage==='scan'?nearest(api,xy(p)):compareAt(xy(p)))) hear(zone);
         hand=null;
       },
       options() {
-        if(stage==='scan'||stage==='compare') return names.map((name,i)=>[name,()=>hear(i),stage==='scan'&&scanned[i]]);
-        if(stage==='tune' && api.simple) return ['Ritmo −','Ritmo +','Fuerza −','Fuerza +'].map((name,i)=>
-          [name,()=>change(i>>1,i%2?1:-1),live[i>>1]===(i%2?count:1)]);
-        if(stage==='shape') return timbres.map((name,i)=>[name,()=>finish(i)]);
+        if(stage==='scan'||stage==='compare') return names.map((name,i)=>
+          [name,()=>hear(i),stage==='scan'&&scanned.has(i)]);
+        if(stage==='tune' && api.simple) return ['A −','A +','B −','B +'].map((name,i)=>{
+          const j=i>>1, delta=i%2?1:-1;
+          return [name,()=>{
+            if(stage!=='tune') return;
+            const prev=controls[j];
+            adjust(j,limit(prev+delta,-n,n));
+            settle(j,prev);
+          },controls[j]===delta*n];
+        });
         return [];
       },
       frame(dt,t) {
         if(stage==='scan' || redraw) g.clearRect(0,0,400,400);
-        if(stage==='scan') {
-          map(g,api,scanned,hand?.zone,(x,y)=>line(g,[[x-12,y],[x-6,y],[x-3,y-9],[x+2,y+9],[x+6,y],[x+12,y]],gold,2));
-          if(last!==-1) {
-            line(g,[[122,38],[278,38]],ink,44);
-            waveform(sample(last),114,38,172,18,sea,2.5);
-          }
-        } else if(stage!=='done' && redraw) drawScope();
+        if(stage==='scan') readBody();
+        else if(stage!=='done' && redraw) drawScope();
         redraw=false;
-        const focus=stage==='scan'?hand?.zone??last:odd;
-        const eased=stage==='done'||stage==='shape';
-        const shiver=focus===odd && !api.reduced && !eased ? .35*Math.sin(t*7)**4 : 0;
-        return {zone:zones[focus],pet:hand?.zone>=0 ? .4 : 0,approach:eased?1:active()/6,
-          shiver,healed:check||stage==='done',joy:eased ? .85 : .05,
-          relief:stage==='done' ? .55 : 0,x:focus===1 ? .32 : 0,y:stage==='scan'?0:.55};
+        const focus=stage==='scan'||stage==='compare'?hand?.zone??last:odd;
+        const eased=stage==='done';
+        const shiver=stage==='tune' && !api.reduced?(1-quality())*.55*Math.sin(t*7)**4:0;
+        return {zone:zones[focus],pet:hand?.zone>=0 ? .4:0,approach:eased?1:stage==='tune'?quality():scanned.size/7,
+          shiver,healed:api.pref.checkup||eased,joy:eased ? .85:.05,
+          progress:eased?limit((t-settledAt)/1.4):0,
+          relief:eased ? .55:0,x:focus===1 ? .32:0,y:stage==='scan'?0:.55};
       }
     };
   }
-
   IB.careSpa=api=>{
     const canvas=api.layer.ownerDocument.createElement('canvas');
     canvas.width=canvas.height=720;

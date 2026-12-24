@@ -23,12 +23,12 @@
     const dusk = IB.hasDusk(c) ? 'Para jugar al ocaso, elige Jugar › Breve › Ocaso.' :
       c.cuaderno.length ? 'Aprende otra técnica para jugar al ocaso.' : 'Aprende dos técnicas para jugar al ocaso.';
     const workshops = {
-      pet:'Contesta a las tres frases con cuatro errores o menos.',
-      jugar:'Consigue una media de 85 en las tres fotos.',
-      comer:'Resuelve la receta, dora las seis porciones y espera su reacción.',
-      lavar:'Consigue 75 puntos al limpiar las fibras.',
-      curar:'Afina los ecos con al menos 75 puntos.',
-      dormir:'Alinea los dos cielos con cuatro giros de margen.'
+      pet:'Juega tres pulsos y consigue una media de 80. Un giro de cabeza puede ser un amago.',
+      jugar:'Consigue 85 de media entre el retrato del zorro y su salto.',
+      comer:'Sirve la ración preferida y consigue 85 puntos. Cata una miga antes de retirar el pan.',
+      lavar:'Consigue 75 puntos al soltar la tierra y desenredar el manto.',
+      curar:'Compensa las tres señales y consigue al menos 75 puntos.',
+      dormir:'Resguarda el nido y al menos dos flores de la crecida.'
     };
     const rows = Object.entries(entries).map(([action, [label, hint, observation]]) => {
       const id = IB.careTechniques[action], observed = c.cuaderno.includes(id);

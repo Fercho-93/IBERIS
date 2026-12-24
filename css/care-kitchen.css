@@ -1,27 +1,32 @@
-/* La cara queda sobre la mesa durante la receta. Al compartir la torta,
-   el lienzo recupera su posición para coincidir con los anclajes del hocico. */
-#care-field.ck-preparing #care-animal {
-  transform:translateY(-30%) scale(.65);
+/* Mantener libre la cara por encima de la piedra. La proyección del
+   hocico en care-kitchen coincide con este encuadre en todas las pieles. */
+#care-field.ck-hearth #care-animal {
+  transform-origin:0 0;
+  transform:translate(9%,-9%) scale(.82);
 }
 .ck-scene { display:block; width:100%; height:100%; overflow:visible }
-.ck-scene text {
-  fill:#fff1cd; font:700 16px system-ui,sans-serif; text-anchor:middle;
-  font-variant-numeric:tabular-nums;
+.ck-strip {
+  position:absolute; inset:auto 2.4% 2%;
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5%;
+  padding:2% 3% 3%; color:#f8eaca; background:#1f2722f7; border-radius:9px;
+  border:1px solid #c7a86c8f; font-size:clamp(13px,4cqw,18px); font-weight:700;
 }
-.ck-scene .ck-mark,.ck-scene .ck-cut {
-  stroke:#fffbe4; stroke-width:3px; fill:none; stroke-linecap:round; stroke-linejoin:round;
-}
+.ck-strip div { display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px }
+.ck-strip b { font-weight:700; font-variant-numeric:tabular-nums }
+.ck-side span { color:#ffd482; text-decoration:underline; text-underline-offset:.14em }
+.ck-strip i { position:relative; grid-column:1/-1; height:7px; background:#fdf1cf30; border-radius:2px }
+.ck-strip s { display:block; height:100%; background:#db9959; border-radius:2px }
+.ck-strip u { position:absolute; top:-3px; bottom:-3px; border:2px solid #ffe4a0; border-radius:2px }
+.ck-exact s { background:#82c3a0 }
+.ck-exact b { color:#a0f4bd }
+.ck-hot b { color:#ffb297 }
+.ck-hot s { background:#de6f55 }
+.care:has(.ck-scene) #care-options:not(:empty) { flex-wrap:nowrap }
 .care:has(.ck-scene) #care-options button {
-  min-width:44px; padding-inline:7px; font-size:clamp(14px,4vw,16px);
+  min-width:44px; padding-inline:5px; font-size:clamp(14px,4vw,16px);
 }
-.care:has(.ck-scene) #care-options button:disabled { opacity:.48 }
-.care:has(.ck-scene) #care-options:has(button:nth-child(4)) {
-  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.3fr);
-}
-.care:has(.ck-scene) #care-options:has(button:nth-child(4)) button { padding-inline:1px }
-.care:has(.ck-scene) #care-options:not(:has(button:nth-child(4))) button:nth-child(2) {
-  background:#eac082; color:#182f2c;
-}
-.care:has(.ck-scene) #care-options:not(:has(button:nth-child(4))) button:nth-child(2):active {
-  background:#fbe2ae;
+.care:has(.ck-scene) #care-options button:disabled { opacity:.55 }
+@media(max-width:365px) {
+  .care:has(.ck-scene) #care-options button { padding-inline:2px }
+  .ck-strip { font-size:13px }
 }

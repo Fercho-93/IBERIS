@@ -1,338 +1,277 @@
-// Dos encuentros sin contrarreloj. El compañero propone una frase con
-// el cuerpo y el jugador responde. Al anochecer comparten el cielo.
+// Pulso salvaje. La mano mueve el juego, no hay una secuencia que copiar.
+// Cada encuentro tiene su propia anticipación y un posible amago de cabeza.
 (() => {
-  const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(n,b));
+  const clamp=x=>Math.max(0,Math.min(x,1));
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-  const mod=(a,n=8)=>(a%n+n)%n;
-  const dirs=['Izquierda','Abajo','Derecha'];
-  const arrows=['←','↓','→'];
-  const parts={head:'frente',body:'pecho',cheek:'mejilla'};
-  const pace={lince:.69,buho:.81,toro:.93};
-  const cues={head:'Baja la cabeza',body:'Adelanta el pecho',cheek:'Ofrece la mejilla'};
+  const style={
+    lince:{t:1,attack:'Te atrapó con la pata.',signal:'Encoge las patas'},
+    buho:{t:1.04,attack:'Te rozó con el ala.',signal:'Abre las alas'},
+    toro:{t:1.14,attack:'Te alcanzó con el hocico.',signal:'Baja la cabeza'}
+  };
+  function rhythm(c,challenge,round) {
+    const {seed,level,variant}=challenge;
+    let n=(seed+Math.imul(round+1,0x9e3779b9))>>>0;
+    n=Math.imul(n^(n>>>16),0x45d9f3b);
+    n=(n^(n>>>16))>>>0;
+    const tempo=style[c.especie].t*(c.caracter==='inquieto' ? .93 : c.caracter==='afectuoso'?1.09:1);
+    return {
+      alert:tempo*(1.9+(n%97)/82+.3*round),
+      window:tempo*(.86-.125*level-.042*round),
+      fake:round===0 && level===0?0:.32+((n>>>12)%33)/100,
+      target:6+(variant+round+(n>>>20))%4
+    };
+  }
   IB.careTrust=api=>{
-    const {variant,level,seed}=api.challenge;
-    const favorite=api.pref.zone;
-    const rest=Object.keys(parts).filter(k=>k!==favorite);
-    if(variant%2) rest.reverse();
-    const zones=[favorite,...rest];
-    const beat=pace[api.species];
-    let acceptedCount=0;
-    let round=0, step=0, seq=[], zone, since, played, ready, hold, done, guide=false, missed=0;
-    let last=-10, echo=1, penalty=0;
-    api.layer.innerHTML=`<div class="trust-score"></div>
-      <svg class="trust-ink" viewBox="0 0 400 400">
-        <g><circle r="26" fill="#192d2770" stroke="#fff4c4" stroke-width="2"/>
-          <circle r="7" stroke="#443c25" fill="#ffda91" stroke-width="2"/></g>
-        <path stroke="#fff5ce" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    const {c,challenge,species}=api;
+    const animal=style[species];
+    const scores=[];
+    let hand,manual,plan,attempt=0,spare=!!challenge.bonus;
+    let spring=-5,last=-5,failed=false,done=false,catches=0,previous='',from='head';
+    let lastStroke=-5,force=0,feedback='';
+    let favoriteSeen=false;
+    const zone=api.pref.zone;
+    const quick=()=>api.simple;
+    const dot=p=>p.map(x=>Math.round(x*400)).join(' ');
+    const user=()=>quick()?manual:hand;
+    api.layer.innerHTML=`<div class="touch-history"></div>
+      <svg class="touch-strokes" viewBox="0 0 400 400">
+        <defs><linearGradient id="warm-hand" x2="1" y2="1">
+          <stop stop-color="#fff5c3"/><stop offset="1" stop-color="#e49948"/>
+        </linearGradient></defs>
+        <path class="palm-trail" fill="none" stroke="url(#warm-hand)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        <g class="palm-light" opacity="0" fill="none" stroke="#fff4c4">
+          <circle r="19" stroke-width="1.5"/><circle r="24" stroke-dasharray="2 7" stroke-width="2"/>
+        </g>
       </svg>`;
-    const staff=api.layer.querySelector('.trust-score'), dot=api.layer.querySelector('g'), ink=api.layer.querySelector('path');
-    const anchor=()=>api.anchors[zone];
-    const repeat=()=>{since=api.t;played=-1;announce();};
-    function compose() {
-      zone=zones[round];
-      step=0;
-      const start=(variant+round+level)%3;
-      seq=[start];
-      for(let j=1;j<round+2+(level===2?1:0);j++){
-        // Cambiar de dirección en cada acento permite ligar una frase
-        // entera sin levantar el dedo ni contar eventos del navegador.
-        seq.push((seq[j-1]+1+((seed>>>(4*round+j))&1))%3);
+    const history=api.layer.querySelector('.touch-history');
+    const ink=api.layer.querySelector('.palm-trail'),trail=api.layer.querySelector('.palm-light');
+    function record(){
+      history.innerHTML=[0,1,2].map((k)=>'<span class="'+(k===scores.length?'current':'')+'">'+
+        (scores[k]===undefined?'—':scores[k])+'</span>').join('');
+    }
+    function motion(at) {
+      // La proyección de la mejilla contraria se refleja con respecto al hocico.
+      const a=api.anchors;
+      const left=[2*a.mouth[0]-a.cheek[0],a.cheek[1]];
+      const locations=[['head',a.head],['cheek',a.cheek],['cheek',left],['body',a.body]];
+      let best=.196,part;
+      for(const [k,p] of locations){
+        const d=dist(at,p);
+        if(d<best){best=d;part=k;}
       }
-      staff.innerHTML=seq.map(()=>'<i></i>').join('');
-      api.phase('Contacto · '+(round+1)+'/3');
-      repeat();
-      ready=false;
-      if(api.simple || api.reduced) listen();
-      else api.refresh();
+      return part;
     }
-    function announce(){
-      api.title('A dos voces');
-      api.hint(cues[zone]+'. Mira sus movimientos y contesta con caricias en ese orden.');
+    function intro(){
+      api.phase('Pulso · '+(scores.length+1)+' / 3');
+      api.meter(0,spare?'Un intento extra':'En espera');
+      api.title('Pulso salvaje');
+      const explain=quick()?'Cinco gestos. Roce suma 1 y masaje 2. Retírate al tensarse o te pillará.':
+        'Acaricia sin parar. Suelta cuando tense el cuerpo, antes del salto. Un giro de cabeza puede ser un amago.';
+      api.hint(previous || explain);
+      feedback='';
     }
-    function describe(note=''){
-      if(!ready) return;
-      const help=guide||api.reduced||missed>1;
-      api.title('Tu turno · '+parts[zone]);
-      const tail=seq.slice(step).map(i=>dirs[i].toLowerCase()).join(', ');
-      const prompt='Desliza desde el círculo. Puedes levantar el dedo entre caricias.';
-      const lead=api.simple?'Elige en orden. ':'Desde el círculo, desliza en orden. ';
-      api.hint(note+((help||api.simple)?lead+tail[0].toUpperCase()+tail.slice(1)+'.':prompt));
+    function reset(){
+      hand=manual=null;
+      plan=rhythm(c,challenge,attempt++);
+      record();
+      intro();
+      api.refresh();
     }
-    function respond(d,t) {
-      if(!ready||done) return;
-      if(d!==seq[step]) {
-        missed++;
-        hold=null;
-        if(!api.challenge.bonus || missed>1) penalty+=5;
-        api.sound('tap',176);
-        describe('Se aparta un poco. Prueba '+dirs[seq[step]].toLowerCase()+'. ');
-        return;
+    function tension(m){
+      if(!m) return 0;
+      if(quick()) return m.heat>=plan.target?1:m.heat===plan.target-1 ? .34 : 0;
+      return clamp((m.heat-plan.alert)/.16);
+    }
+    function points(m) {
+      if(m.caught) return 20;
+      if(quick()) return Math.round(100*m.heat/plan.target);
+      const q=m.heat/plan.alert;
+      // Retirarse antes del amago conserva una parte. El tramo arriesgado
+      // empieza con la compresión y termina cuando el animal despega.
+      const aim=q<1?75*q:85+15*clamp((m.heat-plan.alert)/(plan.window*.48));
+      return Math.round(aim*(.74+.26*clamp(m.travel/.49)));
+    }
+    function leap(m,t){
+      m.caught=true;
+      spring=t;
+      failed=true;
+      api.pulse('medium');
+      api.sound('tap',184);
+    }
+    function bank(m,t){
+      const score=points(m);
+      favoriteSeen ||= m.favorite;
+      failed=!!m.caught;
+      if(!failed){
+        spring=m.heat>=(quick()?plan.target:plan.alert)?t-0.03:-5;
+        api.sound('settle',score>80?523:349);
+        api.pulse('light');
       }
       last=t;
-      echo=d;
-      api.sound('brush', [294,370,440][d],(d-1)*.5);
-      api.pulse('light');
-      acceptedCount++;
-      step++;
-      if(step===seq.length){
-        hold=null;
-        if(++round===3){
-          done=true;
-          dot.style.display=staff.style.display='none';
-          ink.setAttribute('d','');
-          api.sound('settle',494);
-          api.commit({points:Math.max(40,100-penalty),zone:favorite,
-            technique:penalty<=20?'pulso':undefined,
-            tip:!missed?'Reconociste los tres gestos. Cerró los ojos al sentir tu mano.':
-              'Se relaja al sentir tu mano en '+api.pref.zoneName+'. Puedes volver a observar el gesto en cada pausa.'});
-        }else compose();
+      from=m.part;
+      if(m.caught && spare){
+        spare=false;
+        previous='El manto suave te da otra oportunidad. '+animal.signal+' justo antes de saltar.';
       }else {
-        describe();
-        paint(false,-1);
+        if(m.caught) catches++;
+        scores.push(score);
+        previous=m.caught?animal.attack+' Retira la mano en cuanto se prepare.':
+          score>=85?'Por muy poco. La siguiente vez puede amagar antes del salto.':
+          'Te retiraste pronto. '+animal.signal+' antes de saltar.';
       }
-    }
-    function begin(at){
-      if(!ready || done || api.simple) return;
-      if(dist(at,anchor())>.165) {
-        describe('Empieza sobre el círculo. ');
-        return;
-      }
-      hold={origin:at,trail:[at],dir:-1,answers:[]};
-    }
-    function move(at,t) {
-      if(!hold || at.some(v=>v<0 || v>1)) return;
-      const {origin,trail}=hold;
-      if(dist(at,trail[trail.length-1])>.008) {
-        if(trail.length>=28) trail.shift();
-        trail.push(at);
-      }
-      const dx=at[0]-origin[0],dy=at[1]-origin[1];
-      if(Math.hypot(dx,dy)<.069) return;
-      const d=Math.abs(dx)>=Math.abs(dy)?(dx<0?0:2):dy>0?1:-1;
-      if(d<0) return;
-      const different=hold.dir!==d;
-      hold.origin=at;
-      hold.dir=d;
-      // Los acentos dibujados siguen siendo provisionales hasta soltar.
-      if(different && hold.answers.length+step<seq.length) hold.answers.push(d);
-    }
-    function end(at,t){
-      if(!hold) return;
-      move(at,t);
-      const {answers}=hold;
-      hold=null;
-      if(!answers.length) describe('Alarga un poco la caricia. ');
-      for(const d of answers){
-        const correct=d===seq[step];
-        respond(d,t);
-        if(!correct) break;
-      }
-    }
-    function options(){
-      if(done) return [];
-      if(!ready) return [['Ver la frase',()=>{guide=true;listen();}]];
-      const again=['Observar',()=>{ready=false;repeat();api.refresh();}];
-      if(api.simple) return dirs.map((d,i)=>[d,()=>respond(i,api.t)]);
-      return [again,[guide?'De memoria':'Ver la frase',()=>{guide=!guide;describe();api.refresh();}]];
-    }
-    function listen(){
-      ready=true;
-      describe();
-      paint(false,-1);
-      api.refresh();
-    }
-    function paint(showing,index){
-      const current=step+(hold?.answers.length||0);
-      for(let i=0;i<seq.length;i++){
-        const el=staff.children[i], active=showing && i===index, accepted=i<current;
-        const show=active||accepted||guide||api.simple||api.reduced||missed>1||(!ready&&i<=index);
-        const glyph=show?arrows[seq[i]]:'·';
-        if(el.textContent!==glyph) el.textContent=glyph;
-        el.classList.toggle('answer',accepted);
-        el.classList.toggle('now',active || ready && i===current);
-      }
-    }
-    function frame(dt,t){
-      const offset=(t-since)/beat-.3;
-      const index=Math.floor(offset);
-      if(!done && !ready && (index>=seq.length || api.reduced || api.simple)) listen();
-      const showing=!ready && index>=0 && !done;
-      if(showing && index!==played) {
-        played=index;
-        api.sound('tap',[294,370,440][seq[index]],(seq[index]-1)*.5);
-      }
-      const progress=acceptedCount/(9+(level===2?3:0));
-      const [x,y]=anchor();
-      if(!done){
-        api.meter(progress,ready?step+' de '+seq.length:'Observa');
-        paint(showing,index);
-        dot.setAttribute('transform','translate('+400*x+' '+400*y+')');
-        dot.style.opacity=ready?'1':'.47';
-        ink.setAttribute('d',hold?'M'+hold.trail.map(q=>q.map(v=>Math.round(v*400)).join(' ')).join('L'):'');
-      }
-      const ease=clamp(1-(t-last)/.7);
-      const pulse=showing?Math.sin(Math.PI*(offset-index)):ease;
-      const d=showing?seq[index]:echo;
-      const dx=(d-1)*pulse,dy=d===1?pulse:0;
-      return {x:dx,y:dy,turn:dx*.95,lean:dx*.8,tilt:dx,zone,
-        breath:Math.sin(t*2.35),pet:hold ? .88 : showing ? dy*.8 : done ? .96 : ease*.84,
-        joy:progress,progress:1-ease,warm:.16+progress*.27};
-    }
-    compose();
-    return {frame,options,begin,move,end,cancel:()=>{hold=null;},onSimple(){guide=api.simple;listen();}};
-  };
-
-  // Cada rueda gira en octavos. En el segundo cielo, la rueda siguiente
-  // acompaña un paso. Un giro exterior nunca deshace una rueda mayor.
-  const rings=['Exterior','Media','Interior'];
-  const radii=[117,81,45];
-  const polar=(i,p)=>{
-    const a=p*Math.PI/4;
-    return [200+radii[i]*Math.sin(a),134-radii[i]*Math.cos(a)];
-  };
-  const arc=(a,b)=>mod(a-b+4)-4;
-  const star='<path d="M0-15L4-4L13 0L4 4L0 15L-4 4L-13 0L-4-4Z" fill="#ffdd8e" stroke="#674620"/>';
-  IB.careShelter=api=>{
-    const {seed,level,variant}=api.challenge;
-    let chapter=0,target,pos,selected,count,penalty=0,par,history,drag,done=false,light=.36;
-    const finished=()=>target.every((x,i)=>x===pos[i]);
-    const progress=()=>pos.filter((v,i)=>v===target[i]).length/count;
-    const nearest=()=>pos.findIndex((v,i)=>v!==target[i]);
-    const path=(p)=>p.map((v,i)=>polar(i,v).join(',')).join(' ');
-    const link=()=>chapter===0?0:level===2?-1:1;
-    const host=api.layer;
-    const angle=at=>Math.atan2(at[0]-.5,.335-at[1])*4/Math.PI;
-    let links, glow, svg, nodes;
-    function build(){
-      count=chapter===0 && level===0?2:3;
-      selected=0;
-      history=[];
-      pos=[];target=[];
-      par=0;
-      let carry=0;
-      for(let i=0;i<count;i++){
-        const key=(seed>>>(4*i+8*chapter))%16;
-        const calm=api.challenge.bonus && chapter===0 && i===count-1;
-        const turns=calm?0:(key%2?1:-1)*(1+mod(key+variant+i,level+2));
-        target.push(mod(variant+key+chapter*3+i*3));
-        pos.push(mod(target[i]-turns-carry));
-        par+=Math.abs(turns);
-        carry=link()*turns;
-      }
-      host.innerHTML=`<svg class="firmament" viewBox="0 0 400 400">
-        <defs><radialGradient id="lunar-halo"><stop stop-color="#7f9bc1" stop-opacity=".7"/><stop offset="1" stop-color="#192747" stop-opacity="0"/></radialGradient></defs>
-        ${Array.from({length:34},(_,i)=>'<circle cx="'+mod(17+i*53+seed,390)+'" cy="'+mod(i*129+seed,271)+'" r="'+(i%3*.55+.6)+'" fill="#fff5c3" opacity=".8"/>').join('')}
-        <circle cx="200" cy="134" r="132" fill="#102045" opacity=".82"/>
-        <circle cx="200" cy="134" r="132" fill="url(#lunar-halo)" stroke="#d8c596"/>
-        <path d="M207 118a17 17 0 1 0 10 24a17 17 0 0 1-10-24" fill="#ffe5ab"/>
-        <polyline points="${path(target)} 200,134" stroke="#dee8fc" stroke-width="2" fill="none" stroke-dasharray="3 5"/>
-        <polyline class="sky-link" stroke="#ffdea2" stroke-width="2.5" fill="none"/>
-        ${pos.map((v,i)=>`<g class="star-ring">
-          <circle cx="200" cy="134" r="${radii[i]}" fill="none" stroke="#bdc8d8" stroke-opacity=".58"/>
-          ${Array.from({length:8},(_,j)=>'<circle cx="'+polar(i,j)[0]+'" cy="'+polar(i,j)[1]+'" r="2" fill="#cfd8f0"/>').join('')}
-          <circle cx="${polar(i,target[i])[0]}" cy="${polar(i,target[i])[1]}" r="14" class="sky-target" fill="#122843" stroke="#fff9de" stroke-width="3"/>
-          <g class="sky-star"><circle r="19" fill="#e2bb72" opacity=".25"/>${star}</g>
-        </g>`).join('')}
-      </svg>`;
-      svg=host.querySelector('.firmament');
-      nodes=Array.from(svg.querySelectorAll('.star-ring'));
-      links=svg.querySelector('.sky-link');
-      glow=nodes.map(el=>el.querySelector('.sky-star'));
-      update();
-    }
-    function draw(p=pos){
-      nodes.forEach((g,i)=>{
-        glow[i].setAttribute('transform','translate('+polar(i,p[i]).join(' ')+')');
-        g.classList.toggle('selected',selected===i);
-        g.classList.toggle('aligned',target[i]===p[i]);
-      });
-      links.setAttribute('points',path(p)+' 200,134');
-    }
-    function update(){
-      draw();
-      api.phase('Cielo '+(chapter+1)+' / 2');
-      api.meter((chapter+progress())/2,Math.round(progress()*count)+' de '+count+' estrellas');
-      const d=arc(target[selected],pos[selected]);
-      api.title(finished()?(chapter?'La última luz':'Cielo despejado'):'Órbita '+rings[selected].toLowerCase());
-      let rule=chapter?(link()===1?'Mueve también la siguiente órbita.':'La siguiente gira al revés.'):'Lleva cada estrella a su aro.';
-      if(api.simple) rule+=' '+(d===0?'Ya encaja.':Math.abs(d)+(Math.abs(d)===1?' paso ':' pasos ')+(d>0?'a la derecha.':'a la izquierda.'));
-      else rule+=' Gira desde fuera hacia dentro.';
-      api.hint(finished()?(chapter?'Las estrellas están en su sitio. Deja que cierre los ojos.':
-        'Ya distingue la constelación. Ahora las ruedas girarán por parejas.'):rule);
-      api.refresh();
-    }
-    function rotate(base,i,turns){
-      const p=base.slice();
-      p[i]=mod(p[i]+turns);
-      if(i+1<count) p[i+1]=mod(p[i+1]+turns*link());
-      return p;
-    }
-    function turn(i,turns) {
-      if(done || finished()) return;
-      selected=i;
-      if(turns){
-        history.push({pos,i,cost:Math.abs(arc(turns,0))});
-        pos=rotate(pos,i,turns);
-        if(pos[i]===target[i]){
-          api.sound('settle',[294,370,440][i]);
-          api.pulse('light');
-          if(!finished()) selected=nearest();
-        }else api.sound('tap',240+i*55);
-      }
-      update();
-    }
-    function next(){
-      if(done || !finished()) return;
-      penalty+=Math.max(0,history.reduce((a,b)=>a+b.cost,0)-par);
-      if(!chapter) {
-        chapter++;
-        build();
-        return;
-      }
+      if(quick()) previous+=' Quedan cinco gestos.';
+      hand=manual=null;
+      if(scores.length<3) return reset();
       done=true;
-      api.sound('settle',523);
-      api.commit({points:Math.max(40,100-penalty*4),technique:penalty<5?'ocaso':undefined,
-        tip:penalty?'Afina desde la rueda exterior para conservar las estrellas ya encajadas.':'Dos cielos en el mínimo de giros. Dormirá hasta que vuelva la luz.'});
+      record();
+      const average=Math.round(scores.reduce((a,b)=>a+b)/3);
+      api.commit({points:average,zone:favoriteSeen?zone:from,technique:average>=80?'pulso':undefined,
+        tip:average>=80?'Leíste bien su postura. '+(favoriteSeen?'Buscó tu mano en '+api.pref.zoneName+'.':'Volvió a acercarse a ti.'):
+          catches?'Te alcanzó. '+animal.signal+' antes de saltar. Suelta mientras se prepara.':
+          'Si solo mueve la cabeza, sigue acariciando. Espera al cambio de postura.'});
     }
-    function options(){
-      if(done) return [];
-      if(finished()) return [[chapter?'Dejar dormir':'Siguiente cielo',next]];
-      return [['↶ Izq.',()=>turn(selected,-1)],[rings[selected],()=>turn((selected+1)%count,0)],
-        ['Der. ↷',()=>turn(selected,1)],['Deshacer',()=>{
-          const prev=history.pop();
-          if(prev){pos=prev.pos;selected=prev.i;update();}
-        },!history.length]];
-    }
-    function begin(at){
-      if(finished()||done||api.simple) return;
-      const r=dist(at,[.5,.335])*400;
-      if(r<17||r>147) return;
-      const i=clamp(Math.round((117-r)/36),0,count-1);
-      drag={i,origin:angle(at)};
+    function begin(at,t){
+      if(quick() || done || t-last<.25) return;
+      const part=motion(at);
+      if(!part) {
+        api.hint('Apoya la mano en la cabeza o el pecho y acaricia con pasadas continuas.');
+        return;
+      }
+      hand={part,favorite:part===zone,at,heat:0,travel:0,pending:0,trace:[at],still:0};
+      previous='';
+      feedback='';
     }
     function move(at){
-      if(!drag) return;
-      const delta=arc(angle(at),drag.origin);
-      draw(rotate(pos,drag.i,api.reduced?Math.round(delta):delta));
+      if(!hand || hand.caught || at.some(v=>v<0 || v>1)) return;
+      const part=motion(at), d=dist(at,hand.at);
+      if(part && motion(hand.at) && d<.24){
+        hand.travel+=d;
+        hand.pending=Math.min(.09,hand.pending+d);
+        hand.part=part;
+        hand.favorite ||= part===zone;
+      }
+      hand.at=at;
+      if(dist(at,hand.trace.at(-1))>.007){
+        hand.trace.push(at);
+        if(hand.trace.length>12) hand.trace.shift();
+      }
     }
-    function end(at){
-      if(!drag) return;
-      const {i,origin}=drag;
-      drag=null;
-      turn(i,Math.round(arc(angle(at),origin)));
+    function end(at,t){
+      if(!hand) return;
+      move(at);
+      if(hand.heat<.34 || hand.travel<.065){
+        hand=null;
+        intro();
+        api.hint('Prueba una caricia más larga. Mueve la mano sobre la cara o el pecho.');
+        return;
+      }
+      bank(hand,t);
     }
     function cancel(){
-      if(drag) draw();
-      drag=null;
+      hand=null;
+      if(!manual&&!done) intro();
+    }
+    function advance(n){
+      if(!quick()||done) return;
+      if(!manual) {
+        manual={heat:0,steps:0};
+        previous='';
+        feedback='';
+      }
+      if(manual.steps>=5) return;
+      manual.heat+=n;
+      manual.steps++;
+      manual.part=n===1?zone:zone==='body'?'head':'body';
+      manual.favorite ||= manual.part===zone;
+      lastStroke=api.t;
+      api.sound('brush',n===1?294:370);
+      if(manual.heat>plan.target){
+        leap(manual,api.t);
+        bank(manual,api.t);
+      }else {
+        read(manual);
+        api.refresh();
+      }
+    }
+    function options(){
+      if(done||!quick()) return [];
+      const spent=manual?.steps>=5;
+      return [['Roce +1',()=>advance(1),spent],['Masaje +2',()=>advance(2),spent],
+        ['Retirar',()=>{if(manual)bank(manual,api.t);},!manual]];
+    }
+    function read(m) {
+      const touch=quick();
+      const q=touch?m.heat/plan.target:m.heat/plan.alert;
+      const held=touch?m.heat>=plan.target:m.heat>=plan.alert;
+      const feint=!touch && plan.fake && q>plan.fake && q<plan.fake+.17;
+      const state=m.caught?'caught':held?'poised':touch&&m.heat===plan.target-1?'eyes':
+        touch&&manual.steps===5?'spent':feint?'feint':!touch&&m.still>.6?'still':'relax';
+      if(feedback!==state) {
+        feedback=state;
+        const cue={
+          caught:[animal.attack,'Levanta la mano para seguir.'],
+          poised:[animal.signal,touch?'Está a punto de saltar. Otra caricia puede costarte el pulso.':'La postura ha cambiado.'],
+          eyes:['Fija la mirada','Va a tensarse. Un masaje puede ser demasiado.'],
+          spent:['Último gesto','Retira la mano para conservar esta ronda.'],
+          feint:['Gira la cabeza','¿Va a saltar o está siguiendo tu mano?'],
+          still:['Espera tu mano','Desliza sobre la frente, la mejilla o el pecho para seguir.'],
+          relax:['Se deja querer',touch?'A mayor confianza, más puntos. Observa si cambia la mirada.':'Si retiras pronto la mano, conservas parte de los puntos.']
+        }[state];
+        api.title(cue[0]);
+        api.hint(cue[1]);
+      }
+      if(touch){
+        api.phase('Pulso '+(scores.length+1)+' · '+manual.steps+'/5');
+        api.meter(manual.steps/5,'Contacto '+m.heat);
+      }else api.meter(points(m)/100,m.caught?'Te pilló':points(m)+' puntos');
+    }
+    function live(dt,t){
+      const m=hand;
+      if(!m || m.caught) return;
+      const speed=dt?Math.min(1,m.pending/(.32*dt)):0;
+      m.pending=Math.max(0,m.pending-dt*.72);
+      if(speed>.08) m.still=0;
+      else m.still+=dt;
+      // Una mano quieta deja de estimularlo. Una vez que se agazapa
+      // sigue su propio impulso, aunque se detenga el dedo.
+      const before=m.heat;
+      m.heat+=dt*(before>=plan.alert?1:speed*(m.part===zone?1.2:1));
+      if(before<plan.alert && m.heat>=plan.alert) {
+        api.sound('brush',225);
+        api.pulse('light');
+      }
+      if(m.heat>=plan.alert+plan.window) leap(m,t);
     }
     function frame(dt,t){
-      const targetLight=done?1:.35+.27*chapter+.24*progress();
-      light+=(targetLight-light)*(api.reduced?1:1-Math.exp(-dt*5));
-      const [x,y]=polar(selected,pos[selected]);
-      return {night:light,rest:clamp((light-.47)*1.9),warm:(1-light)*.6,
-        breath:Math.sin(t*1.9),x:(x-200)/125,y:(y-230)/235,turn:(x-200)/230};
+      live(dt,t);
+      const m=user();
+      if(m) read(m);
+      const h=hand&&!hand.caught?hand:null;
+      if(h){
+        trail.setAttribute('transform','translate('+dot(h.at)+')');
+        ink.setAttribute('d',h.trace.length>1?'M'+h.trace.map(dot).join('L'):'');
+      }
+      trail.setAttribute('opacity',h?'1':'0');
+      if(!h) ink.setAttribute('d','');
+      const age=t-spring, jumping=age>=0 && age<.82;
+      const part=m?.part || from;
+      const pos=h?h.at:api.anchors[part];
+      const tense=m&&!m.caught?tension(m):0;
+      const fake=feedback==='feint' || feedback==='eyes';
+      const target=m&&!m.caught?(quick() ? .4+.56*clamp(1-(t-lastStroke)*1.8):.84):0;
+      force+=(target-force)*(api.reduced?1:1-Math.exp(-dt*12));
+      const x=m?clamp(pos[0])*2-1:0;
+      return {x:x*1.7,y:m?(pos[1]-.5)*2:0,turn:fake ? .9 : x*.84,zone:part,
+        lean:x*.8,tilt:fake?-.68:x,pet:force*(1-tense),poise:tense,stalk:tense,
+        relief:(1-tense)*force*.64,joy:failed?0:Math.max(force*.72,clamp(1-(t-last))),
+        play:jumping ? .17+.83*age/.82:0,vigor:.72,breath:Math.sin(t*2.7),warm:.15};
     }
-    build();
-    return {options,frame,begin,move,end,cancel,onSimple:update};
+    function onSimple(){
+      manual=hand=null;
+      previous='';
+      intro();api.refresh();
+    }
+    reset();
+    return {options,frame,begin,move,end,cancel,onSimple};
   };
 })();

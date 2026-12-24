@@ -4,9 +4,9 @@
   const labels = { cheek: 'la mejilla', head: 'la coronilla', body: 'el pecho' };
   const greetings = { lince: 'Ronronea', buho: 'Ulula en voz baja', toro: 'Apoya el hocico' };
   const games = {
-    lince: ['Sigue el vuelo de una mariposa.', 'Se agazapa en la hierba.', 'Mide la distancia del salto.'],
-    buho: ['Oye un aleteo.', 'Sigue a las polillas.', 'Espera a que se junten.'],
-    toro: ['Vigila las flores.', 'Baja los cuernos.', 'Aguarda a la mariposa.'],
+    lince: ['Ha encontrado unas huellas.', 'Se agazapa en la hierba.', 'Olfatea el rastro del zorro.'],
+    buho: ['Escucha la maleza.', 'Sigue una cola rojiza.', 'Vigila el sendero.'],
+    toro: ['Mira entre los arbustos.', 'Olfatea la tierra.', 'Escarba junto al rastro.'],
   };
   const duos = { lince: 'Quiebro de acecho', buho: 'Contracanto', toro: 'Pase de hombro' };
   const titles = {
@@ -128,14 +128,11 @@
         case 'comer':
           n.hambre += 30;
           n.higiene -= 4;
-          const cake=Number.isInteger(details.points);
           message = details.half === prefs.half ? 'Acepta la ración' :
-            cake ? (prefs.half?'Prefiere media torta':'Prefiere la torta entera') :
             prefs.half ? 'Prueba a partir el pan la próxima vez' : 'Prueba con el pan entero la próxima vez';
           if (!prefs.halfKnown && details.half === prefs.half) {
             discovered = c.gustos.merienda = true;
-            message = cake ? (prefs.half?'Prefiere media torta':'Prefiere la torta entera') :
-              prefs.half ? 'Prefiere el pan partido' : 'Prefiere el pan entero';
+            message = prefs.half ? 'Prefiere el pan partido' : 'Prefiere el pan entero';
           }
           break;
         case 'jugar':

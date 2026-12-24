@@ -2,20 +2,20 @@
 // Los dibujos se reconstruyen al abrir el diario. Nunca se guardan bitmaps.
 (() => {
   const games = {
-    comer: ['Horno de campo', 'Interpreta la receta y controla el fuego.'],
-    jugar: ['Safari de campo', 'Busca el encuadre con tu compañero.'],
-    lavar: ['Taller del manto', 'Elige la herramienta para cada zona.'],
-    curar: ['Ecos', 'Compara las señales y recupera la armonía.'],
-    pet: ['A dos voces', 'Lee sus gestos y contesta con la mano.'],
-    dormir: ['Cielo de guardia', 'Gira el firmamento para conciliar el sueño.'],
+    comer: ['Piedra y brasa', 'Dora la corteza sin resecar la miga.'],
+    jugar: ['Tras el zorro', 'Captura un retrato y un salto sin espantarlo.'],
+    lavar: ['A flor de piel', 'Suelta la tierra sin enredar las fibras.'],
+    curar: ['Contrafase', 'Encuentra la señal que rompe el equilibrio.'],
+    pet: ['Pulso salvaje', 'Retira la mano antes de que te atrape.'],
+    dormir: ['La crecida', 'Corta el paso del agua hasta el nido.'],
   };
   // Cada taller aporta una ayuda opcional al siguiente durante el día.
   // El jugador conserva la libertad de empezar o terminar en cualquiera.
   const names = ['comer','jugar','lavar','pet','curar','dormir'];
   const perks = {
-    jugar:'Una toma extra', lavar:'Pista para la primera herramienta',
-    pet:'Una caricia de margen', curar:'Un error sin penalización',
-    dormir:'Una estrella ya alineada', comer:'Primer par listo para tostar'
+    jugar:'Una foto más', lavar:'Bruma sobre la tierra seca',
+    pet:'Una segunda oportunidad', curar:'Un error de polaridad sin coste',
+    dormir:'Un dique de reserva', comer:'El punto de cocción a la vista'
   };
   const bonus=(played,k)=>played.includes(names[mod(names.indexOf(k)-1,names.length)]);
   const routes = [
@@ -43,14 +43,15 @@
     const played = names.filter(k=>valid(marks?.[k]));
     return {day,id,title,weather,first,marks,played};
   };
-  IB.careChallenge = (c,mode,now=Date.now()) => {
+  IB.careChallenge = (c,mode,now=Date.now(),preview=0) => {
     const {day,weather,played} = IB.dayPlan(c,now);
     const visits = c.diario?.day===day && Number.isSafeInteger(c.diario.visits?.[mode]) ?
       Math.max(0,c.diario.visits[mode]) : 0;
     const best = c.diario?.best?.[mode];
-    const level = valid(best) && best>=75 ? (best>=90?2:1) : 0;
-    const key = day+speciesIndex(c)*461+names.indexOf(mode)*53+visits*31;
-    return {day,weather,bonus:bonus(played,mode),seed:1+((Math.imul(key,1664525)+1013904223)>>>0),variant:mod(key,6),level};
+    const expert=c.expertoCuidados===true;
+    const level = expert?2:valid(best) && best>=75 ? (best>=90?2:1) : 0;
+    const key = day+speciesIndex(c)*461+names.indexOf(mode)*53+(visits+preview)*31;
+    return {day,weather,expert,bonus:!expert && bonus(played,mode),seed:1+((Math.imul(key,1664525)+1013904223)>>>0),variant:mod(key,6),level};
   };
 
   // Se llama después del último gesto. Un reintento conserva el tablero y
@@ -59,9 +60,11 @@
     if(!names.includes(mode) || !valid(points)) return;
     const {day,id,played} = IB.dayPlan(c,now);
     const old = c.diario;
-    const book = {day, marks:{}, visits:{}, best:{}, cards:{}};
+    const expert=c.expertoCuidados===true;
+    const book = {day, marks:{}, visits:{}, best:{}, expertBest:{}, cards:{}};
     for (const k of names) {
       if(valid(old?.best?.[k])) book.best[k]=old.best[k];
+      if(valid(old?.expertBest?.[k])) book.expertBest[k]=old.expertBest[k];
       if(old?.day!==day || !valid(old.marks?.[k])) continue;
       book.marks[k]=old.marks[k];
       book.visits[k]=Number.isSafeInteger(old.visits?.[k]) ? IB.clamp(old.visits[k],0,9999) : 1;
@@ -71,8 +74,10 @@
       if(Number.isSafeInteger(card?.day) && Math.abs(card.day)<100000000 && names.includes(card.action)) book.cards[i]=card;
     });
     if(Number.isInteger(old?.pin) && book.cards[old.pin]) book.pin=old.pin;
-    const record = book.best[mode]!=null && points>book.best[mode];
-    book.best[mode]=Math.max(book.best[mode]||0,points);
+    // El historial experto no sube la dificultad del modo progresivo.
+    const records=expert?book.expertBest:book.best;
+    const record=records[mode]!=null && points>records[mode];
+    records[mode]=Math.max(records[mode]||0,points);
     book.marks[mode]=Math.max(book.marks[mode]||0,points);
     if(!retry || !book.visits[mode]) book.visits[mode]=(book.visits[mode]||0)+1;
     const count=Object.keys(book.marks).length;
@@ -83,8 +88,8 @@
     }
     c.diario=book;
     const next=names[(names.indexOf(mode)+1)%names.length];
-    const follow=games[next][0]+' · '+perks[next].toLowerCase();
-    return {count,record,earned,best:book.best[mode],id,next,follow};
+    const follow=expert?'Experto · '+games[next][0]:games[next][0]+' · '+perks[next].toLowerCase();
+    return {count,record,earned,best:records[mode],id,next,follow};
   };
 
   // El estómago lleno permite ensayar la receta. Los reintentos y ensayos
@@ -140,10 +145,10 @@
   }
   IB.dayButton=(button,stage,c)=>{
     const {id,played,title}=IB.dayPlan(c), pin=c.diario?.pin;
-    const key=id+'-'+played.length;
+    const key=id+'-'+played.length+'-'+(c.expertoCuidados===true);
     if(button.dataset.day!==key){
       button.dataset.day=key;
-      button.innerHTML=seal(id)+'<span><small>Diario del valle</small>'+title+'</span><b>'+
+      button.innerHTML=seal(id)+'<span><small>Diario del valle'+(c.expertoCuidados===true?' · Experto':'')+'</small>'+title+'</span><b>'+
         (played.length<2 ? played.length+'/2' : 'Ver estampa')+'</b><i aria-hidden="true">›</i>';
     }
     const decor=stage.querySelector('.diary-art');
@@ -159,16 +164,17 @@
     const present=i=>Number.isSafeInteger(cards[i]?.day) && Math.abs(cards[i].day)<100000000 && names.includes(cards[i].action);
     const collected=routes.filter((_,i)=>present(i)).length;
     const caption={
-      comer:'Quedaron migas al borde del sendero.',jugar:'Por un instante, todo quedó en foco.',
-      curar:'Dos pulsos sonaron al unísono.',lavar:'El viento peinó las últimas motas.',
-      pet:'Buscó mi mano una vez más.',dormir:'Se durmió antes de la última estrella.'
+      comer:'Quedaron migas junto al fuego.',jugar:'Quedaron dos rastros en la hierba.',
+      curar:'Volvió la calma al valle.',lavar:'El viento peinó las últimas motas.',
+      pet:'Buscó mi mano una vez más.',dormir:'Se durmió al arrullo del agua.'
     };
     let card=id;
     box.innerHTML=`<section class="day-book">
       <header>Diario del valle · ${date(day)} · ${weather}</header>
       <div class="day-album"></div>
       <p class="day-goal">${played.length>=2?'Estampa de hoy guardada. Puedes superar tus marcas.':
-        'Completa '+(played.length?'otro taller':'dos talleres distintos')+' para guardar «'+title+'». Elige cualquiera.'}</p>
+        'Completa '+(played.length?'otro cuidado':'dos cuidados distintos')+' para guardar «'+title+'». Elige cualquiera.'}</p>
+      <div class="day-difficulty"><button aria-pressed="false">Experto</button><span></span></div>
       <div class="day-menu"></div></section>`;
     const album=box.querySelector('.day-album');
     function preview(focus) {
@@ -196,15 +202,30 @@
     }
     preview();
     const menu=box.querySelector('.day-menu');
-    const order=[first,...names.filter(k=>k!==first)];
-    const priority=k=>played.includes(k)?2:bonus(played,k)?0:1;
-    const mark=k=>played.includes(k)?marks[k]+'/100':IB.careBlock(c,k)?'Ensayo':
-      valid(c.diario?.best?.[k])?'Mejor '+c.diario.best[k]:'›';
-    order.sort((a,b)=>priority(a)-priority(b));
-    menu.innerHTML=c.durmiendo?'<button data-visit="dormir">Despertar a '+IB.esc(c.nombre)+' ›</button>':
-      order.map(k=>`<button data-visit="${k}">${IB.icon(k==='pet'?'salud':k)}
-        <span><b>${games[k][0]}</b>${bonus(played,k)?'<em>'+perks[k]+'</em>':games[k][1]}</span>
-        <strong>${mark(k)}</strong></button>`).join('');
-    for(const b of menu.querySelectorAll('button')) b.onclick=()=>act(b.dataset.visit);
+    const toggle=box.querySelector('.day-difficulty button');
+    function list(){
+      const expert=c.expertoCuidados===true;
+      toggle.setAttribute('aria-pressed',String(expert));
+      box.querySelector('.day-difficulty span').textContent=expert?
+        'Máxima dificultad, sin ayudas del día. Récords propios.':'Dificultad progresiva con ayudas entre cuidados.';
+      const order=[first,...names.filter(k=>k!==first)];
+      const perk=k=>!expert && bonus(played,k);
+      const priority=k=>played.includes(k)?2:perk(k)?0:1;
+      const best=expert?c.diario?.expertBest:c.diario?.best;
+      const mark=k=>!expert && played.includes(k)?marks[k]+'/100':IB.careBlock(c,k)?'Ensayo':
+        valid(best?.[k])?'Mejor '+best[k]:'›';
+      order.sort((a,b)=>priority(a)-priority(b));
+      menu.innerHTML=c.durmiendo?'<button data-visit="dormir">Despertar a '+IB.esc(c.nombre)+' ›</button>':
+        order.map(k=>`<button data-visit="${k}">${IB.icon(k==='pet'?'salud':k)}
+          <span><b>${games[k][0]}</b>${perk(k)?'<em>'+perks[k]+'</em>':games[k][1]}</span>
+          <strong>${mark(k)}</strong></button>`).join('');
+      for(const b of menu.querySelectorAll('button')) b.onclick=()=>act(b.dataset.visit);
+    }
+    toggle.onclick=()=>{
+      c.expertoCuidados=!(c.expertoCuidados===true);
+      save();
+      list();
+    };
+    list();
   };
 })();

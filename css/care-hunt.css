@@ -1,63 +1,86 @@
-/* Visor horizontal y contactos del carrete. Coincide con el recorte de 288 × 240. */
+/* La mitad superior del campo es el valle. El observador y la hoja de
+   contactos quedan bajo la línea de disparo, fuera del encuadre. */
 .care-scene:has(.hunt) { overflow:hidden }
 .care-scene:has(.hunt) .care-id { position:relative; z-index:1 }
+#care-field:has(.hunt) #care-animal {
+  transform:translate(-23%,26%) scale(.55);
+}
 .hunt {
-  position:absolute; inset:0; pointer-events:none;
-  --metal:#f7d89f; --ink:#102c2c; --paper:#f9f0d7;
+  position:absolute; inset:0; pointer-events:none; color:#f9eed1;
+  --gold:#ffe2a6; --glass:#102d2cdc;
 }
-.hunt-air { position:absolute; inset:0; width:100%; height:100% }
-.hunt-frame {
-  position:absolute; width:60%; height:50%; top:0; left:0; display:none; color:var(--paper);
-  background:
-    linear-gradient(90deg, transparent 33%,#fffbdd57 33% 33.4%,transparent 33.4% 66.6%,#fffbdd57 66.6% 67%,transparent 67%),
-    linear-gradient(transparent 33%,#fffbdd57 33% 33.5%,transparent 33.5% 66.5%,#fffbdd57 66.5% 67%,transparent 67%);
-  box-shadow:0 0 0 1px #fff3da96,0 0 0 95vmax #081d23a3;
+.hunt-wild { position:absolute; inset:0; width:100%; height:100% }
+.hunt-info {
+  position:absolute; bottom:31%; right:4%; padding:5px 11px;
+  background:var(--glass); font-weight:700; font-size:clamp(14px,4.2vw,17px);
+  border-radius:5px; border:1px solid #e8d4a378;
 }
-.hunt[data-phase=frame] .hunt-frame { display:block }
-.hunt-frame.wide { width:72%; height:60% }
-.hunt-frame.ready { color:#b9ffc8; box-shadow:0 0 0 2px currentColor,0 0 0 95vmax #081d2385 }
-.hunt-frame i {
-  position:absolute; width:10%; aspect-ratio:1; border:solid currentColor; border-width:3px 0 0 3px;
-  filter:drop-shadow(0 1px 2px #122420b3);
+.hunt-lens {
+  position:absolute; top:0; left:0; width:51%; aspect-ratio:1.5;
+  color:#fff9e7; border-radius:1px; box-shadow:0 0 0 1px #fff3da70;
 }
-.hunt-frame i:first-child { left:-2px; top:-2px }
-.hunt-frame i:nth-child(2) { right:-2px; top:-2px; transform:rotate(90deg) }
-.hunt-frame i:nth-child(3) { right:-2px; bottom:-2px; transform:rotate(180deg) }
-.hunt-frame i:last-child { left:-2px; bottom:-2px; transform:rotate(270deg) }
+.hunt-lens.action { width:71% }
+.hunt-lens.lock { color:#ffe19d; box-shadow:0 0 0 1px #ffdf997d }
+.hunt-lens i {
+  position:absolute; width:10%; aspect-ratio:1; border:solid currentColor;
+  border-width:3px 0 0 3px; filter:drop-shadow(0 1px 2px #122420b3);
+}
+.hunt-lens i:first-child { left:-2px; top:-2px }
+.hunt-lens i:nth-child(2) { right:-2px; top:-2px; transform:rotate(90deg) }
+.hunt-lens i:nth-child(3) { right:-2px; bottom:-2px; transform:rotate(180deg) }
+.hunt-lens i:last-child { left:-2px; bottom:-2px; transform:rotate(270deg) }
+.hunt-lens::after {
+  content:''; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:12%; aspect-ratio:1; border:1px solid currentColor; border-radius:50%;
+  box-shadow:0 0 1px 1px #29312685;
+}
 .hunt-film {
-  position:absolute; bottom:2%; left:50%; transform:translateX(-50%); width:43%; display:flex;
-  align-items:center; gap:4px; padding:4px; border-radius:6px; background:#0f2526e6;
+  position:absolute; right:3%; width:51%; bottom:6%; display:flex;
+  align-items:center; gap:4px; padding:4px; border-radius:5px; background:var(--glass);
   box-shadow:0 2px 6px #051c1f63; border:1px solid #fde0a961;
 }
 .hunt-film div {
-  position:relative; flex:1; min-width:0; border:1px solid #b1baa354;
-  color:#e4e6d5; border-radius:2px; overflow:hidden;
+  position:relative; flex:1; min-width:0; border:1px dashed #e2d4b989;
+  color:#ebe8dd; border-radius:2px; overflow:hidden;
 }
-.hunt-film div.current { border-color:var(--metal); color:var(--metal); background:#60533952 }
 .hunt-film canvas { display:block; width:100%; height:auto; opacity:0 }
-.hunt-film .shot canvas { opacity:1 }
+.hunt-film .exposed { border:1px solid #f8d49a }
+.hunt-film .exposed canvas { opacity:1 }
 .hunt-film span {
   position:absolute; inset:0; display:grid; place-items:center;
-  font-size:clamp(11px,3.8vw,15px); line-height:1; font-variant-numeric:tabular-nums; font-weight:700;
+  font-size:clamp(12px,3.8vw,15px); line-height:1; font-variant-numeric:tabular-nums; font-weight:700;
 }
-.hunt-film .shot span {
-  display:block; inset:auto 0 0 auto; padding:3px;
-  color:var(--paper); background:#092627db; border-top-left-radius:4px;
+.hunt-film .exposed span {
+  inset:auto 0 0 auto; padding:3px; color:var(--gold); background:#092627db;
+  font-size:clamp(11px,3vw,13px);
 }
-.hunt:is([data-phase=review],[data-phase=done]) .hunt-air { display:none }
-.hunt[data-phase=review] { background:#0b232692; box-shadow:0 0 0 95vmax #0b232692 }
-.hunt[data-phase=review] .hunt-film {
-  width:75%; top:50%; bottom:auto; transform:translate(-50%,-50%) rotate(-2deg);
-  padding:2% 2% 5%; border-radius:2px; background:var(--paper);
+.hunt-print { display:none }
+.hunt:not([data-phase=track]) { background:#0b232692; box-shadow:0 0 0 95vmax #0b232692 }
+.hunt:not([data-phase=track]) :is(.hunt-lens,.hunt-wild,.hunt-info) { display:none }
+.hunt[data-phase=review] .hunt-print {
+  display:block; width:82%; top:1%; position:absolute; left:9%;
+  border:6px solid #fff4d8; transform:rotate(-1.5deg);
+  box-shadow:0 5px 12px #0e201ba3;
 }
-.hunt[data-phase=review] .hunt-film div:not(.current) { display:none }
-.hunt[data-phase=review] .hunt-film span { font-size:20px; padding:5px 9px }
-.hunt[data-phase=done] .hunt-film { width:92% }
-.care:has(.hunt) #care-options { flex-wrap:nowrap }
+.hunt[data-phase=done] .hunt-film { width:95%; right:2.5%; bottom:31% }
+.hunt[data-phase=done] .hunt-film .exposed span { font-size:16px }
+.hunt[data-phase=done] .hunt-film .exposed::before {
+  content:attr(data-title); position:absolute; bottom:0; left:0; padding:3px;
+  font-size:14px; color:#fff1cf; background:#092627db;
+}
+.care:has(.hunt) #care-options:not(:empty) { flex-wrap:nowrap; gap:4px }
 .care:has(.hunt) #care-options button {
-  min-width:0; padding-inline:5px; font-size:clamp(13px,3.8vw,16px);
+  min-width:0; padding-inline:4px; font-size:clamp(14px,3.9vw,16px);
 }
-@media (orientation:landscape) and (max-width:680px) {
+.care:has(.hunt[data-phase=track]) #care-options button:last-child {
+  color:#192e2a; background:#f6d79e;
+}
+.care:has(.hunt[data-phase=track]) #care-fill { background:linear-gradient(90deg,#fbd38a,#eb8764) }
+@media (max-width:380px),(orientation:landscape) and (max-width:775px) {
+  .care:has(.hunt) #care-options button { font-size:14px; padding-inline:1px }
+  .care:has(.hunt) #care-meter { font-size:14px }
+}
+@media (max-width:335px),(orientation:landscape) and (max-width:670px) {
   .care:has(.hunt) #care-options button { font-size:13px }
-  .care:has(.hunt) #care-meter { font-size:12px }
+  .care:has(.hunt) #care-options:not(:empty) { gap:3px }
 }

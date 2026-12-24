@@ -121,3 +121,37 @@ test('un cuidado prepara el siguiente del mismo día, sin imponer el orden ni ac
     assert.equal(IB.careChallenge(c,next,date(1)).bonus,false);
   }
 });
+
+test('Experto sube el nivel desde el inicio, separa récords y no utiliza ventajas',()=>{
+  const c=animal();
+  IB.noteCare(c,'comer',52,date(0));
+  const normal=IB.careChallenge(c,'jugar',date(0));
+  assert.equal(normal.level,0);
+  assert.ok(normal.bonus);
+  c.expertoCuidados=true;
+  const difficult=IB.careChallenge(c,'jugar',date(0));
+  assert.equal(difficult.level,2);
+  assert.equal(difficult.bonus,false);
+  assert.ok(IB.noteCare(c,'jugar',96,date(0)).earned);
+  IB.save(c);
+  const loaded=IB.load();
+  assert.equal(loaded.expertoCuidados,true);
+  assert.equal(loaded.diario.expertBest.jugar,96);
+  loaded.expertoCuidados=false;
+  assert.equal(IB.careChallenge(loaded,'jugar',date(0)).level,0);
+  const retry=IB.noteCare(loaded,'jugar',66,date(0));
+  assert.equal(retry.best,66);
+  assert.equal(loaded.diario.expertBest.jugar,96);
+  assert.equal(retry.earned,false);
+});
+
+test('variar una prueba temporal equivale a otra visita sin fabricar marcas',()=>{
+  const c=animal('buho');
+  const a=IB.careChallenge(c,'jugar',date(0));
+  const b=IB.careChallenge(c,'jugar',date(0),1);
+  assert.notEqual(a.seed,b.seed);
+  assert.notEqual(a.variant,b.variant);
+  assert.equal(c.diario,undefined);
+  IB.noteCare(c,'jugar',50,date(0));
+  assert.deepEqual(IB.careChallenge(c,'jugar',date(0)),b);
+});

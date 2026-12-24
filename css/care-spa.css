@@ -2,7 +2,7 @@
    para herramientas o mandos. El escenario no salta al iniciar un gesto. */
 .care-spa { width:100%; height:100%; display:block; pointer-events:none }
 #care-field:has(.spa-detail) #care-animal {
-  transform:translateY(-7%) scale(.94);
+  transform:translateY(-13%) scale(.82);
 }
 @media (prefers-reduced-motion:no-preference) {
   #care-field:has(.spa-detail) #care-animal { transition:transform .23s ease-out }
@@ -18,7 +18,7 @@
 .care:has(.care-spa) #care-options button {
   min-width:0;
   padding-inline:4px;
-  flex:1 1 0;
+  flex:1 1 auto;
   border-color:#c1bd9570;
   background:linear-gradient(#2c504b,#223d3b);
   box-shadow:inset 0 1px 0 #f8eaca1c;
@@ -35,3 +35,11 @@
   padding-inline:1px;
 }
 .care:has(.care-spa) #care-options:empty:has(+ #care-result:not(:empty)) { display:none }
+.care:has(.care-spa[data-tool="0"]) #care-options button:nth-child(1),
+.care:has(.care-spa[data-tool="1"]) #care-options button:nth-child(2),
+.care:has(.care-spa[data-tool="2"]) #care-options button:nth-child(3) {
+  border-color:#ffd58b;
+  background:#354f43;
+  color:#ffe3a2;
+  box-shadow:inset 0 -3px 0 #e9c78e;
+}
