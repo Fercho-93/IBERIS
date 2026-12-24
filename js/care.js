@@ -1,13 +1,17 @@
 // Los encuentros comparten reloj, captura de un dedo y confirmación de partida.
 // Las reglas y el lenguaje corporal pertenecen a cada actividad.
-IB.careScene = function (box, c, mode, confirm, exit, rehearsal=false) {
+IB.careScene = function (box, c, mode, confirm, exit, rehearsal=false, visit={}) {
   const species=c.especie, pref=IB.carePreferences(c);
   const names={pet:'Contacto',comer:'Alimentación',jugar:rehearsal?'Ensayo':'Juego',lavar:pref.brush?'Cepillado':'Aseo',
     curar:pref.checkup?'Revisión':'Cura',dormir:c.durmiendo?'Amanecer':'Descanso'};
   const habitat={lince:'Monte',buho:'Bosque',toro:'Dehesa'}[species];
   const activity={jugar:IB.carePlay, lavar:IB.careTreatment, curar:IB.careTreatment, pet:IB.careTouch,
     comer:IB.careMeal, dormir:IB.careRest}[mode];
-  const canChoose=()=>mode==='jugar' && IB.hasDusk(c);
+  const workshop=!rehearsal && !c.durmiendo && {comer:IB.careKitchen,jugar:IB.careHunt,
+    lavar:IB.careSpa,curar:IB.careSpa,pet:IB.careTrust,dormir:IB.careShelter}[mode];
+  const challenge=workshop ? IB.careChallenge(c,mode) : null;
+  let full=!!workshop, scored=false, retry=false, started=false;
+  const canChoose=()=>!full && mode==='jugar' && IB.hasDusk(c);
   box.innerHTML=`<section class="care" data-mode="${mode}" aria-labelledby="care-title">
     <div class="care-scene" style="background-image:url(${IB.scene(species)})">
       <div id="care-sky"></div>
@@ -17,6 +21,7 @@ IB.careScene = function (box, c, mode, confirm, exit, rehearsal=false) {
           <circle cx="21" cy="21" r="16"/><path d="M21 0v9m0 24v9M0 21h9m24 0h9M10 32l7-15 15-7-7 15z" />
           <path fill="currentColor" d="M17 17l15-7-7 15z"/></svg>
         <div><small>${habitat} · ${names[mode]}</small><b>${IB.esc(c.nombre)}</b></div>
+        <span id="care-weather" hidden></span>
         <button id="care-time" aria-pressed="false" ${canChoose()?'':'hidden'}>Ocaso</button>
       </div>
       <div id="care-field" aria-hidden="true">
@@ -31,8 +36,12 @@ IB.careScene = function (box, c, mode, confirm, exit, rehearsal=false) {
       <p id="care-hint" aria-live="polite"></p>
       <div id="care-options"></div>
       <p id="care-result" role="status" aria-atomic="true"></p>
+      <button id="care-next" hidden></button>
       <div class="care-controls">
         <button id="care-simple" aria-pressed="false">Por toques</button>
+        <button id="care-brief" hidden>Breve</button>
+        <button id="care-again" hidden>Repetir</button>
+        <button id="care-journal" hidden>Diario</button>
         <button id="care-exit">Volver</button>
       </div>
     </div>
@@ -52,6 +61,7 @@ IB.careScene = function (box, c, mode, confirm, exit, rehearsal=false) {
     if(node.textContent!==value) node.textContent=value;
   }
   function meter(value, caption='') {
+    if(scored) return;
     const n=Math.round(IB.clamp(value,0,1)*200);
     if(meterValue!==n) {
       meterValue=n;
@@ -87,26 +97,50 @@ IB.careScene = function (box, c, mode, confirm, exit, rehearsal=false) {
   function commit(details={}) {
     if(!enabled()) return {ok:false};
     const result=confirm(details);
-    finished=!result.ok || !['pet','jugar'].includes(mode);
+    started=true;
+    finished=full || !result.ok || !['pet','jugar'].includes(mode);
     if(!result.ok) api.hint('Vuelve al valle para elegir otra actividad.');
     const feedback=result.replayed && !result.learned ? 'Práctica libre · Sin coste de energía' : result.message;
     label($('result'),feedback);
+    $('brief').hidden=true;
     time.hidden=finished || !canChoose();
     label($('exit'),'Terminar');
     if(finished) {
       finishAt=t;
       refresh();
-      simple.hidden=true;
+      simple.hidden=$('brief').hidden=true;
+      if(full && result.ok) {
+        const {day}=result;
+        const star=day?.earned;
+        const title=IB.careTitles[mode][0];
+        label($('phase'),day?.record?'Nueva marca':title);
+        const best=day?.best>details.points?' · Mejor '+day.best:'';
+        meter(1,details.points+' / 100'+best);
+        label($('title'),star?'Estampa conseguida':day?.record?title:details.points===100?'Sesión perfecta':'Sesión completa');
+        label($('hint'),details.tip || feedback);
+        const note=day && day.count<2 ? ' · Diario '+day.count+'/2' : '';
+        label($('result'),(star ? IB.dayPlan(c).title+' · ' : '')+feedback.replace(/\.$/,'')+note);
+        $('again').hidden=mode==='dormir';
+        $('journal').hidden=!visit.diary;
+        label($('journal'),star?'Ver estampa':'Diario');
+        if(day && day.count<2 && visit.next && !c.durmiendo){
+          const next=$('next');
+          next.hidden=false;
+          label(next,day.follow+' ›');
+          next.onclick=()=>visit.next(day.next);
+        }
+        scored=true;
+      }
     }
     return result;
   }
 
   const api={
-    c, species, mode, pref, field, layer, animal, dusk:false, simple:!!IB.careByTap,
+    c, species, mode, pref, challenge, field, layer, animal, dusk:false, simple:!!IB.careByTap,
     get reduced(){return media.matches;},
     get t(){return t;},
-    title:value=>label($('title'),value), phase:value=>label($('phase'),value),
-    hint:value=>label($('hint'),value), meter, refresh, commit,
+    title:value=>!scored && label($('title'),value), phase:value=>!scored && label($('phase'),value),
+    hint:value=>!scored && label($('hint'),value), meter, refresh, commit,
     sound:(kind='tap',freq=440,pan=0)=>IB.audio.play(kind,{species,freq,pan,ms:190}),
     pulse:(kind='light')=>IB.haptic(kind)
   };
@@ -134,7 +168,16 @@ IB.careScene = function (box, c, mode, confirm, exit, rehearsal=false) {
     field.classList.toggle('at-dusk',api.dusk);
     meter(0);
     draw(0,30);
-    game=activity(api);
+    $('brief').hidden=!workshop || !!visit.practice || started;
+    label($('brief'),full?'Breve':'Taller');
+    $('weather').hidden=!full;
+    if(full) {
+      label($('weather'),retry||visit.practice?'Práctica':challenge.weather);
+      field.setAttribute('data-weather',challenge.weather);
+    }else if(workshop) field.removeAttribute('data-weather');
+    time.hidden=!canChoose();
+    label($('result'),'');
+    game=(full?workshop:activity)(api);
     refresh();
     draw(0,30);
   }
@@ -204,6 +247,29 @@ IB.careScene = function (box, c, mode, confirm, exit, rehearsal=false) {
   media.addEventListener('change',interrupt,events);
   IB.mini.events.addEventListener('change',resume,events);
   $('exit').onclick=exit;
+  $('journal').onclick=()=>visit.diary?.();
+  $('again').onclick=()=>{
+    if(!scored || dismounted || c.durmiendo) return;
+    cancel();
+    finished=scored=simple.hidden=false;
+    retry=true;
+    $('next').hidden=$('again').hidden=$('journal').hidden=true;
+    finishAt=Infinity;
+    label($('exit'),'Volver');
+    mount();
+    resume();
+    simple.focus({preventScroll:true});
+  };
+  $('brief').onclick=()=>{
+    if(!enabled() || !workshop || visit.practice || started) return;
+    cancel();
+    full=!full;
+    api.dusk=false;
+    time.setAttribute('aria-pressed','false');
+    label(time,'Ocaso');
+    mount();
+    resume();
+  };
   time.onclick=()=>{
     if(!canChoose() || time.hidden || game.busy?.() || !enabled() || pointer!=null) return;
     api.dusk=!api.dusk;

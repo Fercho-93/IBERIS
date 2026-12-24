@@ -20,14 +20,22 @@
       curar: [prefs.checkup ? 'Revisar' : 'Curar', 'Localiza el pulso y mantén la mano quieta.', 'El pulso se estabiliza al sostener el contacto.'],
       dormir: ['Dormir', 'Sigue dos exhalaciones al bajar la luz.', 'Relaja el cuerpo tras dos exhalaciones.'],
     };
-    const dusk = IB.hasDusk(c) ? 'Puedes elegir el ocaso al jugar.' :
+    const dusk = IB.hasDusk(c) ? 'Para jugar al ocaso, elige Jugar › Breve › Ocaso.' :
       c.cuaderno.length ? 'Aprende otra técnica para jugar al ocaso.' : 'Aprende dos técnicas para jugar al ocaso.';
+    const workshops = {
+      pet:'Contesta a las tres frases con cuatro errores o menos.',
+      jugar:'Consigue una media de 85 en las tres fotos.',
+      comer:'Resuelve la receta, dora las seis porciones y espera su reacción.',
+      lavar:'Consigue 75 puntos al limpiar las fibras.',
+      curar:'Afina los ecos con al menos 75 puntos.',
+      dormir:'Alinea los dos cielos con cuatro giros de margen.'
+    };
     const rows = Object.entries(entries).map(([action, [label, hint, observation]]) => {
       const id = IB.careTechniques[action], observed = c.cuaderno.includes(id);
       return `<li class="${observed ? 'observed' : ''}">
         ${IB.icon(action === 'pet' ? 'salud' : action)}
         <div><small>${label} · ${observed ? 'Anotada' : 'Por descubrir'}</small>
-        <b>${IB.techniqueTitle(c, id)}</b><p>${observed ? observation : hint}</p></div></li>`;
+        <b>${IB.techniqueTitle(c, id)}</b><p>${workshops[action]} Breve · ${observed ? observation : hint}</p></div></li>`;
     });
     return `<details class="field-notes">
       <summary>Cuaderno de campo <span>${c.cuaderno.length} / ${rows.length}</span></summary>

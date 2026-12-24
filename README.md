@@ -9,9 +9,17 @@ La criatura pasa a joven en el nivel 5 y a adulta en el 10. El atributo que más
 Toca la barra de vínculo para ver su carácter, su actividad favorita y las tres etapas. El álbum permite probar posturas sin alterar la partida.
 En GitHub Pages puedes practicar contra la máquina. Las salas online requieren configurar un servidor de combate accesible por HTTPS.
 
+## Diario del valle · 0.30.0
+
+[Jugar con mi compañero](https://fercho-93.github.io/IBERIS/?v=0.30.0) · [Probar el horno sin guardar](https://fercho-93.github.io/IBERIS/docs/cuidados/?v=0.30.0&accion=comer) · [Guía de talleres e investigación](docs/diario.md)
+
+En **Cuidar** hay seis talleres. Prueba **Comer** y pasa al **Safari de campo** con una toma adicional. El aseo, las caricias, los ecos y el cielo nocturno también dejan ayudas para otro encuentro. Al terminar dos talleres diferentes puedes fijar en el valle la estampa de hoy. Las seis vuelven a rotar y tus marcas se guardan por actividad.
+
+**Por toques** permite jugar sin arrastrar. **Repetir** practica el mismo reto sin duplicar sus recompensas. **Breve** da acceso a los cuidados de la versión anterior.
+
 ## Entrenamiento y Circuito del valle · 0.29.0
 
-[Jugar con mi compañero](https://fercho-93.github.io/IBERIS/?v=0.29.0) · [Probar los siete entrenamientos](https://fercho-93.github.io/IBERIS/?v=0.29.0&prueba=lince#entrenar) · [Probar un duelo](https://fercho-93.github.io/IBERIS/?v=0.29.0&prueba=buho#combatir) · [Guía, investigación y pruebas](docs/circuito.md)
+[Jugar con mi compañero](https://fercho-93.github.io/IBERIS/?v=0.30.0) · [Probar los siete entrenamientos](https://fercho-93.github.io/IBERIS/?v=0.30.0&prueba=lince#entrenar) · [Probar un duelo](https://fercho-93.github.io/IBERIS/?v=0.30.0&prueba=buho#combatir) · [Guía, investigación y pruebas](docs/circuito.md)
 
 Cada animal tiene una especialidad y cuatro disciplinas comunes. Al alcanzar **60/100** en un entrenamiento, puedes equipar un refuerzo de **+2** en ese atributo para el circuito local. En **Ensayo libre** puedes practicar sin gastar recursos ni cambiar tus marcas.
 
@@ -21,11 +29,11 @@ Los nueve sellos se reparten entre Valle, Sierra y Cumbre. En el laboratorio pue
 
 ## Cuaderno de campo · 0.28.0
 
-[Jugar con mi compañero](https://fercho-93.github.io/IBERIS/?v=0.29.0) · [Probar las tres especies sin guardar](https://fercho-93.github.io/IBERIS/docs/cuidados/?v=0.29.0) · [Investigación y guía de juego](docs/cuidados/README.md)
+[Jugar con mi compañero](https://fercho-93.github.io/IBERIS/?v=0.30.0) · [Probar las tres especies sin guardar](https://fercho-93.github.io/IBERIS/docs/cuidados/?v=0.30.0) · [Investigación y guía de juego](docs/cuidados/README.md)
 
-En **Jugar**, prueba a frenar la hoja bajo el hocico del lince. Cuando se agazape, cambia de dirección o eleva la hoja y suelta. Con el búho, inicia un motivo de dos notas y devuelve su respuesta respetando las pausas. Con el toro, apunta al hombro que adelanta y recibe la pelota al bote. Solo el primer intercambio de la sesión gasta energía y da experiencia.
+En **Jugar → Breve**, prueba a frenar la hoja bajo el hocico del lince. Cuando se agazape, cambia de dirección o eleva la hoja y suelta. Con el búho, inicia un motivo de dos notas y devuelve su respuesta respetando las pausas. Con el toro, apunta al hombro que adelanta y recibe la pelota al bote. Solo el primer intercambio de la sesión gasta energía y da experiencia.
 
-En **Cuidar**, busca la zona que te ofrece al exhalar. Prueba a partir el pan o a acercarlo entero y espera a que abra la boca. Frota las manchas y aclara de arriba abajo. Si ya está limpio puedes cepillarlo. Localiza su pulso para revisarlo o curarlo. Baja la luz para dormir, súbela para despertar. **Por toques** permite jugar sin arrastrar.
+En el modo **Breve**, busca la zona que te ofrece al exhalar. Prueba a partir el pan o a acercarlo entero y espera a que abra la boca. Frota las manchas y aclara de arriba abajo. Si ya está limpio puedes cepillarlo. Localiza su pulso para revisarlo o curarlo. Baja la luz para dormir, súbela para despertar. **Por toques** permite jugar sin arrastrar.
 
 El **Cuaderno** guarda seis técnicas. Descubre dos para jugar al **Ocaso**. Al aprender la de juego aparece **Ensayar**, donde puedes mejorar tu serie sin gastar energía ni ganar XP. El récord se conserva en tu partida.
 
@@ -39,9 +47,9 @@ Los [criterios de arte y rendimiento](docs/pequenos-en-ios.md) explican cómo se
 
 En la versión 0.23, prueba a acariciar la coronilla, la mejilla y el cuerpo de tu espíritu. Desliza despacio y después más rápido para ver cómo cambian los párpados y la postura. Al comer, Ascua mueve la barbilla, Selene abre el pico y Brezal mastica de lado. Al caminar, los brazos contrapesan cada apoyo. Al aterrizar, Selene adelanta una garra y amortigua el peso.
 
-En la versión 0.25, abre el [paisaje a pantalla completa](https://fercho-93.github.io/IBERIS/?v=0.29.0#paisaje) y toca la hierba a un lado del animal, a la altura de sus patas. Cambia de lado a mitad del recorrido. Ascua y Brezal aceleran y giran antes, conservando el paso largo y el balanceo del brazo contrario. Selene puede desviar el vuelo con un segundo toque durante el planeo. Si ya está frenando para aterrizar, atenderá el toque al posarse.
+En la versión 0.25, abre el [paisaje a pantalla completa](https://fercho-93.github.io/IBERIS/?v=0.30.0#paisaje) y toca la hierba a un lado del animal, a la altura de sus patas. Cambia de lado a mitad del recorrido. Ascua y Brezal aceleran y giran antes, conservando el paso largo y el balanceo del brazo contrario. Selene puede desviar el vuelo con un segundo toque durante el planeo. Si ya está frenando para aterrizar, atenderá el toque al posarse.
 
-En la versión **0.26**, el paisaje ajusta el detalle mientras juegas. Activa los efectos de sonido en **Ajustes**. Puedes [probar el paisaje con el contador de rendimiento](https://fercho-93.github.io/IBERIS/?v=0.29.0&perf=1#paisaje). El [protocolo para iPhone](docs/rendimiento-ios.md) explica cómo interpretar las cifras y qué funciones requieren la app instalada.
+En la versión **0.26**, el paisaje ajusta el detalle mientras juegas. Activa los efectos de sonido en **Ajustes**. Puedes [probar el paisaje con el contador de rendimiento](https://fercho-93.github.io/IBERIS/?v=0.30.0&perf=1#paisaje). El [protocolo para iPhone](docs/rendimiento-ios.md) explica cómo interpretar las cifras y qué funciones requieren la app instalada.
 
 La [guía de movimiento y entrenamiento en móvil](docs/movimiento-movil.md) recoge las referencias de biomecánica, la tecnología, los controles y las pruebas.
 

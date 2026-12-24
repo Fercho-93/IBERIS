@@ -100,6 +100,7 @@
     holder.disabled = C.durmiendo;
     const message = IB.careInvitation(C);
     IB.valleyChanges($('#stage'), C);
+    IB.dayButton($('#day-trip'), $('#stage'), C);
     if ($('#bubble').textContent !== message) $('#bubble').textContent = message;
     $('#stage').className = 'stage ' + (C.durmiendo ? 'night' : '');
     $('#needs').innerHTML = NEEDS.map(([k, l]) => {
@@ -135,14 +136,15 @@
   }
 
   // ---------------- Cuidar ----------------
-  function careCommit(action) {
+  function careCommit(action, practice=false) {
     const session = action === 'pet' ? null : IB.careSession(C, action);
+    const visit = IB.careVisit(C,action, details => (session || IB.careSession(C,action))(details), practice);
     return details => {
       const previousCost = IB.trainingCost(C);
       // Cada pasada puede descubrir una zona. La alegría y el vínculo
       // mantienen su propio intervalo, incluso al acariciar en el paisaje.
-      const result = (session || IB.careSession(C, action))(details);
-      if (result.ok && (!result.replayed || result.learned)) {
+      const result = visit(details);
+      if (result.ok && (!result.replayed || result.learned || result.day)) {
         if (IB.trainingCost(C) !== previousCost) school.tip();
         render();
         IB.haptic(result.learned || result.discovered || result.evolved ? 'success' : 'light');
@@ -154,8 +156,15 @@
   function doAction(action) {
     IB.tick(C);
     const reason = IB.careBlock(C, action);
-    if (reason) return toast(reason);
-    openOverlay(box => IB.careScene(box, C, action, careCommit(action), closeOverlay));
+    const practice = !!reason && !C.durmiendo && ['comer','jugar'].includes(action);
+    if (reason && !practice) return toast(reason);
+    openOverlay(box => IB.careScene(box, C, action, careCommit(action, practice), closeOverlay,
+      false, {practice, diary, next:doAction}));
+  }
+
+  function diary() {
+    IB.tick(C);
+    openOverlay(box => IB.openDiary(box, C, doAction, () => render()));
   }
 
   function errands() {
@@ -318,6 +327,7 @@
       }, C?.especie));
     };
     $('#album-start').onclick = $('#companion').onclick = album;
+    $('#day-trip').onclick = diary;
     $('#notebook').onclick = () => {
       album();
       $('.field-notes').open = true;

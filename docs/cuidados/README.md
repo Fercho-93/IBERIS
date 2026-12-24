@@ -1,10 +1,12 @@
 # IBERIS · Cuaderno de campo
 
+Desde 0.30.0, estas interacciones se abren con **Breve** dentro de cada cuidado. Para los talleres actuales, consulta el [Diario del valle](../diario.md).
+
 Diseño de interacción y pruebas · 0.28.0 · 23 de diciembre de 2026
 
-[Jugar con mi compañero](https://fercho-93.github.io/IBERIS/?v=0.29.0) · [Laboratorio móvil sin guardado](https://fercho-93.github.io/IBERIS/docs/cuidados/?v=0.29.0) · [Diseño anterior](https://github.com/Fercho-93/IBERIS/blob/5b2c030/docs/cuidados/README.md)
+[Jugar con mi compañero](https://fercho-93.github.io/IBERIS/?v=0.30.0) · [Laboratorio móvil sin guardado](https://fercho-93.github.io/IBERIS/docs/cuidados/?v=0.30.0) · [Diseño anterior](https://github.com/Fercho-93/IBERIS/blob/5b2c030/docs/cuidados/README.md)
 
-**Una prueba de treinta segundos.** Abre el laboratorio con el lince y elige **Jugar**. Pasa la hoja de un lado al otro y suelta. En la devolución, frena debajo del hocico hasta que se agazape. Ahora cambia de dirección o eleva la hoja. Fíjate en cuándo has tomado la decisión. Si mirabas al lince para elegir el momento, la animación estaba haciendo parte del trabajo del juego.
+**Una prueba de treinta segundos.** Abre el laboratorio con el lince y elige **Jugar → Breve**. Pasa la hoja de un lado al otro y suelta. En la devolución, frena debajo del hocico hasta que se agazape. Ahora cambia de dirección o eleva la hoja. Fíjate en cuándo has tomado la decisión. Si mirabas al lince para elegir el momento, la animación estaba haciendo parte del trabajo del juego.
 
 ## Qué queremos que se sienta
 

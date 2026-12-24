@@ -4,12 +4,18 @@
   const $ = id => document.getElementById(id);
   const names = { lince:'Ascua', buho:'Selene', toro:'Brezal' };
   const box = $('demo'), sound = $('sound');
+  const params=new URLSearchParams(location.search);
+  for(const [key,id] of [['accion','actions'],['especie','species']]) {
+    const value=params.get(key);
+    if(Array.from($(id).options).some(o=>o.value===value)) $(id).value=value;
+  }
   let stop;
   function show() {
     stop?.();
     const species = $('species').value, choice = $('actions').value;
     const c = IB.newCreature(species, names[species]);
     c.nivel = 5;
+    c.nec.hambre = 52;
     c.nec.salud = choice === 'curar' ? 45 : 100;
     c.gustos.panPartido = species !== 'toro';
     c.cuaderno = ['pulso','manto'];
@@ -27,7 +33,7 @@
     } else {
       const mode = {despertar:'dormir',cepillar:'lavar',revisar:'curar'}[choice] || choice;
       const commit = mode === 'pet' ? data => IB.careSession(c,mode)(data) : IB.careSession(c,mode);
-      stop = IB.careScene(box, c, mode, commit, again);
+      stop = IB.careScene(box, c, mode, IB.careVisit(c,mode,commit), again);
     }
   }
   $('species').onchange = $('actions').onchange = $('reset').onclick = show;

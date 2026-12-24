@@ -1,0 +1,65 @@
+/* Diario de campo. Las estampas son capas estáticas que también caben en el valle. */
+#day-trip,.day-book button { color:#faefd4; background:none; text-align:left }
+#day-trip { display:flex; align-items:center; gap:11px; padding:6px 12px; min-height:46px; width:100%;
+  margin:0 0 10px; border-radius:12px; border:1px solid #e6ca854a;
+  background:linear-gradient(112deg,#344636,#1a3b32); color:#f7d497 }
+#day-trip span { font:700 19px/1.05 var(--display); color:#fef6e6 }
+#day-trip small,.day-book header,.day-view small { display:block; font:700 11px/1.3 var(--body,sans-serif); text-transform:uppercase; letter-spacing:.12em; color:#f3cb8b }
+#day-trip b { margin-left:auto; font-size:15px }
+#day-trip i { font:400 24px/1 Georgia,serif }
+.diary-art { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:1 }
+.stage .diary-art { top:auto; height:auto; max-height:72%; overflow:visible; opacity:.87;
+  -webkit-mask-image:linear-gradient(to right,#000 20%,transparent 34% 66%,#000 80%);
+  mask-image:linear-gradient(to right,#000 20%,transparent 34% 66%,#000 80%) }
+.stage .diary-art:is(.art-1,.art-3) { max-height:65% }
+.overlay-panel:has(.day-book) { padding:0; background:#0f2726; color:#f7f1df }
+.day-book { padding:18px 15px 12px; text-align:left }
+.day-book header { padding:2px 34px 18px 0; font-size:13px }
+.day-book button { border:1px solid #f9efce3d; min-height:44px; font-size:15px; border-radius:9px; font-weight:700 }
+.day-book button:active,#day-trip:active { background:#516552 }
+.day-view { width:100%; min-width:0; margin:0; overflow:hidden; position:relative; border-radius:11px; aspect-ratio:1.62; min-height:192px; background-size:cover; background-position:center 55%; isolation:isolate; border:1px solid #f0c0835c }
+.day-view::before,.day-view::after { content:''; position:absolute; inset:0; background:var(--tone,linear-gradient(140deg,#fbd09a30,#3244204a)); pointer-events:none }
+.day-view.view-1 { --tone:linear-gradient(#1b3156bf,#aa412e66) }
+.day-view.view-2 { --tone:linear-gradient(115deg,#fff1ad66,#e69a6229) }
+.day-view.view-3 { --tone:linear-gradient(#0b203cea,#051f4888) }
+.day-view.view-4 { --tone:linear-gradient(30deg,#0d636455,#e9e9a926) }
+.day-view.view-5 { --tone:linear-gradient(150deg,#495e93a6,#6d72962b) }
+.day-view img { position:absolute; height:77%; width:78%; object-fit:contain; bottom:9%; left:11%; filter:drop-shadow(0 6px 3px #16222465) }
+.day-view::after { background:linear-gradient(#04201fec,transparent 36%,transparent 77%,#061a19e6); z-index:2 }
+.day-view figcaption { position:absolute; z-index:3; inset:10px 106px auto 12px; font-size:14px; color:white; text-shadow:0 1px 5px #031711 }
+.day-view b { display:block; font:800 20px/1.05 var(--display); margin-bottom:2px }
+.day-caption { position:absolute; bottom:7px; inset-inline:6px; text-align:center; font-size:15px; color:#fff9dc; text-shadow:0 1px 5px #05261e; z-index:3 }
+.day-book .day-pin { font-size:14px; z-index:4; position:absolute; right:6px; top:6px; color:white; background:#0e2729e0; padding:4px 7px }
+.day-roll { display:grid; grid-template-columns:repeat(6,1fr); gap:5px; margin:9px 0 5px }
+.day-roll button { text-align:center; font-variant-numeric:tabular-nums; color:#b8c5bb }
+.day-roll .kept { color:#f9dd96; background:#29483b }
+.day-roll [aria-pressed=true] { border-color:#efcf90; color:#112b29; background:#f3cd8c }
+.day-count { font-size:14px; color:#c7d7cc; text-align:center }
+.day-goal { margin:15px 0 10px; font-size:17px; line-height:1.25; text-wrap:pretty }
+.day-menu button { display:flex; gap:10px; align-items:center; padding:9px 10px; background:#1b3835; width:100%; margin-top:6px }
+.day-menu svg { width:29px; height:29px; flex:none }
+.day-menu span { font-weight:500; color:#d5e0d4 }
+.day-menu b { display:block; font:800 20px/1.1 var(--display); color:#fff6e2 }
+.day-menu em { font-style:normal; color:#f8d69b }
+#care-next:not([hidden]) { display:block; margin-top:10px; text-align:left; font-size:16px; width:100%; background:#294b42; color:#fee5b0; border-color:#c3ab696e }
+#care-next:active { background:#446456 }
+.care-scene:has([data-weather="lluvia"])::before { background:linear-gradient(#1b385c61,#3a586b29) }
+.care-scene:has([data-weather="sol"])::before { background:linear-gradient(112deg,#fff1ad40,transparent 58%) }
+.day-menu strong { margin-left:auto; color:#edca89 }
+#care-weather { font-weight:700; margin-left:auto; color:#f8e4ba; font-size:15px; text-transform:capitalize }
+.care-controls [hidden],#care-weather[hidden] { display:none }
+.care-controls :is(#care-journal,#care-brief,#care-again) { border-color:#a9bfac60; padding-inline:10px }
+#care-brief { margin-left:auto }
+.care-controls:has(#care-journal:not([hidden])) { gap:5px }
+#care-journal { color:#ffdaa0 }
+.care-guide:has(#care-journal:not([hidden])) #care-exit { padding-inline:14px }
+@media(max-width:365px) {
+  #day-trip { gap:5px; padding-inline:7px }
+  #day-trip span { font-size:17px }
+  #day-trip b { font-size:13px }
+  .care-guide .care-controls button { font-size:14px; padding-inline:6px }
+  .care-guide:has(#care-journal:not([hidden])) #care-exit { padding-inline:8px }
+  #care-weather { font-size:13px }
+  .day-view b { font-size:17px }
+  .day-book { padding-inline:10px }
+}

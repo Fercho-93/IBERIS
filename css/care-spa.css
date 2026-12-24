@@ -1,0 +1,37 @@
+/* Mantener el taller dentro del cuadrado táctil y reservar una fila fija
+   para herramientas o mandos. El escenario no salta al iniciar un gesto. */
+.care-spa { width:100%; height:100%; display:block; pointer-events:none }
+#care-field:has(.spa-detail) #care-animal {
+  transform:translateY(-7%) scale(.94);
+}
+@media (prefers-reduced-motion:no-preference) {
+  #care-field:has(.spa-detail) #care-animal { transition:transform .23s ease-out }
+}
+.care:has(.care-spa) #care-options {
+  display:flex;
+  align-items:stretch;
+  flex-wrap:nowrap;
+  min-height:46px;
+  margin-top:8px;
+  gap:5px;
+}
+.care:has(.care-spa) #care-options button {
+  min-width:0;
+  padding-inline:4px;
+  flex:1 1 0;
+  border-color:#c1bd9570;
+  background:linear-gradient(#2c504b,#223d3b);
+  box-shadow:inset 0 1px 0 #f8eaca1c;
+}
+.care:has(.care-spa) #care-options button:active { background:#416561 }
+.care:has(.care-spa) #care-options button:disabled {
+  color:#b5cbc3;
+  background:#182f2e;
+  border-color:#68858055;
+}
+.care:has(.care-spa) #care-options:has(button:nth-child(4)) button {
+  font-size:clamp(13px,3.8vw,15px);
+  letter-spacing:-.02em;
+  padding-inline:1px;
+}
+.care:has(.care-spa) #care-options:empty:has(+ #care-result:not(:empty)) { display:none }

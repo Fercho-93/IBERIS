@@ -1,0 +1,63 @@
+/* Visor horizontal y contactos del carrete. Coincide con el recorte de 288 × 240. */
+.care-scene:has(.hunt) { overflow:hidden }
+.care-scene:has(.hunt) .care-id { position:relative; z-index:1 }
+.hunt {
+  position:absolute; inset:0; pointer-events:none;
+  --metal:#f7d89f; --ink:#102c2c; --paper:#f9f0d7;
+}
+.hunt-air { position:absolute; inset:0; width:100%; height:100% }
+.hunt-frame {
+  position:absolute; width:60%; height:50%; top:0; left:0; display:none; color:var(--paper);
+  background:
+    linear-gradient(90deg, transparent 33%,#fffbdd57 33% 33.4%,transparent 33.4% 66.6%,#fffbdd57 66.6% 67%,transparent 67%),
+    linear-gradient(transparent 33%,#fffbdd57 33% 33.5%,transparent 33.5% 66.5%,#fffbdd57 66.5% 67%,transparent 67%);
+  box-shadow:0 0 0 1px #fff3da96,0 0 0 95vmax #081d23a3;
+}
+.hunt[data-phase=frame] .hunt-frame { display:block }
+.hunt-frame.wide { width:72%; height:60% }
+.hunt-frame.ready { color:#b9ffc8; box-shadow:0 0 0 2px currentColor,0 0 0 95vmax #081d2385 }
+.hunt-frame i {
+  position:absolute; width:10%; aspect-ratio:1; border:solid currentColor; border-width:3px 0 0 3px;
+  filter:drop-shadow(0 1px 2px #122420b3);
+}
+.hunt-frame i:first-child { left:-2px; top:-2px }
+.hunt-frame i:nth-child(2) { right:-2px; top:-2px; transform:rotate(90deg) }
+.hunt-frame i:nth-child(3) { right:-2px; bottom:-2px; transform:rotate(180deg) }
+.hunt-frame i:last-child { left:-2px; bottom:-2px; transform:rotate(270deg) }
+.hunt-film {
+  position:absolute; bottom:2%; left:50%; transform:translateX(-50%); width:43%; display:flex;
+  align-items:center; gap:4px; padding:4px; border-radius:6px; background:#0f2526e6;
+  box-shadow:0 2px 6px #051c1f63; border:1px solid #fde0a961;
+}
+.hunt-film div {
+  position:relative; flex:1; min-width:0; border:1px solid #b1baa354;
+  color:#e4e6d5; border-radius:2px; overflow:hidden;
+}
+.hunt-film div.current { border-color:var(--metal); color:var(--metal); background:#60533952 }
+.hunt-film canvas { display:block; width:100%; height:auto; opacity:0 }
+.hunt-film .shot canvas { opacity:1 }
+.hunt-film span {
+  position:absolute; inset:0; display:grid; place-items:center;
+  font-size:clamp(11px,3.8vw,15px); line-height:1; font-variant-numeric:tabular-nums; font-weight:700;
+}
+.hunt-film .shot span {
+  display:block; inset:auto 0 0 auto; padding:3px;
+  color:var(--paper); background:#092627db; border-top-left-radius:4px;
+}
+.hunt:is([data-phase=review],[data-phase=done]) .hunt-air { display:none }
+.hunt[data-phase=review] { background:#0b232692; box-shadow:0 0 0 95vmax #0b232692 }
+.hunt[data-phase=review] .hunt-film {
+  width:75%; top:50%; bottom:auto; transform:translate(-50%,-50%) rotate(-2deg);
+  padding:2% 2% 5%; border-radius:2px; background:var(--paper);
+}
+.hunt[data-phase=review] .hunt-film div:not(.current) { display:none }
+.hunt[data-phase=review] .hunt-film span { font-size:20px; padding:5px 9px }
+.hunt[data-phase=done] .hunt-film { width:92% }
+.care:has(.hunt) #care-options { flex-wrap:nowrap }
+.care:has(.hunt) #care-options button {
+  min-width:0; padding-inline:5px; font-size:clamp(13px,3.8vw,16px);
+}
+@media (orientation:landscape) and (max-width:680px) {
+  .care:has(.hunt) #care-options button { font-size:13px }
+  .care:has(.hunt) #care-meter { font-size:12px }
+}

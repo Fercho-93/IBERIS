@@ -4,9 +4,9 @@
   const labels = { cheek: 'la mejilla', head: 'la coronilla', body: 'el pecho' };
   const greetings = { lince: 'Ronronea', buho: 'Ulula en voz baja', toro: 'Apoya el hocico' };
   const games = {
-    lince: ['Sigue el vuelo de una hoja.', 'Se agazapa en la hierba.', 'Mide la distancia del salto.'],
-    buho: ['Escucha el viento.', 'Responde a cada nota.', 'Repite una melodía.'],
-    toro: ['Observa la pelota.', 'Se coloca para el pase.', 'Anticipa la devolución.'],
+    lince: ['Sigue el vuelo de una mariposa.', 'Se agazapa en la hierba.', 'Mide la distancia del salto.'],
+    buho: ['Oye un aleteo.', 'Sigue a las polillas.', 'Espera a que se junten.'],
+    toro: ['Vigila las flores.', 'Baja los cuernos.', 'Aguarda a la mariposa.'],
   };
   const duos = { lince: 'Quiebro de acecho', buho: 'Contracanto', toro: 'Pase de hombro' };
   const titles = {
@@ -30,10 +30,14 @@
       // recién descubierto o la evolución junto a la técnica.
       const extra = result.discovered || (action === 'jugar' && !result.replayed) ? ' ' + result.message + '.' : '';
       result.message = 'Cuaderno · ' + IB.techniqueTitle(c, id) + '.' + extra;
-      if (result.unlocked) result.message += ' Ocaso disponible en Jugar.';
+      if (result.unlocked) result.message += ' Ocaso disponible en Jugar › Breve.';
     }
     return result;
   }
+
+  // Un ensayo puede revelar una técnica sin volver a cobrar el cuidado.
+  IB.carePractice = (c, action, details) => record(c, action, details,
+    {ok:true, replayed:true, bond:0, ups:0, message:'Práctica libre'});
 
   IB.carePreferences = c => ({
     zone: zones[c.especie],
@@ -124,11 +128,14 @@
         case 'comer':
           n.hambre += 30;
           n.higiene -= 4;
+          const cake=Number.isInteger(details.points);
           message = details.half === prefs.half ? 'Acepta la ración' :
+            cake ? (prefs.half?'Prefiere media torta':'Prefiere la torta entera') :
             prefs.half ? 'Prueba a partir el pan la próxima vez' : 'Prueba con el pan entero la próxima vez';
           if (!prefs.halfKnown && details.half === prefs.half) {
             discovered = c.gustos.merienda = true;
-            message = prefs.half ? 'Prefiere el pan partido' : 'Prefiere el pan entero';
+            message = cake ? (prefs.half?'Prefiere media torta':'Prefiere la torta entera') :
+              prefs.half ? 'Prefiere el pan partido' : 'Prefiere el pan entero';
           }
           break;
         case 'jugar':

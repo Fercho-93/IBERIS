@@ -16,3 +16,21 @@
   #lab { max-width:790px }
   #lab .pickers { max-width:400px }
 }
+@media (max-height:665px) and (orientation:portrait) {
+  #lab { padding:var(--safe-top) 5px var(--safe-bottom) }
+  #lab { position:relative }
+  #lab > header { position:absolute; right:5px; top:var(--safe-top) }
+  #lab > header :is(a,span) { display:none }
+  #lab .pickers { margin:0 70px 4px 0; gap:3px }
+  #lab #demo .care { min-height:460px; height:calc(100dvh - 48px - var(--safe-top) - var(--safe-bottom)) }
+  #lab .care-id { padding-top:0; min-height:48px }
+  #lab #care-field { width:min(100cqw,100cqh - 48px) }
+  #lab .care-guide { padding-inline:10px }
+}
+@media (orientation:landscape) and (max-height:450px) {
+  #lab { display:grid; grid-template-columns:1fr 1.25fr; column-gap:12px; padding-block:var(--safe-top) var(--safe-bottom) }
+  #lab > header span { display:none }
+  #lab .pickers { margin:0 }
+  #lab #demo { grid-column:1/-1; margin-top:4px }
+  #lab #demo .care { height:calc(100dvh - 48px - var(--safe-top) - var(--safe-bottom)); min-height:270px }
+}

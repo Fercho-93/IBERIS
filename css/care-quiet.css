@@ -1,0 +1,15 @@
+.trust-ink,.firmament { position:absolute; inset:0; width:100%; height:100%; overflow:visible }
+.trust-score { position:absolute; display:flex; gap:7px; padding:6px; top:0; left:50%; transform:translateX(-50%); border:1px solid #fff3bd85; border-radius:30px; background:#0d2928e0; color:#f9edcc }
+.trust-score i { width:clamp(30px,10cqw,42px); aspect-ratio:1; display:grid; place-items:center; border-radius:50%; font:700 clamp(20px,7cqw,29px)/1 system-ui; background:#d2ede410 }
+.trust-score .now { background:#ffdf9a; color:#173331 }
+.trust-score .answer { color:#caf3ce; background:#346551 }
+.trust-ink { filter:drop-shadow(0 1px 3px #442a1a) }
+.care:has(.firmament) #care-animal { transform-origin:50% 100%; transform:translateY(4%) scale(.49) }
+.star-ring.selected > circle:first-child { stroke-width:4; stroke-opacity:1; stroke:#e9cf87 }
+.star-ring.aligned .sky-target { fill:#338674; stroke:#a0f4da; stroke-width:4 }
+.care:has(.firmament) #care-options button { padding-inline:6px; font-size:15px }
+.care:has(.firmament) #care-options:not(:empty) { flex-wrap:nowrap }
+@media (max-width:365px) {
+  .care:has(.firmament) #care-options button { font-size:14px; padding-inline:2px }
+  .care:has(.firmament) #care-options:not(:empty) { gap:3px }
+}
